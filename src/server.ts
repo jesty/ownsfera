@@ -23,6 +23,7 @@ import {deleteDemoSessions} from './device-sessions.js';
 import {rm as removeDemoFolder} from 'node:fs/promises';
 import {enableNewPushSource,pollPush} from './web-push.js';
 import {pushSourceFeeds} from './social.js';
+import {imageQuality,saveImageQuality} from './image-quality.js';
 import {scanTiming,saveScanTiming} from './scan-settings.js';
 import {RateLimiter,setupTokenValid,authRequestAllowed} from './security.js';
 import {openStorage,hasSocial,socialIds} from './sqlite-store.js';
@@ -310,6 +311,12 @@ async function main(){ensureAuthConfig();
   const sensitive=(req.method==='POST'&&(url.pathname.startsWith('/api/family/')||url.pathname==='/api/devices/approve'||url.pathname==='/api/passkeys/register/options'))||(req.method==='DELETE'&&(url.pathname.startsWith('/api/passkeys/')||url.pathname.startsWith('/api/devices/sessions')))||(req.method==='PUT'&&url.pathname==='/api/social/adsense-settings');
   if(!GUEST&&sensitive&&(!principal||principal.profileScope||!correctOrigin(req)||!consumeSensitiveAction(principal.id,principal.sessionId))){json(res,403,{error:'Confirm this operation with your passkey first'});return}
   const instanceAdmin=!DEMO&&!GUEST&&!!principal&&!principal.profileScope&&familyView(principal.id).instanceAdmin;
+  if(url.pathname==='/api/admin/image-quality'){
+   if(!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
+   if(req.method==='GET'){json(res,200,imageQuality());return}
+   if(req.method==='PUT'){if(!correctOrigin(req)||!consumeSensitiveAction(principal!.id,principal!.sessionId)){json(res,403,{error:'Confirm this operation with your passkey first'});return}try{json(res,200,saveImageQuality(await body(req)))}catch(e){json(res,400,{error:(e as Error).message})}return}
+   json(res,405,{error:'Method not allowed'});return;
+  }
   if(url.pathname==='/api/admin/scraping'){
    if(!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
    if(req.method==='GET'){json(res,200,scanTiming());return}
@@ -353,7 +360,7 @@ async function main(){ensureAuthConfig();
    const requested=url.searchParams.get('profile');
    const active=!GUEST&&requested&&profileAllowed(identity.id,requested,identity.profileScope)?requested:defaultProfile(identity.id,identity.profileScope);
    const boot=JSON.stringify(active).replaceAll('<','\\u003c');
-   socialHtml(res,socialTemplate.replace('</head>',`<script>window.__VW_ACCOUNT_ID__=${boot};window.__VW_PRINCIPAL_ID__=${JSON.stringify(identity.id)};window.__VW_GUEST_MODE__=${GUEST};window.__VW_RESTRICTED__=${Boolean(identity.profileScope)};window.__VW_INSTANCE_ADMIN__=${Boolean(instanceAdmin)};window.__VW_DEMO__=${DEMO};window.__VW_DEMO_EXPIRES__=${DEMO?demoExpiry(identity.id):0};</script></head>`));
+   socialHtml(res,socialTemplate.replace('</head>',`<script>window.__VW_IMAGE_QUALITY__=${JSON.stringify(imageQuality())};window.__VW_ACCOUNT_ID__=${boot};window.__VW_PRINCIPAL_ID__=${JSON.stringify(identity.id)};window.__VW_GUEST_MODE__=${GUEST};window.__VW_RESTRICTED__=${Boolean(identity.profileScope)};window.__VW_INSTANCE_ADMIN__=${Boolean(instanceAdmin)};window.__VW_DEMO__=${DEMO};window.__VW_DEMO_EXPIRES__=${DEMO?demoExpiry(identity.id):0};</script></head>`));
    return;
   }
   if(req.method==='GET'&&url.pathname.startsWith('/api/social/shared-file/')){
