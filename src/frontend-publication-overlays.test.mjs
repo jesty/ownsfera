@@ -24,3 +24,16 @@ test('publication overlays remain empty without a viewer or comments target',()=
  assert.equal(renderToStaticMarkup(h(PublicationOverlays,props)),'');
  assert.equal(renderToStaticMarkup(h(PublicationOverlays,{...props,commentTarget:{post:'https://example.org/post',readOnly:false,title:'Post'}})),'');
 });
+
+test('story overlay renders the shared bookmark control for the current feed item',()=>{
+ const old=Object.getOwnPropertyDescriptor(globalThis,'window');
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{}});
+ try{
+ const item={id:'story-1',title:'Story',description:'Example',link:'',image:null,type:'story'};
+ const feed={slug:'example',name:'Example',items:[item]};
+ const props={viewer:{feeds:[feed],start:0},commentTarget:null,publicUrl:undefined,closeViewer:noop,markSeen:noop,switchFeed:noop,nav:noop,reactionButton:noop,commentButton:noop,ownMenu:noop,closeComments:noop,onCount:noop};
+ const html=renderToStaticMarkup(h(PublicationOverlays,{...props,renderBookmark:(entry,slug)=>{assert.equal(entry,item);assert.equal(slug,feed.slug);return h('button',{'aria-label':'Add bookmark'},'Save')}}));
+ assert.match(html,/aria-label="Add bookmark"/);
+ assert.doesNotMatch(renderToStaticMarkup(h(PublicationOverlays,props)),/Add bookmark/);
+ }finally{if(old)Object.defineProperty(globalThis,'window',old);else Reflect.deleteProperty(globalThis,'window')}
+});

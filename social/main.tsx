@@ -60,7 +60,7 @@ import Blacklist from './blacklist';
 import type {SharePost} from '../src/shared/post-share';
 import {normalizeAlgorithm} from '../src/shared/feed-algorithm';
 
-function App(){
+export function App(){
  const [state,setState]=useState<SocialState|null>(null);
  const {bookmarks,bookmarkBusy,bookmarkError,setBookmarkError,loadBookmarks,changeBookmark}=useBookmarks();
  const postBookmark=(item:Entry,feedSlug?:string)=><BookmarkButton saved={bookmarks.some(b=>b.kind==='post'&&b.url===item.link)} busy={bookmarkBusy} onClick={()=>void changeBookmark('post',item.link,{url:item.link,itemId:item.id,feedSlug})}/>;
@@ -161,7 +161,7 @@ function App(){
   {showScanner&&<QrScanner onClose={()=>setShowScanner(false)} onFollow={link=>{setShowScanner(false);nav('/social/follow?add='+encodeURIComponent(link))}} t={t}/>}
   {createPicker&&<CreatePicker dialogRef={createDialog} close={()=>setCreatePicker(false)} startPost={startPost} follow={()=>nav('/social/follow')} scan={()=>{setCreatePicker(false);setShowScanner(true)}}/>}
   <SharingOverlays sharePost={sharePost} chatShare={chatShare} messagingAvailable={!!messageStatus?.available} familyOnly={!!messageStatus?.familyOnly} closeShare={()=>setSharePost(null)} closeChat={()=>setChatShare(null)} create={shareOnSecondWatch} shareToChat={post=>{setChatShare(post);setSharePost(null)}} onSent={peer=>{setChatShare(null);openMessages(peer)}}/>
-  <PublicationOverlays viewer={viewer} commentTarget={commentTarget} publicUrl={state?.publicUrl} closeViewer={()=>setViewer(null)} markSeen={markSeen} switchFeed={switchFeed} nav={nav} reactionButton={reactionButton} commentButton={commentButton} ownMenu={ownMenu} closeComments={()=>setCommentTarget(null)} onCount={(key,count)=>setCommentCounts(old=>({...old,[key]:count}))}/>
+  <PublicationOverlays renderBookmark={postBookmark} viewer={viewer} commentTarget={commentTarget} publicUrl={state?.publicUrl} closeViewer={()=>setViewer(null)} markSeen={markSeen} switchFeed={switchFeed} nav={nav} reactionButton={reactionButton} commentButton={commentButton} ownMenu={ownMenu} closeComments={()=>setCommentTarget(null)} onCount={(key,count)=>setCommentCounts(old=>({...old,[key]:count}))}/>
   <footer className="sw-footer">{t('ownsfera is an independent service. Social content belongs to its authors. Not affiliated with third-party brands or websites')}</footer>
  </div>;
 }
