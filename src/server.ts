@@ -27,7 +27,7 @@ import {scanTiming,saveScanTiming} from './scan-settings.js';
 import {RateLimiter,setupTokenValid,authRequestAllowed} from './security.js';
 import {openStorage,hasSocial,socialIds} from './sqlite-store.js';
 import {migrateJson} from './migrate-json.js';
-import {startPerformanceMonitor,uploadGate} from './performance.js';
+import {startPerformanceMonitor} from './performance.js';
 import http,{type ServerResponse} from 'node:http';
 import {readFile,mkdir,rm,readdir} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
@@ -46,7 +46,8 @@ import {enqueueScan,ensureWatch,status as scannerStatus,lastEvent,eventsAfter} f
 import {auctionFeeds} from './auction-feed.js';
 import {normalizeSearchUrl,canonicalSearchUrl,queryLabel} from './urls.js';
 import {getSharedVintedSearch,getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
-import {parseAndroidShare,stashSharedFile,takeSharedFile} from './share-upload.js';
+import {handleShareTarget} from './server/share-target.js';
+import {takeSharedFile} from './share-upload.js';
 import {MIN_POLL_MS,MAX_POLL_MS,MIN_BETWEEN_MS,MAX_BETWEEN_MS,type Watch, type Database} from './model.js';
 import {IMAGE_DIR,imageCacheStats,cacheImage,cacheScreenshotImage,readCachedImage,cachedImageMime,enforceImageCacheLimit} from './images.js';
 import {rssCacheStats,handleSocial,initializeSocialStats} from './social.js';
@@ -180,23 +181,7 @@ async function main(){ensureAuthConfig();
    else redirect(res,'/?shareError='+encodeURIComponent('No supported link or file was shared'));
    return;
   }
-  if(req.method==='POST'&&url.pathname==='/share-target'){
-   if(!correctOrigin(req)){redirect(res,'/?shareError='+encodeURIComponent('Share origin not allowed'),303);return}
-   const identity=GUEST?localIdentity():session(req,res);
-   if(!identity){redirect(res,'/');return}
-   let shared:{params:URLSearchParams;file?:{bytes:Buffer;name:string;type:string}};
-   try{shared=await uploadGate.run(()=>parseAndroidShare(req))}catch(e){redirect(res,'/?shareError='+encodeURIComponent((e as Error).message),303);return}
-   const target=classifyFollowLink(shared.params);
-   const link=target?.url;
-   const note=sharedPostText(shared.params);
-   if(!shared.file&&link){redirect(res,'/social/follow?'+new URLSearchParams({add:target!.url,...(note?{note}:{})}).toString(),303);return}
-   if(shared.file){
-    const selected=defaultProfile(identity.id,identity.profileScope);
-    const token=stashSharedFile(selected,shared.file);
-    redirect(res,'/social/create?'+new URLSearchParams({upload:token,profile:selected,...(link?{url:link}:{}),...(note?{text:note}:{})}).toString(),303);return;
-   }
-   redirect(res,'/social/create?'+new URLSearchParams({text:note}).toString(),303);return;
-  }
+  if(await handleShareTarget(req,res,url,GUEST))return;
   // Retired sign-in URLs no longer expose legacy recovery.
   if(req.method==='GET'&&/^\/auth\/(recover|google|facebook)(?:\/callback)?$/.test(url.pathname)){redirect(res,'/');return}
   // New device starts an expiring pairing request. Only its public ID goes into
