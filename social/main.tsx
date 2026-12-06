@@ -60,7 +60,7 @@ import Blacklist from './blacklist';
 import type {SharePost} from '../src/shared/post-share';
 import {normalizeAlgorithm} from '../src/shared/feed-algorithm';
 
-function App(){
+export function App(){
  const [state,setState]=useState<SocialState|null>(null);
  const {bookmarks,bookmarkBusy,bookmarkError,setBookmarkError,loadBookmarks,changeBookmark}=useBookmarks();
  const postBookmark=(item:Entry,feedSlug?:string)=><BookmarkButton saved={bookmarks.some(b=>b.kind==='post'&&b.url===item.link)} busy={bookmarkBusy} onClick={()=>void changeBookmark('post',item.link,{url:item.link,itemId:item.id,feedSlug})}/>;
