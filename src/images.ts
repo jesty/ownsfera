@@ -112,10 +112,11 @@ async function saveThumbnail(path:string,input:Buffer,settings=imageQuality()): 
   return true;
  }catch(err){console.warn('Unable to store listing thumbnail:',err);return false}
 }
+export function listingImagePath(url:string,settings=imageQuality()):string{return '/api/images/'+imageKey(url+'|'+settings.listingWidth+'x'+settings.listingHeight+'@'+settings.listingQuality)}
 export async function cacheImage(url?: string, _request?:APIRequestContext): Promise<string | undefined> {
  if (!url || !allowed(url)) return undefined;
  const settings=imageQuality();
- const key=imageKey(url+'|'+settings.listingWidth+'x'+settings.listingHeight+'@'+settings.listingQuality), path=join(IMAGE_DIR,key);
+ const key=listingImagePath(url,settings).split('/').at(-1)!, path=join(IMAGE_DIR,key);
  try {await readFile(path); return `/api/images/${key}`;} catch {}
  let body:Buffer|undefined;
  try{const response=await safeHttp(url,{maxBytes:MAX_IMAGE_BYTES,allow:u=>allowed(u.href),headers:{'User-Agent':'Mozilla/5.0','Referer':'https://www.vinted.it/','Accept':'image/avif,image/webp,image/*;q=0.8'}});if(imageBuffer(response.body,response.contentType))body=response.body}catch{}
