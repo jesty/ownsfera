@@ -35,3 +35,14 @@ test('media ownership is not granted to anonymous callers or another guest',asyn
  const allowed:boolean[]=[];const f=fixture({serveMedia:async(_req,_res,_path,own)=>{allowed.push(!!own);return false}});
  await f.call('/social/media/'+id+'/photo');await f.call('/social/media/'+id+'/photo','GET',{},true);await f.call('/social/media/'+'b'.repeat(40)+'/photo','GET',{},true);assert.deepEqual(allowed,[false,true,false]);
 });
+
+test('existing public HTML receives theme before cache validation, with untouched feed bytes',async()=>{
+ const original='<html><head><meta name="color-scheme" content="light"><title>Existing publication</title></head><body><main>Story</main></body></html>';
+ const f=fixture({publicFile:async()=>({content:Buffer.from(original),type:'text/html'})});
+ const first=await f.call('/social/u/'+id+'/');const html=String(first.payload);
+ assert.equal(first.status,200);assert.match(html,/public-page-theme-v1/);assert.match(html,/prefers-color-scheme: dark/);assert.doesNotMatch(html,/content="light">/);assert.match(html,/<main>Story<\/main>/);
+ assert.equal((await f.call('/social/u/'+id+'/','GET',{'if-none-match':first.headers.ETag})).status,304);assert.equal(f.reads.length,0);
+ const themed=fixture({publicFile:async()=>({content:Buffer.from(html),type:'text/html'})});
+ assert.equal(String((await themed.call('/social/u/'+id+'/')).payload),html);
+ const feed=fixture();assert.equal(String((await feed.call(path)).payload),'<rss/>');
+});

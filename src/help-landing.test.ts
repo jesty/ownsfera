@@ -108,3 +108,13 @@ test('homepage hero uses original logo, responsive phone and minimal masthead',a
 test('homepage claim and social timeline description',async()=>{const html=await publicHome();const hero=html.match(/<section class="section" id="welcome"[\s\S]*?<\/section>/)?.[0]||'';assert.doesNotMatch(hero,/Everything in a good place\./);assert.ok(hero.includes("Stop chasing updates.<br>Follow what matters, without distractions.<br>Own your digital life."));});
 
 test('benefit-led preview preserves feature and tutorial sections',async()=>{const html=await publicHome();assert.ok(html.indexOf('id="welcome"')<html.indexOf('id="benefits"'));assert.ok(html.indexOf('id="benefits"')<html.indexOf('id="tutorials"'));assert.ok(html.includes('More than a reader'));assert.ok(html.includes('Make it yours, share it with others.'));for(const heading of ['Stop checking. Start living.','News, not otters.','Freedom by design.','Your content. Your rules.'])assert.ok(html.includes(heading));});
+
+test('standalone login and help pages initialize the theme in the head',async()=>{
+ for(const path of ['../web/home.html','../web/help.html','../site/index.html','../site/help.html']){
+  const html=await readFile(new URL(path,import.meta.url),'utf8');
+  assert.match(html,/localStorage.getItem\('secondwatch-theme'\)/);
+  assert.match(html,/prefers-color-scheme: dark/);
+  assert.match(html,/data-secondwatch-theme="dark"/);
+  assert.ok(html.indexOf('dataset.secondwatchTheme')<html.indexOf('</head>'));
+ }
+});

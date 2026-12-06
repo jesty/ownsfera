@@ -5,6 +5,7 @@ import {profileAllowed} from '../family-store.js';
 import {serveMedia} from '../social-media.js';
 import {federationMessages} from '../messaging.js';
 import {publicFile,publicComments,recordFeedRead,adSenseAdsTxt} from '../social.js';
+import {applyPublicPageTheme} from './public-page-theme.js';
 import {json} from './http.js';
 
 const defaults={localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt};
@@ -23,11 +24,12 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
   if(req.method==='GET'&&/^\/social\/u\/([a-f0-9]{40})(?:\/|$)/.test(url.pathname)){
    const asset=await publicFile(url.pathname);
    if(!asset){json(res,404,{error:'Profile not found'});return true;}
-   const etag='"'+createHash('sha256').update(asset.content).digest('hex')+'"';
+   const content=asset.type==='text/html'?Buffer.from(applyPublicPageTheme(asset.content.toString('utf8'))):asset.content;
+   const etag='"'+createHash('sha256').update(content).digest('hex')+'"';
    if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag,'Cache-Control':DEMO?'no-store':'public, max-age=60, stale-while-revalidate=300'});res.end();return true;}
    res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8','Cache-Control':'public, max-age=60, stale-while-revalidate=300',ETag:etag,'X-Content-Type-Options':'nosniff'});
    if(['application/rss+xml','application/atom+xml','application/feed+json'].includes(asset.type)){const target=/^\/social\/u\/([a-f0-9]{40})/.exec(url.pathname);if(target)res.once('finish',()=>recordFeedRead('u_'+target[1]))}
-   res.end(asset.content);return true;
+   res.end(content);return true;
   }
  return false;
 }
