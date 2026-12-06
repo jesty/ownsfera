@@ -130,3 +130,7 @@ When a PR fails its coverage gate, the agent must inspect the uncovered executab
 ## Shared social stylesheet
 
 The authenticated React app and generated public profile pages use the same `/social.css` URL. Maintain ordered source modules in `web/styles/` and regenerate the checked-in `web/social.css` with `npm run build:css`. `npm run build:social` assembles CSS before bundling JavaScript; Docker copies the assembler. Keep the existing cascade, public profile/story rules and static URL/cache contract. Never introduce a second incompatible public stylesheet. Generated per-publication inline CSS remains unchanged. The regression test compares assembled CSS to the checked-in asset byte for byte; update both in future style changes.
+
+## Shared internationalization asset
+
+Maintain the ordered internationalization source fragments in `web/i18n/` and regenerate the checked-in `web/i18n.js` using `npm run build:i18n`. The social build and Docker build assemble the shared browser asset. Keep the existing public `/i18n.js` URL, SW_I18N API, stable English translation keys, five languages, duplicate-key precedence, stored `secondwatch-language` preference, browser fallback and DOM behavior for both application and public pages. Fragments are not standalone JavaScript modules; the assembled script is the executable code and retains existing coverage configuration. Do not edit the generated asset alone. Regression tests verify byte identity and language behavior.

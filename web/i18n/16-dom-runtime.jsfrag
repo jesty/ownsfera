@@ -1,0 +1,74 @@
+function translateDOM(root=document.body){
+ if(!root)return;
+ const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){
+  const p=node.parentElement;
+  return p&&!['SCRIPT','STYLE','SVG','TEXTAREA'].includes(p.tagName)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+ }});
+ let node;
+ while(node=walk.nextNode()){
+  if(node.__swOriginal===undefined)node.__swOriginal=node.nodeValue;
+  const source=node.__swOriginal, trimmed=source.trim();
+  if(!trimmed)continue;
+  const mapped=translate(trimmed);
+  if(mapped!==trimmed)node.nodeValue=source.replace(trimmed,mapped);
+ }
+ for(const element of root.querySelectorAll('[title],[aria-label],[placeholder]')){
+  for(const attr of ['title','aria-label','placeholder']){
+   const value=element.getAttribute(attr);if(value===null)continue;
+   const sourceKey='swOriginal'+attr;
+   if(element.dataset[sourceKey]===undefined)element.dataset[sourceKey]=value;
+   const original=element.dataset[sourceKey];
+   element.setAttribute(attr,translate(original));
+  }
+ }
+ document.documentElement.lang=lang;
+ document.title=document.title.replace('Your feed',translate('Your feed')).replace('How it works',translate('How it works'));
+ document.querySelectorAll('.sw-lang-select').forEach(el=>{el.value=lang;el.setAttribute('aria-label',translate('Language'))});
+}
+function picker(){
+ const wrap=document.createElement('label');
+ wrap.className='sw-language-picker';
+ const text=document.createElement('span');text.className='sw-language-label';text.textContent=flags[lang]||'🌐';text.setAttribute('aria-hidden','true');
+ const select=document.createElement('select');select.className='sw-lang-select';
+ for(const id of languages){const option=document.createElement('option');option.value=id;option.textContent=flags[id]+' '+names[id];select.append(option)}
+ select.value=lang;select.setAttribute('aria-label',translate('Language'));
+ select.addEventListener('change',()=>{try{localStorage.setItem(key,select.value)}catch{}location.reload()});
+ wrap.append(text,select);
+ return wrap;
+}
+function init(){
+ translateDOM();
+ // In the authenticated app, keep language selection in Settings directly after Sound.
+ // The public landing page has no Settings menu, so retain its header selector.
+ const settings=document.querySelector('.settings-panel');
+ if(settings){
+  const container=picker();
+  container.querySelector('.sw-language-label').textContent=translate('Language');
+  const sound=document.getElementById('sound');
+  if(sound)sound.insertAdjacentElement('afterend',container);
+  else settings.append(container);
+ }else{
+  const header=document.querySelector('.nav');
+  if(header){
+   const container=picker();
+   container.classList.add('sw-language-header');
+   if(header.classList.contains('help-home-nav')){const footer=document.querySelector('footer');if(footer)footer.append(container)}else header.append(container);
+  }
+ }
+ if(document.getElementById('story')){
+  translateDOM();
+  const typed=document.querySelector('.story-typed');
+  if(typed){
+   const measure=document.createElement('span');
+   const font=getComputedStyle(typed);
+   measure.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font-family:'+font.fontFamily+';font-size:'+font.fontSize+';font-weight:'+font.fontWeight;
+   measure.textContent=typed.textContent;
+   document.body.append(measure);
+   typed.style.setProperty('--sw-type-width',Math.ceil(measure.getBoundingClientRect().width)+'px');
+   measure.remove();
+  }
+ }
+}
+window.SW_I18N={t:translate,date,lang,init,translateDOM};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();

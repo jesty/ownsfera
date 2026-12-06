@@ -1,0 +1,7 @@
+const catalogue=Object.fromEntries(languages.map((lang,i)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[i]??row[0]]))]));
+const key='secondwatch-language';
+const valid=s=>languages.includes(s)?s:null;
+const browserLanguage=()=>valid((navigator.languages||[navigator.language||'en']).map(s=>s.toLowerCase().split('-')[0]).find(s=>valid(s)))||'en';
+let lang;try{lang=valid(localStorage.getItem(key))||browserLanguage()}catch{lang=browserLanguage()}
+const translate=(original)=>catalogue[lang]?.[original]||original;
+const date=(iso)=>iso?new Date(iso).toLocaleString({en:'en-GB',it:'it-IT',fr:'fr-FR',es:'es-ES',pt:'pt-PT'}[lang],{dateStyle:'short',timeStyle:'short'}):translate('Never');

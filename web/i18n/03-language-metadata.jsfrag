@@ -1,0 +1,3 @@
+const languages=['en','it','fr','es','pt'];
+const names={en:'English',it:'Italiano',fr:'Français',es:'Español',pt:'Português'};
+const flags={en:'🇬🇧',it:'🇮🇹',fr:'🇫🇷',es:'🇪🇸',pt:'🇵🇹'};
