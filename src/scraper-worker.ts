@@ -6,7 +6,7 @@ import {VintedBrowser} from './scraper.js';
 import {integrate} from './merge.js';
 import {loadShared,loadUser,listUserIds,ROOT} from './multi-store.js';
 import {canonicalSearchUrl,queryLabel} from './urls.js';
-import {cacheImage,cacheScreenshotImage,readCachedImage,enforceImageCacheLimit} from './images.js';
+import {cacheImage,listingImagePath,cacheScreenshotImage,readCachedImage,enforceImageCacheLimit} from './images.js';
 import {openStorage,metadata,waitForWebStorage} from './sqlite-store.js';
 import {acquireLease,releaseLease,takeRequests,acknowledgeRequest,commitScan,setStatus} from './scan-queue.js';
 import {startPerformanceMonitor} from './performance.js';
@@ -61,8 +61,8 @@ async function main(){
       const publication=await browser.publicationTime(request,item.url).finally(()=>finished(item.url));
       if(publication){item.publishedAt=publication.publishedAt;item.publicationPrecision=publication.publicationPrecision}
      }
-     for(const item of queue.filter(item=>!item.imagePath).slice(0,12)){
-      if(item.imageUrl){await pace(item.imageUrl);if(stopped)break;item.imagePath=await cacheImage(item.imageUrl,request).finally(()=>finished(item.imageUrl!))}
+     for(const item of queue.filter(item=>!item.imagePath||item.imageUrl&&item.imagePath!==listingImagePath(item.imageUrl)).slice(0,12)){
+      if(item.imageUrl){await pace(item.imageUrl);if(stopped)break;item.imagePath=await cacheImage(item.imageUrl,request).finally(()=>finished(item.imageUrl!))||item.imagePath}
       if(!item.imagePath&&fresh.has(item.id)){const pic=await browser.screenshotImage(request,item.id);if(pic)item.imagePath=await cacheScreenshotImage(item.id,pic)}
      }
 
