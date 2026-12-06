@@ -12,7 +12,8 @@ type Pending={owner:string;bytes:Buffer;name:string;type:string;created:number};
 const pending=new Map<string,Omit<Pending,'bytes'>&{path:string}>();
 function remove(key:string){const entry=pending.get(key);if(entry){try{unlinkSync(entry.path)}catch{}pending.delete(key)}}
 const MAX_FILE=15_000_000;
-const MAX_REQUEST=16_500_000;
+const MAX_IMAGE=25_000_000;
+const MAX_REQUEST=26_500_000;
 const MIME=new Set(['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
 function cleanup(){
  const now=Date.now();
@@ -42,8 +43,9 @@ export async function parseAndroidShare(req:IncomingMessage):Promise<{params:URL
  if(!uploaded||typeof uploaded==='string')return {params};
  const file=uploaded as File;
  if(file.size===0)throw Error('Shared file is empty');
- if(file.size>MAX_FILE)throw Error('Shared file exceeds 15 MB');
  const type=file.type.toLowerCase();
+ const image=type.startsWith('image/');
+ if(file.size>(image?MAX_IMAGE:MAX_FILE))throw Error(image?'Shared image exceeds 25 MB':'Shared file exceeds 15 MB');
  if(!MIME.has(type))throw Error('This file format is not supported. Share a photo, video, PDF, text, ZIP, Word or Excel file.');
  return {params,file:{bytes:Buffer.from(await file.arrayBuffer()),name:file.name.slice(0,180)||'shared-file',type}};
 }
