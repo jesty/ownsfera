@@ -181,21 +181,21 @@ async function main(){ensureAuthConfig();
    return;
   }
   if(req.method==='POST'&&url.pathname==='/share-target'){
-   if(!correctOrigin(req)){res.writeHead(403);res.end('Share origin not allowed');return}
+   if(!correctOrigin(req)){redirect(res,'/?shareError='+encodeURIComponent('Share origin not allowed'),303);return}
    const identity=GUEST?localIdentity():session(req,res);
    if(!identity){redirect(res,'/');return}
    let shared:{params:URLSearchParams;file?:{bytes:Buffer;name:string;type:string}};
-   try{shared=await uploadGate.run(()=>parseAndroidShare(req))}catch(e){redirect(res,'/?shareError='+encodeURIComponent((e as Error).message));return}
+   try{shared=await uploadGate.run(()=>parseAndroidShare(req))}catch(e){redirect(res,'/?shareError='+encodeURIComponent((e as Error).message),303);return}
    const target=classifyFollowLink(shared.params);
    const link=target?.url;
    const note=sharedPostText(shared.params);
-   if(target?.kind==='search'||target?.kind==='unsupported-vinted'||(!shared.file&&link)){redirect(res,'/social/follow?'+new URLSearchParams({add:target!.url,...(note?{note}:{})}).toString());return}
+   if(!shared.file&&link){redirect(res,'/social/follow?'+new URLSearchParams({add:target!.url,...(note?{note}:{})}).toString(),303);return}
    if(shared.file){
     const selected=defaultProfile(identity.id,identity.profileScope);
     const token=stashSharedFile(selected,shared.file);
-    redirect(res,'/social/create?'+new URLSearchParams({upload:token,profile:selected,...(link?{url:link}:{}),...(note?{text:note}:{})}).toString());return;
+    redirect(res,'/social/create?'+new URLSearchParams({upload:token,profile:selected,...(link?{url:link}:{}),...(note?{text:note}:{})}).toString(),303);return;
    }
-   redirect(res,'/social/create?'+new URLSearchParams({text:note}).toString());return;
+   redirect(res,'/social/create?'+new URLSearchParams({text:note}).toString(),303);return;
   }
   // Retired sign-in URLs no longer expose legacy recovery.
   if(req.method==='GET'&&/^\/auth\/(recover|google|facebook)(?:\/callback)?$/.test(url.pathname)){redirect(res,'/');return}
