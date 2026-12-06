@@ -38,3 +38,6 @@ test('unknown shared file formats cannot be staged',async()=>{
  const payload=await asMessage(multipart({title:'file'},{name:'payload.bin',type:'application/octet-stream',bytes:Buffer.from('binary')}));
  await assert.rejects(()=>parseAndroidShare(payload),/not supported/);
 });
+
+test('gallery image staging permits files above the publication upload limit',async()=>{const parsed=await parseAndroidShare(await asMessage(multipart({}, {name:'large.jpg',type:'image/jpeg',bytes:Buffer.alloc(15_000_001)})));assert.equal(parsed.file?.bytes.length,15_000_001);});
+test('non-image staging retains the 15 MB limit',async()=>{await assert.rejects(parseAndroidShare(await asMessage(multipart({}, {name:'large.pdf',type:'application/pdf',bytes:Buffer.alloc(15_000_001)}))),/exceeds 15 MB/);});
