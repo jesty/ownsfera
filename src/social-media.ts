@@ -1,3 +1,4 @@
+import {imageQuality} from './image-quality.js';
 import {DEMO,DEMO_MAX_MEDIA_BYTES,requireDemoActive} from './demo.js';
 import {rm as removeDemoMediaFolder} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
@@ -52,9 +53,10 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
    // Full-resolution camera images commonly exceed 30 MP. libvips can shrink JPEGs
    // while decoding; keep a bounded 150 MP safety limit for direct API uploads.
    try{
+    const settings=imageQuality();
     bytes=await imageGate.run(()=>sharp(raw,{limitInputPixels:40_000_000,animated:false,sequentialRead:true})
-     .rotate().resize(1280,1280,{fit:'inside',withoutEnlargement:true})
-     .webp({quality:76,effort:4}).toBuffer());
+     .rotate().resize(settings.publicationSize,settings.publicationSize,{fit:'inside',withoutEnlargement:true})
+     .webp({quality:settings.publicationQuality,effort:4}).toBuffer());
    }catch(error){
     const detail=error instanceof Error?error.message:'';
     if(/pixel limit|image too large/i.test(detail))throw Error('Photo resolution exceeds the supported limit. Try a smaller image.');
