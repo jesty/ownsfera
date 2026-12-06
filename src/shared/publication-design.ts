@@ -3,7 +3,7 @@ export const MAX_POST_IMAGES=10, MAX_STORY_SECONDS=30;
 export function storyVideoProgress(currentTime:number,duration:number):number{return Number.isFinite(currentTime)&&Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(1,currentTime/duration)):0;}
 export type StoryLayer={id:string;text:string;x:number;y:number;size:number;color:string};
 export type StoryImageTransform={x:number;y:number;scale:number;rotation:number};
-export type StoryDesign={background:string;layers:StoryLayer[];duration?:number;imageTransform?:StoryImageTransform};
+export type StoryDesign={background:string;layers:StoryLayer[];duration?:number;imageTransform?:StoryImageTransform;linkTransform?:StoryImageTransform};
 export const defaultImageTransform=():StoryImageTransform=>({x:50,y:50,scale:1,rotation:0});
 export function validateImageTransform(value:unknown):StoryImageTransform{
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid story image transform');
@@ -24,7 +24,7 @@ export function validateStoryDesign(value:unknown):StoryDesign{
   ids.add(l.id);return {id:l.id,text:l.text,x:l.x,y:l.y,size:l.size,color:l.color};
  });
  if(v.duration!==undefined&&!bounded(v.duration,0.1,MAX_STORY_SECONDS))throw Error('Story video must be 30 seconds or shorter');
- return {background:v.background,layers,...(v.duration===undefined?{}:{duration:v.duration}),...(v.imageTransform===undefined?{}:{imageTransform:validateImageTransform(v.imageTransform)})};
+ return {background:v.background,layers,...(v.duration===undefined?{}:{duration:v.duration}),...(v.imageTransform===undefined?{}:{imageTransform:validateImageTransform(v.imageTransform)}),...(v.linkTransform===undefined?{}:{linkTransform:validateImageTransform(v.linkTransform)})};
 }
 export type GesturePoint={x:number;y:number};
 export function transformStoryImage(base:StoryImageTransform,start:GesturePoint[],end:GesturePoint[],width:number,height:number):StoryImageTransform{
