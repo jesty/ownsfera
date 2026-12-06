@@ -4,11 +4,13 @@ import {api} from '../../api/client';
 import {t} from '../../shared/i18n';
 import {preparePhoto} from '../media/prepare-photo';
 import {uploadError} from '../media/upload-error';
+import {defaultImageTransform} from '../../../src/shared/publication-design';
 import {storyVideoDuration} from '../../publication-editor';
 type Args=Pick<ReturnType<typeof usePublicationDraft>,'kind'|'extraPhotos'|'file'|'storyDesign'|'previewBusy'|'preparedFile'|'adv'|'aiGenerated'|'ageRating'|'adProviderId'|'title'|'content'|'link'|'setAdv'|'setAiGenerated'|'setAgeRating'|'setAdProviderId'|'setTitle'|'setContent'|'setLink'|'setFile'>&{setAlreadyFollowingNotice:(v:boolean)=>void;setPublicationTab:(v:'post'|'story')=>void;nav:(path:string)=>void;doAction:(fn:()=>Promise<unknown>)=>Promise<void>};
 export function useSubmitPublication({kind,extraPhotos,file,storyDesign,previewBusy,preparedFile,adv,aiGenerated,ageRating,adProviderId,title,content,link,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile,setAlreadyFollowingNotice,setPublicationTab,nav,doAction}:Args){
  const submitPost=async(e:FormEvent)=>{e.preventDefault();await doAction(async()=>{
   let media:string|null=null;let mediaKind:'image'|'video'|'file'='image';const images:string[]=[];let design=storyDesign;
+  if(kind==='story')design={...design,linkTransform:link.trim()?(design.linkTransform||defaultImageTransform()):undefined};
   if(kind==='story'){if(extraPhotos.length||file&&!/^(image|video)\//.test(file.type))throw Error(t('A story supports one image or video'));if(file?.type.startsWith('video/'))design={...design,duration:await storyVideoDuration(file)};else design={...design,duration:undefined};}
   if(file){
    // Reuse the already-decoded and previewed media; never upload the raw camera file.

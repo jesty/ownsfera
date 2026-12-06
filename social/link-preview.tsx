@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 
 type Preview={quote?:{author:string;authorUrl:string;avatar:string;publishedAt:string;kind:'post'|'story';ageRating?:number;adv?:boolean;aiGenerated?:boolean};url:string;title:string;description:string;image:string;host:string};
 import {youtubeEmbed} from '../src/shared/story-embed';
-export default function LinkPreview({url,t,compact=false,onOpen}:{url:string;t:(s:string)=>string;compact?:boolean;onOpen?:(path:string)=>void}){
+export default function LinkPreview({url,t,compact=false,cardOnly=false,onOpen}:{url:string;t:(s:string)=>string;compact?:boolean;cardOnly?:boolean;onOpen?:(path:string)=>void}){
  const [preview,setPreview]=useState<Preview|null>(null);
  const [failed,setFailed]=useState(false);
  const embed=youtubeEmbed(url);
@@ -35,7 +35,7 @@ export default function LinkPreview({url,t,compact=false,onOpen}:{url:string;t:(
   </a>
  }
  return <div className="sw-link-preview">
-  {embed&&<iframe className="sw-link-embed" src={embed} title={t('Embedded video')} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/>}
+  {embed&&!cardOnly&&<iframe className="sw-link-embed" src={embed} title={t('Embedded video')} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/>}
   <a className="sw-link-card" href={url} target="_blank" rel="noopener noreferrer">
    {preview?.image&&<img src={preview.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display='none'}}/>}
    <span className="sw-link-card-body"><small>{preview?.host||new URL(url).hostname}</small><strong>{preview?.title||t('Open shared link')}</strong>{preview?.description&&<span>{preview.description}</span>}</span>
