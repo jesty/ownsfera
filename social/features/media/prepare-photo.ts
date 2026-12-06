@@ -1,4 +1,4 @@
-import {defaultImageQuality,type ImageQuality} from '../../../src/shared/image-quality';
+import {defaultImageQuality,type ImageQuality} from '../../../src/shared/image-quality.js';
 export function photoQuality():ImageQuality{return (typeof window==='undefined'?undefined:(window as Window & {__VW_IMAGE_QUALITY__?:ImageQuality}).__VW_IMAGE_QUALITY__)||defaultImageQuality}
 /** Resize full-resolution camera photos before uploading them. The 15 MB limit is applied after compression. */
 export async function preparePhoto(file:File):Promise<File>{
