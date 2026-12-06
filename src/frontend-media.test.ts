@@ -29,7 +29,7 @@ test('photo preparation scales camera image and encodes JPEG',async()=>{
   assert.deepEqual(f.calls.decode,[{resizeWidth:2048,resizeQuality:'high'}]);
   assert.equal(f.canvas.width,2048);assert.equal(f.canvas.height,1024);
   assert.deepEqual(f.calls.draw,[[f.bitmap,0,0,2048,1024]]);
-  assert.deepEqual(f.calls.encode,[['image/jpeg',0.82]]);
+  assert.deepEqual(f.calls.encode,[['image/jpeg',0.92]]);
   assert.equal(f.calls.closed,1);
  }finally{f.restore()}
 });
