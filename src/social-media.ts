@@ -1,3 +1,5 @@
+import {prepareVideo} from './modules/publications/video-preparation.js';
+import {MAX_VIDEO_INPUT} from './shared/video-quality.js';
 import {imageQuality} from './image-quality.js';
 import {DEMO,DEMO_MAX_MEDIA_BYTES,requireDemoActive} from './demo.js';
 import {rm as removeDemoMediaFolder} from 'node:fs/promises';
@@ -43,12 +45,14 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
  try{
   const header=req.headers['content-type']||'';
   if(!['image/jpeg','image/png','image/webp','image/gif',...Object.values(types)].includes(header))throw Error('Unsupported media type');
-  if(Number(req.headers['content-length']||0)>MAX_UPLOAD)throw Error('Media file exceeds 15 MB');
+  const video=header.startsWith('video/');
+  const limit=video?MAX_VIDEO_INPUT:MAX_UPLOAD;
+  if(Number(req.headers['content-length']||0)>limit)throw Error(video?'Video exceeds 60 MB':'Media file exceeds 15 MB');
   const chunks:Buffer[]=[];let total=0;
-  for await(const part of req){const b=Buffer.from(part);total+=b.length;if(total>MAX_UPLOAD)throw Error('Media file exceeds 15 MB');chunks.push(b)}
+  for await(const part of req){const b=Buffer.from(part);total+=b.length;if(total>limit)throw Error(video?'Video exceeds 60 MB':'Media file exceeds 15 MB');chunks.push(b)}
   if(!total)throw Error('Empty media file');
   const raw=Buffer.concat(chunks);
-  let extension:string,bytes:Buffer;
+  let extension:string,bytes:Buffer,duration:number|undefined;
   if(header.startsWith('image/')){
    // Full-resolution camera images commonly exceed 30 MP. libvips can shrink JPEGs
    // while decoding; keep a bounded 150 MP safety limit for direct API uploads.
@@ -66,7 +70,9 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
   }else if(header.startsWith('video/')){
    const kind=videoType(raw);
    if(!kind||header!==types[kind])throw Error('Invalid video data');
-   extension=kind;bytes=raw;
+   const prepared=await prepareVideo(raw,req.headers['x-ownsfera-video-story']==='1',req.headers['x-ownsfera-video-trim']==='1');
+   if(prepared.confirmationRequired){result(res,409,{error:'Story video needs trimming',duration:prepared.duration});return}
+   extension='mp4';bytes=prepared.bytes;duration=prepared.duration;
   }else{
    const kind=Object.keys(fileExtensions).find(k=>types[k]===header);
    if(!kind)throw Error('Unsupported file format');
@@ -93,7 +99,7 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
    await rename(tmp,target);
   }
   const origin=(process.env.PUBLIC_URL||'http://localhost:3000').replace(/\/$/,'');
-  result(res,201,{url:origin+'/social/media/'+id.slice(2)+'/'+key+'.'+extension,kind:extension==='webp'?'image':['mp4','webm'].includes(extension)?'video':'file',size:bytes.length});
+  result(res,201,{url:origin+'/social/media/'+id.slice(2)+'/'+key+'.'+extension,kind:extension==='webp'?'image':['mp4','webm'].includes(extension)?'video':'file',size:bytes.length,...(duration===undefined?{}:{duration})});
   });
  }catch(error){const message=error instanceof Error?error.message:'Media upload failed';result(res,/unsupported|invalid|limit|empty|exceeds|could not be processed/i.test(message)?400:500,{error:message})}
 }
