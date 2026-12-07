@@ -1,6 +1,8 @@
 # Match the Playwright package version to the browser binaries in this image.
 FROM mcr.microsoft.com/playwright:v1.58.0-noble
 
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
