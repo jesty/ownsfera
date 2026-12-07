@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --include=dev --no-audit --no-fund
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm run typecheck
       - run: npm run check:social
       - run: npm run build:social
