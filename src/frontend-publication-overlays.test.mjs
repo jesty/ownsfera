@@ -37,3 +37,25 @@ test('story overlay renders the shared bookmark control for the current feed ite
  assert.doesNotMatch(renderToStaticMarkup(h(PublicationOverlays,props)),/Add bookmark/);
  }finally{if(old)Object.defineProperty(globalThis,'window',old);else Reflect.deleteProperty(globalThis,'window')}
 });
+
+test('story sharing targets the visible story and pauses navigation while sharing',async()=>{
+ const {act,create}=await import('react-test-renderer');
+ const old=new Map(),events=[];
+ for(const [k,v] of Object.entries({window:{addEventListener(){},removeEventListener(){}},IS_REACT_ACT_ENVIRONMENT:true})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
+ const first={id:'story-1',title:'First',description:'Example',link:'https://example.org/first',image:null,type:'story'};
+ const second={...first,id:'story-2',title:'Second',link:'https://example.org/second'};
+ const props={viewer:{feeds:[{slug:'example',name:'Example',items:[first,second]}],start:0},commentTarget:null,publicUrl:undefined,closeViewer:()=>events.push('close'),markSeen:ids=>events.push(ids),switchFeed:noop,nav:noop,reactionButton:noop,commentButton:noop,ownMenu:noop,closeComments:noop,onCount:noop,openShare:async item=>events.push(item)};
+ let root;
+ try{
+  await act(async()=>{root=create(h(PublicationOverlays,props))});
+  const button=label=>root.root.findAllByType('button').find(b=>b.props['aria-label']===label);
+  await act(async()=>button('Share').props.onClick());assert.equal(events[0],first);
+  await act(async()=>root.update(h(PublicationOverlays,{...props,sharingOpen:true})));
+  await act(async()=>button('Next').props.onClick());assert.equal(events.length,1);
+  await act(async()=>root.update(h(PublicationOverlays,{...props,sharingOpen:false})));
+  await act(async()=>button('Next').props.onClick());assert.deepEqual(events[1],['example:story-1']);
+  await act(async()=>button('Share').props.onClick());assert.equal(events[2],second);
+  await act(async()=>root.update(h(PublicationOverlays,{...props,openShare:undefined})));
+  assert.equal(button('Share'),undefined);
+ }finally{if(root)await act(async()=>root.unmount());for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
+});
