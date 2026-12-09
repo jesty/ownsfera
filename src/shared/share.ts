@@ -45,7 +45,7 @@ export function sharedPostText(params:URLSearchParams):string{
  const url=getSharedWebLink(params);
  const text=(params.get('text')||'').trim();
  if(text&&text!==url){
-  const remainder=url?text.replace(url,'').trim():'';
+  const remainder=url?text.replace(url,'').trim():text;
   if(remainder)return remainder.slice(0,5000);
  }
  const title=(params.get('title')||'').trim();
