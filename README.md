@@ -49,6 +49,8 @@ Render uses the included Blueprint with a paid persistent disk and generated sec
 
 [Open Northflank](https://app.northflank.com/) · [Northflank setup guide](docs/DEPLOY_NORTHFLANK.md) — guided Docker deployment with one persistent volume; live validation pending.
 
+[Coolify documentation](https://coolify.io/docs/) · [Coolify setup guide](docs/DEPLOY_COOLIFY.md) — Git-based Docker Compose on your own server.
+
  See [hosting options](docs/DEPLOY_PROVIDERS.md) for Coolify, Fly.io and Docker Compose. Heroku and DigitalOcean App Platform are not supported with the current local persistent storage architecture.
 
 ## Multiuser edition
