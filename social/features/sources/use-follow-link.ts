@@ -2,6 +2,7 @@ import {useCallback,useEffect} from 'react';
 import {api,watchApi} from '../../api/client';
 import {t} from '../../shared/i18n';
 import {profilePath} from '../../shared/navigation';
+import {bandcampArtistUrl} from '../../../src/shared/bandcamp';
 import {classifyFollowLink,isExplicitFeedLink} from '../../../src/shared/share';
 import type {SocialState} from '../../model/types';
 import type {usePublicationDraft} from '../publications/use-publication-draft';
@@ -34,7 +35,8 @@ export function useFollowLink({page,nav,reload,setCandidates,setSharedChoice,set
     else throw Error('No followable feed found at this URL');
    }catch(e){
     if(/Already following this feed|Already following this user/i.test((e as Error).message)){draft(true);return}
-    if(homepage&&!isExplicitFeedLink(link)){setSharedChoice({url:link,note,reason:'uncertain'})}
+    if(bandcampArtistUrl(link)){setSharedChoice({url:link,note,reason:'uncertain'});setError((e as Error).message)}
+    else if(homepage&&!isExplicitFeedLink(link)){setSharedChoice({url:link,note,reason:'uncertain'})}
     else if(!isExplicitFeedLink(link))draft();
     else setError((e as Error).message);
    }
