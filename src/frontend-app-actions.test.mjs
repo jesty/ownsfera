@@ -38,3 +38,13 @@ test('follow controller handles invalid URLs, discovered feeds, and ambiguous si
  await act(async()=>follow('https://www.vinted.it/catalog?search_text=coat','','',true));assert.ok(!requests.some(([url])=>url.endsWith('/watches')));
  respond(()=>{throw Error('Not found')});await act(async()=>follow('https://example.org/'));assert.ok(events.some(e=>e[0]==='setSharedChoice'&&e[1]?.reason==='uncertain'));
 }));
+
+test('Bandcamp discovery errors stay on follow screen with original post or story choice',async()=>fixture(async({mount,respond,events,setters,requests})=>{
+ let follow;await mount(()=>{follow=useFollowLink({...setters,page:'/social',reload:async()=>{}});return null});
+ const url='https://queenofsaba.bandcamp.com/community?from=share';
+ respond(()=>{throw Error('Bandcamp music catalogue metadata unavailable')});
+ await act(async()=>follow(url,'caption','',true));
+ assert.ok(events.some(e=>e[0]==='setError'&&e[1]==='Bandcamp music catalogue metadata unavailable'));
+ assert.ok(events.some(e=>e[0]==='setSharedChoice'&&e[1]?.url===url&&e[1]?.note==='caption'));
+ assert.ok(!events.some(e=>e[0]==='nav'));assert.ok(!requests.some(([url])=>url.endsWith('/sources')));
+}));
