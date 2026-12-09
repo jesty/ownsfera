@@ -1,3 +1,4 @@
+import {bandcampArtistUrl,bandcampEnabled,parseBandcampMusic} from './bandcamp.js';
 import {createHash} from 'node:crypto';
 import {assertPublicUrl} from '../../safe-http.js';
 import {peerTubeChannelFeed} from '../../shared/peertube.js';
@@ -126,6 +127,8 @@ export function sourceFromUrl(input:unknown):Source{
  const raw=clean(input,2048),u=new URL(raw);
  if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port)throw Error('Use a public HTTPS feed or profile URL');
  const host=u.hostname.toLowerCase(),path=decodeURIComponent(u.pathname);
+ const bandcamp=bandcampArtistUrl(u.href);
+ if(bandcamp){if(!bandcampEnabled())throw Error('Bandcamp integration is disabled');return {slug:'rss-'+createHash('sha256').update(bandcamp).digest('hex').slice(0,14),name:host.split('.')[0],handle:host,bio:'Bandcamp',url:bandcamp,type:'rss'}}
  // Common share links contain tracking parameters and may point to a single post.
  // Follow the author/publication instead of treating each shared post as a new feed.
  if(host==='open.spotify.com'){
@@ -193,6 +196,7 @@ export async function discoverSources(input:string,localProfileName:(id:string)=
  // A news homepage is a publication to follow, even when it lacks autodiscovery
  // headers or blocks fetches of its main page.
  const site=new URL(input);
+ if(bandcampArtistUrl(input)){parseBandcampMusic(await readHttp(source.url),source.url);return [{url:source.url,name:source.name}]};
  const peerFeed=peerTubeChannelFeed(input);
  if(peerFeed){const xml=await readHttp(peerFeed);parseFeed(xml,peerFeed);return [{url:peerFeed,name:decodeURIComponent(site.pathname.split('/')[2])}];}
  if(['repubblica.it','www.repubblica.it'].includes(site.hostname.toLowerCase())&&['/','/index.html'].includes(site.pathname)){
