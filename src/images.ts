@@ -1,3 +1,4 @@
+import {imageQuality} from './image-quality.js';
 import {safeHttp} from './safe-http.js';
 import {boundedInt,imageGate} from './performance.js';
 import {createHash} from 'node:crypto';
@@ -8,10 +9,9 @@ import type {APIRequestContext} from 'playwright';
 import {ROOT} from './multi-store.js';
 export const IMAGE_DIR = join(ROOT, 'shared', 'images');
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
-// Feed cards are typically ~150–220 CSS pixels: a 360px thumbnail balances clarity and storage.
-export const THUMBNAIL_WIDTH = 360;
-export const THUMBNAIL_HEIGHT = 480;
-const THUMBNAIL_QUALITY = 68;
+// Default dimensions are suitable for full-screen stories; storage remains bounded.
+export const THUMBNAIL_WIDTH = 1080;
+export const THUMBNAIL_HEIGHT = 1440;
 // Decimal GB/MB match Railway's quoted volume sizes: leave ~500 MB headroom on a 4.5 GB volume.
 export const IMAGE_CACHE_LIMIT_BYTES = boundedInt('IMAGE_CACHE_MB',150,10,4000)*1_000_000;
 export const IMAGE_CACHE_CLEANUP_BYTES = Math.min(20_000_000,Math.floor(IMAGE_CACHE_LIMIT_BYTES/10));
@@ -29,11 +29,11 @@ function imageBuffer(body:Buffer, mime:string) {
  return body.length>0 && body.length<=MAX_IMAGE_BYTES && /^image\/(jpeg|png|webp|avif|gif)(?:;|$)/i.test(mime) && (body[0]===0xff || body[0]===0x89 || body.toString('ascii',0,4)==='RIFF' || body.toString('ascii',4,12).startsWith('ftypavif') || body.toString('ascii',0,3)==='GIF');
 }
 /** Convert untrusted downloaded images into small static thumbnails before saving to disk. */
-export async function makeThumbnail(input: Buffer): Promise<Buffer> {
+export async function makeThumbnail(input: Buffer, settings=imageQuality()): Promise<Buffer> {
  return imageGate.run(()=>sharp(input,{limitInputPixels:40_000_000,animated:false})
   .rotate()
-  .resize(THUMBNAIL_WIDTH,THUMBNAIL_HEIGHT,{fit:'inside',withoutEnlargement:true})
-  .webp({quality:THUMBNAIL_QUALITY,effort:4})
+  .resize(settings.listingWidth,settings.listingHeight,{fit:'inside',withoutEnlargement:true})
+  .webp({quality:settings.listingQuality,effort:4})
   .toBuffer());
 }
 /**
@@ -87,9 +87,9 @@ function queueCacheTask(task:()=>Promise<void>):Promise<void>{
 export function enforceImageCacheLimit():Promise<void>{
  return queueCacheTask(async()=>{await inventoryCachedImages();await cleanupCachedImages()});
 }
-async function saveThumbnail(path:string,input:Buffer): Promise<boolean>{
+async function saveThumbnail(path:string,input:Buffer,settings=imageQuality()): Promise<boolean>{
  let thumbnail:Buffer;
- try{thumbnail=await makeThumbnail(input)}catch(e){console.warn('Skipping unreadable listing image:',e);return false}
+ try{thumbnail=await makeThumbnail(input,settings)}catch(e){console.warn('Skipping unreadable listing image:',e);return false}
  // A queued write serializes initial inventory, insertion and FIFO eviction.
  try{
   await queueCacheTask(async()=>{
@@ -112,14 +112,16 @@ async function saveThumbnail(path:string,input:Buffer): Promise<boolean>{
   return true;
  }catch(err){console.warn('Unable to store listing thumbnail:',err);return false}
 }
+export function listingImagePath(url:string,settings=imageQuality()):string{return '/api/images/'+imageKey(url+'|'+settings.listingWidth+'x'+settings.listingHeight+'@'+settings.listingQuality)}
 export async function cacheImage(url?: string, _request?:APIRequestContext): Promise<string | undefined> {
  if (!url || !allowed(url)) return undefined;
- const key=imageKey(url), path=join(IMAGE_DIR,key);
+ const settings=imageQuality();
+ const key=listingImagePath(url,settings).split('/').at(-1)!, path=join(IMAGE_DIR,key);
  try {await readFile(path); return `/api/images/${key}`;} catch {}
  let body:Buffer|undefined;
  try{const response=await safeHttp(url,{maxBytes:MAX_IMAGE_BYTES,allow:u=>allowed(u.href),headers:{'User-Agent':'Mozilla/5.0','Referer':'https://www.vinted.it/','Accept':'image/avif,image/webp,image/*;q=0.8'}});if(imageBuffer(response.body,response.contentType))body=response.body}catch{}
  if(!body)return undefined;
- if(!await saveThumbnail(path,body))return undefined;
+ if(!await saveThumbnail(path,body,settings))return undefined;
  return `/api/images/${key}`;
 }
 export async function readCachedImage(key:string):Promise<Buffer|null> {

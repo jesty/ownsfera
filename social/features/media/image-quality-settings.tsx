@@ -1,0 +1,11 @@
+import React,{useEffect,useState} from 'react';
+import {imageQualityFields,defaultImageQuality,type ImageQuality} from '../../../src/shared/image-quality';
+export function ImageQualitySettings({t}:{t:(s:string)=>string}){
+ const [draft,setDraft]=useState<ImageQuality|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);
+ useEffect(()=>{const c=new AbortController();fetch('/api/admin/image-quality',{cache:'no-store',signal:c.signal}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error);if(!c.signal.aborted)setDraft(data)}).catch(e=>{if(!c.signal.aborted)setError(e.message)});return()=>c.abort()},[]);
+ async function save(e:React.FormEvent){
+  e.preventDefault();if(!draft||busy)return;setBusy(true);setError('');setSaved(false);
+  try{const win=window as Window & {SW_confirmSensitive?:()=>Promise<void>;__VW_IMAGE_QUALITY__?:ImageQuality};if(!win.SW_confirmSensitive)throw Error('Passkey confirmation unavailable');await win.SW_confirmSensitive();const r=await fetch('/api/admin/image-quality',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});const data=await r.json();if(!r.ok)throw Error(data.error);win.__VW_IMAGE_QUALITY__=data;setDraft(data);setSaved(true)}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+ }
+ return <section className="sw-card"><h2>{t('Image quality')}</h2>{error&&<p role="alert" className="sw-error">{t(error)}</p>}{saved&&<p role="status">{t('Settings saved')}</p>}{draft&&<form className="sw-form" onSubmit={save}>{imageQualityFields.map(([key,label,min,max])=><label key={key}>{t(label)}<input type="number" min={min} max={max} step={1} required disabled={busy} value={Number.isFinite(draft[key])?draft[key]:''} onChange={e=>{setDraft({...draft,[key]:e.target.valueAsNumber});setSaved(false)}}/></label>)}<p className="sw-hint">{t('Higher quality uses more storage and bandwidth. Existing uploads are unchanged. Listing images refresh on future scans. Reload other open clients to apply new photo settings.')}</p><button type="button" className="sw-secondary" disabled={busy} onClick={()=>{setDraft({...defaultImageQuality});setSaved(false)}}>{t('Reset')}</button><button className="sw-primary" disabled={busy}>{t('Save settings')}</button></form>}</section>
+}

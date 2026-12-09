@@ -1,3 +1,4 @@
+import {photoQuality} from './features/media/prepare-photo';
 import React,{useEffect,useRef,useState} from 'react';
 
 /** A small, self-contained image editor: local canvas only, no extra dependency or server upload. */
@@ -17,7 +18,7 @@ export default function PhotoEditor({file,onApply,onCancel,avatar=false}:{
   void (async()=>{
    try{
     let bitmap:ImageBitmap;
-    try{bitmap=await createImageBitmap(file,{resizeWidth:2048,resizeQuality:'high'})}
+    try{bitmap=await createImageBitmap(file,{resizeWidth:photoQuality().publicationSize,resizeQuality:'high'})}
     catch{bitmap=await createImageBitmap(file)}
     if(cancelled){bitmap.close();return}
     imageRef.current=bitmap;setReady(true);
@@ -32,6 +33,7 @@ export default function PhotoEditor({file,onApply,onCancel,avatar=false}:{
   const image=imageRef.current;if(!image)return;
   canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas unavailable');
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
   const turned=rotation%180!==0;
   const iw=turned?image.height:image.width,ih=turned?image.width:image.height;
@@ -45,17 +47,19 @@ export default function PhotoEditor({file,onApply,onCancel,avatar=false}:{
  useEffect(()=>{
   if(!ready||!canvasRef.current)return;
   const canvas=canvasRef.current;
-  const w=360,h=Math.max(150,Math.round(w/aspect));
+  const w=Math.round(360*Math.min(3,typeof window==='undefined'?1:window.devicePixelRatio||1)),h=Math.max(150,Math.round(w/aspect));
   try{draw(canvas,w,h)}catch{setError('Unable to preview this photo.')}
  },[ready,rotation,zoom,ratio,offset,aspect]);
  const save=async()=>{
   if(!imageRef.current||busy)return;
   setBusy(true);setError('');
   try{
-   const width=Math.round(avatar?640:Math.min(1600,Math.max(800,imageRef.current.width)));
+   const limit=avatar?640:photoQuality().publicationSize;
+   const turned=rotation%180!==0,iw=turned?imageRef.current.height:imageRef.current.width,ih=turned?imageRef.current.width:imageRef.current.height;
+   const width=Math.max(1,Math.round(Math.min(limit,limit*aspect,iw,ih*aspect)));
    const canvas=document.createElement('canvas');
    draw(canvas,width,Math.round(width/aspect));
-   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Could not save edited photo')),'image/jpeg',0.85));
+   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Could not save edited photo')),'image/jpeg',photoQuality().clientQuality/100));
    onApply(new File([blob],'edited-photo.jpg',{type:'image/jpeg',lastModified:Date.now()}));
   }catch(e){setError((e as Error).message);setBusy(false)}
  };
