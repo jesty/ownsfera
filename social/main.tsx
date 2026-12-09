@@ -99,7 +99,7 @@ export function App(){
  const cameraInput=useRef<HTMLInputElement|null>(null);
  const libraryInput=useRef<HTMLInputElement|null>(null);
  const documentInput=useRef<HTMLInputElement|null>(null);
- const {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview}=usePublicationDraft(page,messageInput,setError);
+ const {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview}=usePublicationDraft(page,messageInput,setError);
  const {nick,setNick,bio,setBio,homepage,setHomepage,editingProfile,setEditingProfile,profileCommentDraft,setProfileCommentDraft,publicationTab,setPublicationTab,myPublications}=useProfileDraft(state);
  const {followedWatches,reloadWatches}=useFollowedWatches(page,setError);
  const [url,setUrl]=useState(''),[sourceName,setSourceName]=useState('');
@@ -127,7 +127,7 @@ export function App(){
  const switchFeed=(slug:string)=>{nav('/social/f/'+encodeURIComponent(slug))};
  const markSeen=useMarkSeen(sessionSeen,setState,setError);
  const {avatarSaving,saveAvatar,selectAvatar}=useAvatar({profile:state?.profile,nick,setPhotoToEdit,reload,setError});
- const submitPost=useSubmitPublication({kind,extraPhotos,file,storyDesign,previewBusy,preparedFile,adv,aiGenerated,ageRating,adProviderId,title,content,link,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile,setAlreadyFollowingNotice,setPublicationTab,nav,doAction});
+ const submitPost=useSubmitPublication({kind,extraPhotos,file,storyDesign,previewBusy,preparedFile,preparedVideo,adv,aiGenerated,ageRating,adProviderId,title,content,link,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile,setAlreadyFollowingNotice,setPublicationTab,nav,doAction});
  const section=sectionForPage(page);
  const openMessages=(peer?:string)=>{setMessagePeer(peer);nav('/social/messages')};
  if(section==='messages')return messageStatus?.available?<Messages key={messagePeer||'inbox'} api={api} t={t} profile={new URL('/social/u/'+(window.__VW_ACCOUNT_ID__||'').slice(2)+'/',location.origin).href} revision={messageStatus.revision} initialPeer={messagePeer} close={()=>nav('/social')}/>:<main className="sw-social-main"><button className="sw-secondary" onClick={()=>nav('/social')}>{t('Back')}</button><p>{t(window.__VW_DEMO__||window.__VW_GUEST_MODE__||messageStatus&&!messageStatus.available?'Messaging unavailable':'Loading…')}</p></main>;
