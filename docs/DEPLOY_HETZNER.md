@@ -20,6 +20,8 @@ Replace the example domain. The installer preserves the .env file and named volu
 
 ## Option 2 — Coolify
 
+See the [dedicated Coolify guide](DEPLOY_COOLIFY.md) for the full setup and persistence checklist.
+
 [Create a Hetzner Coolify server](https://console.hetzner.com/deploy/coolify) (see [official setup instructions](https://docs.hetzner.com/cloud/apps/list/coolify/)).
 
 Finish Coolify setup, add a public GitHub repository resource, select Docker Compose and the root compose.yaml on main. Assign a final HTTPS domain to the secondwatch service on port 8080, set PUBLIC_URL to that origin, and set SESSION_SECRET to a unique random value of at least 32 characters. Keep the existing named volume at /data, one instance and no scale-to-zero. Coolify handles HTTPS; do not use the Caddy-specific compose file here.

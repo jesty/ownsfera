@@ -19,3 +19,16 @@ test('shared i18n runtime preserves five languages, stored preference, date and 
  }
  assert.equal(boot('invalid',['de-DE','fr-CA']).lang,'fr');assert.equal(boot(null,['de-DE']).lang,'en');assert.equal(boot(null,['pt-BR'],true).lang,'pt');
 });
+
+test('browser deployment catalogue exposes localized Northflank and Coolify actions',async()=>{
+ const source=await readFile(new URL('../web/i18n.js',import.meta.url),'utf8');
+ // Execute the actual browser asset as a script so coverage is attributed to that file.
+ const {Script}=await import('node:vm');
+ const script=new Script(source,{filename:new URL('../web/i18n.js',import.meta.url).pathname});
+ for(const [lang,northflank,coolify] of [['it','Installa su Northflank','Installa su Coolify'],['fr','Déployer sur Northflank','Déployer sur Coolify'],['es','Desplegar en Northflank','Desplegar en Coolify'],['pt','Instalar na Northflank','Instalar no Coolify'],['en','Deploy on Northflank','Deploy on Coolify']]){
+  const window={};
+  script.runInNewContext({window,navigator:{languages:[lang]},localStorage:{getItem:()=>lang},document:{readyState:'loading',addEventListener(){}}});
+  assert.equal(window.SW_I18N.t('Deploy on Northflank'),northflank);
+  assert.equal(window.SW_I18N.t('Deploy on Coolify'),coolify);
+ }
+});

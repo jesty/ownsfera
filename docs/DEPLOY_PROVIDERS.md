@@ -12,11 +12,17 @@ Follow [the Railway guide](DEPLOY_RAILWAY.md). The repository is public; publish
 
 Follow the [Render setup guide](DEPLOY_RENDER.md). Review the paid service and disk costs before approving. The root render.yaml defines a Docker web service, one instance, a 1 GB persistent disk and a generated session secret. The supervisor uses RENDER_EXTERNAL_URL automatically unless PUBLIC_URL is explicitly configured. The standard plan is a starting point for Chromium, not a performance guarantee. Do not remove the disk or change the public hostname after enrolling passkeys.
 
+## Northflank — guided Docker deployment
+
+[Open Northflank](https://app.northflank.com/) and follow the [Northflank setup guide](DEPLOY_NORTHFLANK.md). Use one combined service and one persistent volume at `/data`, an HTTPS origin and unique secrets. Review plan limits; no live deployment or public template has been verified.
+
 ## Hetzner — Docker CE or Coolify
 
 [Create Hetzner server](https://console.hetzner.com/deploy/docker-ce). Use the [automatic installation guide](DEPLOY_HETZNER.md) with cloud-init or the installer, including Caddy HTTPS and named persistent volumes.
 
 ## Coolify or Docker Compose
+
+Follow the [dedicated Coolify guide](DEPLOY_COOLIFY.md) for the application, runtime secrets, proxy routing and backup checklist.
 
 Import the public GitHub repository as a Docker Compose application. Use compose.yaml and set PUBLIC_URL to your final HTTPS origin and SESSION_SECRET to a unique random value of at least 32 characters (for example openssl rand -hex 32). Use the existing persistent named volume, one replica and an HTTPS proxy. The Compose host port binds to localhost; for Coolify route its proxy to container port 8080 on the managed network rather than exposing the host port publicly.
 
