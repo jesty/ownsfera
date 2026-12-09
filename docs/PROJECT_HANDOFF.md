@@ -419,3 +419,5 @@ Maintain the ordered internationalization source fragments in `web/i18n/` and re
 ## Northflank hosting option
 
 The guided setup in [DEPLOY_NORTHFLANK.md](DEPLOY_NORTHFLANK.md) uses the existing Dockerfile, one replica and persistent `/data`. Public template publication and a fresh live deployment/persistence test remain outstanding. Do not copy production credentials or alter Railway deployment settings.
+
+Coolify is also listed as a guided hosting option; see [DEPLOY_COOLIFY.md](DEPLOY_COOLIFY.md). It uses the unchanged root Compose file and existing named volume. Live deployment validation remains pending.
