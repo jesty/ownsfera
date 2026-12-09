@@ -22,6 +22,8 @@ Follow the [Render setup guide](DEPLOY_RENDER.md). Review the paid service and d
 
 ## Coolify or Docker Compose
 
+Follow the [dedicated Coolify guide](DEPLOY_COOLIFY.md) for the application, runtime secrets, proxy routing and backup checklist.
+
 Import the public GitHub repository as a Docker Compose application. Use compose.yaml and set PUBLIC_URL to your final HTTPS origin and SESSION_SECRET to a unique random value of at least 32 characters (for example openssl rand -hex 32). Use the existing persistent named volume, one replica and an HTTPS proxy. The Compose host port binds to localhost; for Coolify route its proxy to container port 8080 on the managed network rather than exposing the host port publicly.
 
 ## Fly.io
