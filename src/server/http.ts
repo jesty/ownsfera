@@ -9,7 +9,7 @@ export function socialHtml(res:ServerResponse,content:string){const nonce=random
   'Content-Security-Policy':"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self'; frame-src https://www.youtube.com https://*/videos/embed/; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'"});
  res.end(content);
 }
-export function redirect(res:ServerResponse,path:string){res.writeHead(302,{Location:path,'Cache-Control':'no-store'});res.end()}
+export function redirect(res:ServerResponse,path:string,status:302|303=302){res.writeHead(status,{Location:path,'Cache-Control':'no-store'});res.end()}
 export function applySecurityHeaders(res:ServerResponse){
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Permissions-Policy','geolocation=(), microphone=()');
  if(process.env.PUBLIC_URL?.startsWith('https:'))res.setHeader('Strict-Transport-Security','max-age=31536000');
