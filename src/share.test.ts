@@ -60,3 +60,11 @@ test('manual paste, QR and Android share use the same classification',()=>{
  assert.equal(isExplicitFeedLink('https://www.youtube.com/@antirez'),true);
  assert.equal(isExplicitFeedLink('https://www.youtube.com/watch?v=abc'),false);
 });
+
+test('Bandcamp artist links are recognized without losing the original share URL',()=>{
+ for(const path of ['/music','/album/example?from=share','/community','/merch','/track/example']){
+  const url='https://queenofsaba.bandcamp.com'+path;
+  assert.equal(obviousFeedLink(url),true);assert.equal(isExplicitFeedLink(url),true);assert.equal(classifyFollowLink(new URLSearchParams({url}))?.url,url);
+ }
+ for(const url of ['https://daily.bandcamp.com/article','https://queenofsaba.bandcamp.com.evil.example/community','https://www.bandcamp.com/']){assert.equal(obviousFeedLink(url),false);assert.equal(isExplicitFeedLink(url),false)}
+});
