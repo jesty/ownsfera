@@ -1,3 +1,4 @@
+import {bandcampArtistUrl} from './bandcamp.js';
 import {peerTubeFeed} from './peertube.js';
 import {normalizeSearchUrl} from './urls.js';
 
@@ -54,7 +55,7 @@ export function sharedPostText(params:URLSearchParams):string{
 export function obviousFeedLink(raw:string):boolean{
  try{
   const url=new URL(raw),host=url.hostname.toLowerCase(),path=url.pathname.toLowerCase();
-  return /(^|\.)(bsky\.app|substack\.com|mastodon\.social|open\.spotify\.com|podcasts\.apple\.com|youtube\.com|www\.youtube\.com|m\.youtube\.com)$/.test(host)
+  return !!bandcampArtistUrl(raw)||/(^|\.)(bsky\.app|substack\.com|mastodon\.social|open\.spotify\.com|podcasts\.apple\.com|youtube\.com|www\.youtube\.com|m\.youtube\.com)$/.test(host)
    ||host.endsWith('.substack.com')||/\/(rss(\.xml)?|atom(\.xml)?|feed(\.xml|\.json)?)(\/)?$/.test(path)
    ||/\.(rss|atom|xml)$/.test(path)||/\/social\/u\/[a-f0-9]{40}\//.test(path);
  }catch{return false}
@@ -63,7 +64,7 @@ export function obviousFeedLink(raw:string):boolean{
 export const isExplicitFeedLink=(raw:string):boolean=>{
  try{
   const u=new URL(raw),h=u.hostname.toLowerCase(),p=u.pathname.toLowerCase();
-  return peerTubeFeed(raw)||h==='bsky.app'||h.endsWith('.substack.com')||h==='podcasts.apple.com'
+  return !!bandcampArtistUrl(raw)||peerTubeFeed(raw)||h==='bsky.app'||h.endsWith('.substack.com')||h==='podcasts.apple.com'
    ||(h==='open.spotify.com'&&p.startsWith('/show/'))
    ||(['youtube.com','www.youtube.com','m.youtube.com'].includes(h)&&/^\/(?:@|channel\/|user\/|c\/)/.test(p))
    ||/\/(?:rss(?:\.xml)?|atom(?:\.xml)?|feed(?:\.xml|\.json)?)\/?$/.test(p)
