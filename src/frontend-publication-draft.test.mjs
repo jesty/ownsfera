@@ -7,7 +7,7 @@ async function fixture(fn){
  const errors=[],revoked=[],created=[];
  const old=new Map();
  class Reader{readAsDataURL(file){this.result='data:'+file.type+';base64,AA';this.onload()}}
- const values={window:{},FileReader:Reader,IS_REACT_ACT_ENVIRONMENT:true,requestAnimationFrame:fn=>{fn();return 1},cancelAnimationFrame:()=>{}};
+ const values={window:{},fetch:async()=>new Response(JSON.stringify({kind:'video',url:'https://example.org/processed.mp4',duration:8}),{status:201}),FileReader:Reader,IS_REACT_ACT_ENVIRONMENT:true,requestAnimationFrame:fn=>{fn();return 1},cancelAnimationFrame:()=>{}};
  for(const [k,v] of Object.entries(values)){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
  const createUrl=URL.createObjectURL,revoke=URL.revokeObjectURL;
  URL.createObjectURL=file=>{created.push(file);return 'blob:test'};
@@ -26,7 +26,7 @@ test('draft accepts one attachment, previews it and clears object URLs',async()=
  await act(async()=>get().setFile(null));assert.equal(get().mediaPreview,null);assert.deepEqual(revoked,['blob:test']);
  await act(async()=>get().chooseFiles([pdf,pdf]));assert.match(errors.at(-1),/Choose photos or one attachment/);
  await act(async()=>get().changeKind('story'));await act(async()=>get().chooseFiles([pdf]));assert.equal(get().file,null);
- const video=file('video/mp4');await act(async()=>get().chooseFiles([video]));assert.equal(get().file,video);assert.equal(get().mediaPreview,'blob:test');
+ const video=file('video/mp4');await act(async()=>get().chooseFiles([video]));assert.equal(get().file,video);assert.equal(get().mediaPreview,'https://example.org/processed.mp4');assert.equal(get().preparedVideo.duration,8);
 }));
 test('draft gallery limits, image previews, focus and processing failure',async()=>fixture(async({get,errors,focused})=>{
  // Small image fixture uses the same browser image pipeline as production.

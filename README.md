@@ -214,3 +214,7 @@ The official brand is `ownsfera` and the public GitHub Pages site is https://own
 See [Cross-server security and federation](docs/FEDERATION.md) for the signed interaction protocol, trust model, operational requirements and intentional absence of federated follows.
 
 Ownsfera publications (posts and stories) support one authenticated reaction per actor, including Like and five emoji. RSS and Atom advertise `secondwatch:reactions`, JSON Feed uses `_secondwatch_reactions`. Public reaction endpoints expose counts; writes require local authentication or a signed ownsfera instance envelope. The model exposes ActivityStreams Like/EmojiReact representations, not full ActivityPub. Interactions settings apply globally and per publication. Notifications are stored in SQLite and marked read per profile.
+
+### Video preparation
+
+Video originals up to 60 MB are normalized to H.264/AAC MP4 before publication. Stories longer than 30 seconds require confirmation before physical trimming. Output stays within 15 MB; ordinary posts are not trimmed to story length, but have a bounded five-minute processing limit. FFmpeg and ffprobe must be installed for non-Docker installations. Conversion is serialized and temporary inputs are removed. Abandoned prepared uploads remain private and follow the existing orphan cleanup policy.

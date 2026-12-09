@@ -1,6 +1,7 @@
 import {useEffect,useState,type RefObject} from 'react';
 import type {AgeRating} from '../../model/types';
 import {defaultStoryDesign,MAX_POST_IMAGES,type StoryDesign} from '../../../src/shared/publication-design';
+import {prepareVideo,type PreparedVideo} from '../media/prepare-video';
 import {preparePhoto} from '../media/prepare-photo';
 import {t} from '../../shared/i18n';
 
@@ -24,6 +25,7 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
   else {if(files.length>1){setError(t('Choose photos or one attachment'));return}setPrimaryFile(files[0]);setExtraPhotos([])}
  };
  const changeKind=(next:'post'|'story')=>{if(next==='story'&&(extraPhotos.length>0||(file&&!/^(image|video)\//.test(file.type)))){setError(t('A story supports one image or video'));return}setKind(next);};
+ const [preparedVideo,setPreparedVideo]=useState<PreparedVideo|null>(null);
  const [preparedFile,setPreparedFile]=useState<File|null>(null);
  const [mediaPreview,setMediaPreview]=useState<string|null>(null);
  const [previewBusy,setPreviewBusy]=useState(false);
@@ -35,15 +37,23 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
  },[page,file]);
  useEffect(()=>{
   let cancelled=false;
+  const controller=new AbortController();
   let objectUrl:string|null=null;
   setMediaPreview(null);
   setPreparedFile(null);
+  setPreparedVideo(null);
   if(!file){setPreviewBusy(false);return}
   setPreviewBusy(true);
   // Preview exactly the photo that will be uploaded. Direct previews of some
   // full-resolution Android camera files fail even when the server can process them.
   void (async()=>{
    try{
+    if(file.type.startsWith('video/')){
+     const video=await prepareVideo(file,kind==='story',controller.signal);
+     if(cancelled)return;
+     if(!video){setFile(null);setPreviewBusy(false);return}
+     setPreparedVideo(video);setPreparedFile(file);setMediaPreview(video.url);setPreviewBusy(false);return;
+    }
     const prepared=await preparePhoto(file);
     if(cancelled)return;
     let preview:string;
@@ -63,14 +73,14 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
     setPreparedFile(prepared);
     setMediaPreview(preview);
     setPreviewBusy(false);
-   }catch{
+   }catch(error){
     if(cancelled)return;
-    setError(t('The photo could not be processed. Please choose another one.'));
+    setError(t(file.type.startsWith('video/')?(error instanceof Error?error.message:'Video could not be processed. Please choose another one.'):'The photo could not be processed. Please choose another one.'));
     setPreviewBusy(false);
     setFile(null);
    }
   })();
-  return ()=>{cancelled=true;if(objectUrl)URL.revokeObjectURL(objectUrl)};
- },[file]);
- return {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
+  return ()=>{cancelled=true;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
+ },[file,kind]);
+ return {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
 }
