@@ -10,6 +10,7 @@ ownsfera is a personal feed for news, creators, podcasts, public profiles, your 
 - Results discovered in one scan of a search form one post with swipeable photos and details; each followed search has a story with its images in sequence. Story previews without usable images show source initials; the full-screen story uses a plain background.
 - **Menu → Followed** contains searchable lists of sources and searches, clickable URLs, name editing, removal, last fetch, estimated next fetch and individual update errors. Use the errors-only filter to troubleshoot. Use + to add new follows.
 - The timeline refreshes while open and renders more cached posts as you scroll. Phone push notifications are not yet implemented.
+- Share a story using its Share button in the authenticated viewer; playback pauses while the sharing or chat destination dialog is open.
 - Save a story using its bookmark button in the story viewer. Saved stories appear in the existing Bookmarks section alongside saved posts and searches; a feed item shown both as a post and as a story shares one bookmark.
 - **My profile** in the menu lets you publish posts and stories and share your public RSS, Atom or JSON Feed.
 
