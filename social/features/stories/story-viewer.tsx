@@ -10,7 +10,7 @@ import LinkPreview from '../../link-preview';
 import {StoryArt} from '../../publication-editor';
 import {storyEmbed} from '../../../src/shared/story-embed';
 import {storyVideoProgress} from '../../../src/shared/publication-design';
-export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublication,commentsOpen,renderComments,renderMenu,publicMode=false}:{feeds:Feed[];feedStart:number;close:()=>void;markSeen:(v:string[])=>void;openFeed:(s:string)=>void;openPublication:(path:string)=>void;commentsOpen:boolean;renderComments:(feed:Feed,item:Entry,onOpen:(v:boolean)=>void)=>React.ReactNode;renderMenu:(id:string,onOpen:(v:boolean)=>void)=>React.ReactNode;publicMode?:boolean}){
+export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublication,commentsOpen,sharingOpen=false,renderComments,renderMenu,publicMode=false}:{feeds:Feed[];feedStart:number;close:()=>void;markSeen:(v:string[])=>void;openFeed:(s:string)=>void;openPublication:(path:string)=>void;commentsOpen:boolean;sharingOpen?:boolean;renderComments:(feed:Feed,item:Entry,onOpen:(v:boolean)=>void)=>React.ReactNode;renderMenu:(id:string,onOpen:(v:boolean)=>void)=>React.ReactNode;publicMode?:boolean}){
  const [f,setF]=useState(feedStart),[i,setI]=useState(0),[progress,setProgress]=useState(0);
  const feed=feeds[f],story=feed?.items[i];
  const hasVideo=story?.mediaKind==='video'||/\.(mp4|webm)(?:\?|$)/i.test(story?.image||'');
@@ -19,7 +19,7 @@ export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublica
  const moving=hasVideo&&!embedded;
  const [muted,setMuted]=useState(true);
  const audioCommand=useRef<((muted:boolean)=>void)|null>(null);
- const [menuOpen,setMenuOpen]=useState(false);const paused=menuOpen||commentsOpen;const stage=useRef<HTMLDivElement>(null);
+ const [menuOpen,setMenuOpen]=useState(false);const paused=menuOpen||commentsOpen||sharingOpen;const stage=useRef<HTMLDivElement>(null);
  const toggleAudio=()=>{const value=!muted;const video=stage.current?.querySelector('video');if(video){video.muted=value;if(!paused&&video.paused)void video.play().catch(()=>{video.muted=true;setMuted(true)})}else audioCommand.current?.(value);setMuted(value)};
  const advancing=useRef(false);
  const swipeStart=useRef<{x:number;y:number;id:number;locked:boolean}|null>(null);
