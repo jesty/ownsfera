@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {bandcampArtistUrl,parseBandcampMusic,bandcampEnabled} from './modules/feed/bandcamp.js';
 test('Bandcamp artist and release URLs normalize to one catalogue',()=>{
  const base='https://queenofsaba.bandcamp.com';
- for(const suffix of ['','/music','/album/example?x=1','/track/example'])assert.equal(bandcampArtistUrl(base+suffix),base+'/music');
- for(const url of ['https://bandcamp.com','https://queenofsaba.bandcamp.com.evil.example','https://www.bandcamp.com','https://queenofsaba.bandcamp.com/merch','https://user@queenofsaba.bandcamp.com'])assert.equal(bandcampArtistUrl(url),null);
+ for(const suffix of ['','/music','/album/example?x=1','/track/example','/merch','/community','/music?from=share','/anything/else#fragment'])assert.equal(bandcampArtistUrl(base+suffix),base+'/music');
+ for(const url of ['https://bandcamp.com','https://queenofsaba.bandcamp.com.evil.example','https://www.bandcamp.com','https://daily.bandcamp.com/article','not a URL','https://user@queenofsaba.bandcamp.com'])assert.equal(bandcampArtistUrl(url),null);
 });
 test('catalogue parser deduplicates canonical links and rejects foreign links',()=>{
  const base='https://queenofsaba.bandcamp.com/music';
