@@ -1,13 +1,8 @@
 import {clean,decodeHtmlEntities,validMedia} from './parser.js';
 import type {Item} from './types.js';
 
+export {bandcampArtistUrl} from '../../shared/bandcamp.js';
 /** Experimental integration: enable only with permission to retrieve Bandcamp pages. */
-export function bandcampArtistUrl(input:string):string|null{
- const u=new URL(input);
- if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||!/^([a-z0-9][a-z0-9-]*)\.bandcamp\.com$/.test(u.hostname)||['www.bandcamp.com','daily.bandcamp.com','get.bandcamp.com'].includes(u.hostname))return null;
- if(!/^\/(?:music\/?|album\/[^/]+\/?|track\/[^/]+\/?)?$/.test(u.pathname))return null;
- return 'https://'+u.hostname+'/music';
-}
 export function bandcampEnabled():boolean{return process.env.BANDCAMP_AUTHORIZED_ACCESS==='1'}
 type Release={title?:unknown;page_url?:unknown;art_id?:unknown;release_date?:unknown};
 export function parseBandcampMusic(html:string,url:string):Item[]{
