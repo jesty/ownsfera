@@ -4,6 +4,8 @@ ownsfera is a personal feed for news, creators, podcasts, public profiles, your 
 
 ## Follow what matters
 
+- **Bandcamp (experimental, opt-in):** follow an artist's public music catalogue by pasting or sharing an artist, album or track URL. The follow action normalizes the source to the artist's `/music` page; sharing as a post or story preserves the original link. Instance administrators may enable `BANDCAMP_AUTHORIZED_ACCESS=1` only with authorization to retrieve Bandcamp pages. No Bandcamp account or external RSS service is required. Catalogue availability and publication dates depend on the public metadata.
+
 - Use **+ → Follow a new feed or search**, scan a URL QR code, share a link from Android or use the bookmarklet. All use the same link recognition flow.
 - **Menu → My algorithm** configures order, source balancing, diversity and read-post visibility; set individual source/search priorities in Followed. Preferences are saved per account. Mark read/unread explicitly on posts. Default order is chronological.
 - The two header icons independently show or hide feeds and searches, including stories. Both start enabled.
