@@ -36,12 +36,13 @@ test('composer preserves validation, labels, attachments and publish action',asy
 }));
 test('follow screen preserves ambiguous choices, candidate selection and busy guard',async()=>fixture(async({mount,events,requests,setters})=>{
  const choice={url:'https://example.org/',note:'note',reason:'uncertain'};
- const props={url:choice.url,sourceName:'Name',candidates:[{url:'https://example.org/rss',name:'Feed'}],sharedChoice:choice,working:false,...setters('setUrl,setSourceName,setCandidates,setSharedChoice,nav,createPost'),followLink:async(...a)=>events.push(['follow',...a]),doAction:async f=>{await f()}};
+ const props={url:choice.url,sourceName:'Name',candidates:[{url:'https://example.org/rss',name:'Feed'}],sharedChoice:choice,working:false,...setters('setUrl,setSourceName,setCandidates,setSharedChoice,nav'),createPost:(...args)=>events.push(['createPost',...args]),followLink:async(...a)=>events.push(['follow',...a]),doAction:async f=>{await f()}};
  const r=await mount(h(FollowPage,props));
- await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.deepEqual(events[0],['follow',choice.url,'note','Name']);
+ await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.equal(JSON.parse(requests[0][1].body).name,'Name');
  await act(async()=>r.root.findAllByType('input')[0].props.onChange({target:{value:'https://other.example/'}}));
  await act(async()=>r.root.findAllByType('input')[1].props.onChange({target:{value:'Other'}}));
  await act(async()=>r.root.findAllByType('button')[1].props.onClick());assert.ok(events.some(e=>e[0]==='createPost'&&e[1]===choice));
- await act(async()=>r.root.findAllByType('button')[2].props.onClick());assert.equal(JSON.parse(requests[0][1].body).url,props.candidates[0].url);
+ await act(async()=>r.root.findAllByType('button')[2].props.onClick());assert.ok(events.some(e=>e[0]==='createPost'&&e[2]==='story'));
+ await act(async()=>r.root.findAllByType('button')[3].props.onClick());assert.equal(JSON.parse(requests.at(-1)[1].body).url,props.candidates[0].url);
  await act(async()=>r.update(h(FollowPage,{...props,working:true,sharedChoice:null,candidates:[]})));const count=events.length;await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.equal(events.length,count);assert.equal(r.root.findByType('button').props.disabled,true);
 }));

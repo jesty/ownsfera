@@ -13,6 +13,7 @@ test('creation actions preserve draft resets, capture and ambiguous follow choic
  actions.startPost('story');assert.deepEqual(events,[['setFile',null],['setAdv',false],['setAiGenerated',false],['setAgeRating',undefined],['setAdProviderId',''],['setTitle',''],['setContent',''],['setLink',''],['setKind','story'],['nav','/social/create']]);
  events.length=0;const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});actions.captureMedia('post',photo);assert.deepEqual(events[0],['setKind','post']);assert.deepEqual(events.slice(-2),[['setFile',photo],['nav','/social/create']]);
  events.length=0;actions.createFromChoice({note:'Shared note',url:'https://example.org/rss'});assert.ok(events.some(e=>e[0]==='setContent'&&e[1]==='Shared note'));assert.deepEqual(events.slice(-3),[['setLink','https://example.org/rss'],['clearChoice'],['nav','/social/create']]);
+ events.length=0;actions.createFromChoice({note:'Shared note',url:'https://example.org/rss'},'story');assert.deepEqual(events[0],['setKind','story']);
 });
 test('sharing actions preserve URL checks, private media protection and native publication title handling',async()=>{
  const previousWindow=Object.getOwnPropertyDescriptor(globalThis,'window');Object.defineProperty(globalThis,'window',{configurable:true,value:{}});

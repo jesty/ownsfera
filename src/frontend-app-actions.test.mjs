@@ -33,5 +33,8 @@ test('follow controller handles invalid URLs, discovered feeds, and ambiguous si
  await act(async()=>follow('not a url'));assert.ok(events.some(e=>e[0]==='setError'&&e[1]));
  respond(url=>url.endsWith('/discover')?{candidates:[{url:'https://example.org/rss',name:'Feed'}]}:url.endsWith('/state')?{sources:[]}:{});
  await act(async()=>follow('https://example.org/'));assert.ok(requests.some(([url,init])=>url.endsWith('/sources')&&init.method==='POST'));
+ requests.length=0;events.length=0;
+ await act(async()=>follow('https://example.org/','shared note','',true));assert.ok(!requests.some(([url])=>url.endsWith('/sources')));assert.ok(events.some(e=>e[0]==='setSourceName'&&e[1]==='Feed'));assert.ok(events.some(e=>e[0]==='setSharedChoice'&&e[1]?.note==='shared note'));
+ await act(async()=>follow('https://www.vinted.it/catalog?search_text=coat','','',true));assert.ok(!requests.some(([url])=>url.endsWith('/watches')));
  respond(()=>{throw Error('Not found')});await act(async()=>follow('https://example.org/'));assert.ok(events.some(e=>e[0]==='setSharedChoice'&&e[1]?.reason==='uncertain'));
 }));
