@@ -1,3 +1,4 @@
+import {bandcampArtistUrl,bandcampEnabled,parseBandcampMusic} from './bandcamp.js';
 import {DEMO} from '../../demo.js';
 import {DEMO_FEEDS,isDemoSystemFeed} from '../../demo-presets.js';
 import {storageReady,getRecord,putRecord} from '../../sqlite-store.js';
@@ -14,14 +15,16 @@ const rssInflight=new Map<string,Promise<FetchResult>>();
 export const cachedFeed=(url:string)=>rssCache.get(url);
 function cachedExternalFeed(url:string){const cached=rssCache.get(url);if(cached)return cached;if(DEMO&&storageReady()&&isDemoSystemFeed(url)){const saved=getRecord<FetchResult>('demo-system-feed',url);if(saved){rssCache.set(url,saved);return saved}}return undefined}
 export async function externalItems(source:Source,background=true):Promise<FetchResult>{
+ const bandcamp=bandcampArtistUrl(source.url);
+ if(bandcamp&&!bandcampEnabled())return {items:[],error:'Bandcamp integration is disabled',expires:Date.now()+60_000,checkedAt:new Date().toISOString()};
  const cached=cachedExternalFeed(source.url);
  if(cached&&cached.expires>Date.now())return cached;
  const pending=rssInflight.get(source.url);if(pending)return background&&cached?cached:pending;
  const work=(async()=>{
   try{
-   const xml=await readHttp(source.url);const doc=feedParser.parse(xml);const items=parseFeedDocument(doc,source.url);
+   const xml=await readHttp(source.url);const doc=bandcamp?null:feedParser.parse(xml);const items=bandcamp?parseBandcampMusic(xml,source.url):parseFeedDocument(doc,source.url);
    if(DEMO&&isDemoSystemFeed(source.url)&&!items.length&&cached?.items.length)throw Error('Feed temporarily returned no items');
-   const data={ownsfera:isOwnsferaFeedDocument(doc),checkedAt:new Date().toISOString(),expires:Date.now()+5*60_000,items};rssCache.set(source.url,data);if(DEMO&&storageReady()&&isDemoSystemFeed(source.url)&&items.length)putRecord('demo-system-feed',source.url,data);return data;
+   const data={ownsfera:isOwnsferaFeedDocument(doc),checkedAt:new Date().toISOString(),expires:Date.now()+(bandcamp?30:5)*60_000,items};rssCache.set(source.url,data);if(DEMO&&storageReady()&&isDemoSystemFeed(source.url)&&items.length)putRecord('demo-system-feed',source.url,data);return data;
   }catch(error){
    const data={checkedAt:new Date().toISOString(),expires:Date.now()+60_000,items:cached?.items||[],ownsfera:cached?.ownsfera,error:error instanceof Error?error.message:'RSS unavailable'};
    rssCache.set(source.url,data);return data;
