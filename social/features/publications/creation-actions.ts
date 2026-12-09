@@ -15,6 +15,6 @@ export function publicationCreationActions({draft,nav,setSharePost,setError,setA
 
 
  const captureMedia=(type:'post'|'story',media:File)=>{setKind(type);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent('');setLink('');setFile(media);nav('/social/create')};
- const createFromChoice=(choice:{note:string;url:string})=>{setKind('post');setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent(choice.note);setFile(null);setLink(choice.url);clearFollowChoice();nav('/social/create')};
+ const createFromChoice=(choice:{note:string;url:string},kind:'post'|'story'='post')=>{setKind(kind);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent(choice.note);setFile(null);setLink(choice.url);clearFollowChoice();nav('/social/create')};
  return {openShare,shareOnSecondWatch,startPost,captureMedia,createFromChoice};
 }
