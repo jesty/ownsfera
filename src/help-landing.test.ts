@@ -30,8 +30,8 @@ test('homepage quick start presents real self-hosting guides without fake live d
  const start=html.indexOf('id="self-host"'),finish=html.indexOf('id="get-started"');
  assert.ok(start>0&&finish>start);
  const section=html.slice(start,finish);
- for(const provider of ['Railway','Render','Hetzner'])assert.ok(section.includes('<h3>'+provider+'</h3>'));
- for(const guide of ['DEPLOY_RAILWAY.md','DEPLOY_RENDER.md','DEPLOY_HETZNER.md'])assert.ok(section.includes(guide));
+ for(const provider of ['Railway','Render','Hetzner','Northflank'])assert.ok(section.includes('<h3>'+provider+'</h3>'));
+ for(const guide of ['DEPLOY_RAILWAY.md','DEPLOY_RENDER.md','DEPLOY_HETZNER.md','DEPLOY_NORTHFLANK.md'])assert.ok(section.includes(guide));
  assert.ok(section.includes('Guided setup · template pending'));
  assert.ok(section.includes('href="https://railway.com/new"'));
  assert.ok(!section.includes('href="https://railway.com/deploy/'));
@@ -117,4 +117,15 @@ test('standalone login and help pages initialize the theme in the head',async()=
   assert.match(html,/data-secondwatch-theme="dark"/);
   assert.ok(html.indexOf('dataset.secondwatchTheme')<html.indexOf('</head>'));
  }
+});
+
+test('Northflank guided deployment is linked consistently and documents persistence',async()=>{
+ for(const page of [await publicHome(),await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')]){
+  assert.ok(page.includes('href="https://app.northflank.com/"'));
+  assert.ok(page.includes('github.com/jesty/ownsfera/blob/main/docs/DEPLOY_NORTHFLANK.md'));
+  assert.ok(page.includes('Guided setup · persistent volume required'));
+ }
+ const guide=await readFile(new URL('../docs/DEPLOY_NORTHFLANK.md',import.meta.url),'utf8');
+ for(const setting of ['Combined service','/Dockerfile','8080','WATCH_DATA_DIR','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','one replica','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
+ for(const path of ['../README.md','../docs/DEPLOY_PROVIDERS.md'])assert.ok((await readFile(new URL(path,import.meta.url),'utf8')).includes('DEPLOY_NORTHFLANK.md'));
 });
