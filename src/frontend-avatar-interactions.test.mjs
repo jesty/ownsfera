@@ -4,7 +4,7 @@ import React,{useState} from 'react';
 import {act,create} from 'react-test-renderer';
 import {useAvatar} from '../social/features/profiles/use-avatar.ts';
 import {usePublicationInteractions} from '../social/features/publications/use-publication-interactions.tsx';
-import {CommentButton,PublicationMenu} from '../social/comments.tsx';
+import {CommentButton,PublicationMenu,publicationMenuPosition} from '../social/comments.tsx';
 import {ReactionButton} from '../social/interactions.tsx';
 const h=React.createElement;
 async function fixture(fn){
@@ -37,3 +37,10 @@ test('publication interactions preserve comment permissions, reactions and mutat
  await act(async()=>menu.props.onPolicy({...policy,disabled:true}));assert.equal(current.posts[0].commentPolicy.disabled,true);
  await act(async()=>menu.props.onDelete());assert.deepEqual(requests.map(([url,i])=>[url,i.method]),[['/api/social/posts/p/comment-policy','PUT'],['/api/social/posts/p','DELETE']]);assert.deepEqual(events,[['viewer',null],['reload']]);
 }));
+
+test('publication menu fits below, flips above, and scrolls inside small viewports',()=>{
+ const menu={width:250,height:220},viewport={width:360,height:640};
+ assert.deepEqual(publicationMenuPosition({right:340,top:100,bottom:132},menu,viewport),{left:90,top:138,maxHeight:494});
+ assert.deepEqual(publicationMenuPosition({right:340,top:580,bottom:612},menu,viewport),{left:90,top:354,maxHeight:566});
+ assert.deepEqual(publicationMenuPosition({right:350,top:100,bottom:132},{width:250,height:300},{width:280,height:260}),{left:22,top:138,maxHeight:114});
+});

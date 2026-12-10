@@ -1,4 +1,5 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {commentPolicy,type CommentPolicy} from '../src/shared/comment-policy';
 export type CommentTarget={post?:string;feed?:string;item?:string;count?:number;readOnly:boolean;title:string};
 type Comment={id:string;text:string;createdAt:string;author:{name:string;profile?:string}|null};
@@ -8,13 +9,36 @@ type Translate=(s:string)=>string;
 export function CommentButton({onClick,count,t}:{onClick:()=>void;count?:number;t:Translate}){
  return <button type="button" className="sw-share-button sw-comment-button" onClick={onClick} aria-label={t('Comments')+(count===undefined?'':' '+count)} title={t('Comments')}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.5-4A8.5 8.5 0 1 1 21 11.5Z"/></svg>{count!==undefined&&<span>{count}</span>}</button>
 }
+export function publicationMenuPosition(anchor:{right:number;top:number;bottom:number},menu:{width:number;height:number},viewport:{width:number;height:number}){
+ const margin=8,gap=6;
+ const below=Math.max(0,Math.min(viewport.height-2*margin,viewport.height-margin-anchor.bottom-gap));
+ const above=Math.max(0,Math.min(viewport.height-2*margin,anchor.top-gap-margin));
+ const useAbove=menu.height>below&&above>below;
+ const maxHeight=useAbove?above:below;
+ const height=Math.min(menu.height,maxHeight);
+ return {left:Math.max(margin,Math.min(anchor.right-menu.width,viewport.width-menu.width-margin)),top:Math.max(margin,Math.min(useAbove?anchor.top-gap-height:anchor.bottom+gap,viewport.height-margin-height)),maxHeight};
+}
 export function PublicationMenu({policy,onPolicy,onDelete,onOpen,t}:{policy?:CommentPolicy;onPolicy:(p:CommentPolicy)=>Promise<void>;onDelete:()=>Promise<void>;onOpen?:(open:boolean)=>void;t:Translate}){
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[value,setValue]=useState(commentPolicy(policy));
+ const anchor=useRef<HTMLButtonElement>(null),dropdown=useRef<HTMLDivElement>(null);
+ const [position,setPosition]=useState({left:8,top:8,maxHeight:0});
  useEffect(()=>setValue(commentPolicy(policy)),[policy]);
  const toggle=(v:boolean)=>{setOpen(v);onOpen?.(v)};
  useEffect(()=>{if(!open)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();toggle(false)}};window.addEventListener('keydown',close,true);return()=>window.removeEventListener('keydown',close,true)},[open]);
+ useLayoutEffect(()=>{
+  if(!open)return;
+  const place=()=>{
+   const r=anchor.current?.getBoundingClientRect(),p=dropdown.current;
+   if(!r||!p)return;
+   setPosition(publicationMenuPosition(r,{width:p.offsetWidth,height:p.scrollHeight+p.offsetHeight-p.clientHeight},{width:window.innerWidth,height:window.innerHeight}));
+  };
+  place();
+  window.addEventListener('resize',place);
+  window.addEventListener('scroll',place,true);
+  return()=>{window.removeEventListener('resize',place);window.removeEventListener('scroll',place,true)};
+ },[open,error]);
  const change=async(p:CommentPolicy)=>{setBusy(true);setError('');try{await onPolicy(p);setValue(p)}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
- return <div className="sw-publication-menu"><button type="button" className="sw-publication-more" aria-label={t('Publication options')} aria-expanded={open} onClick={()=>toggle(!open)}>⋯</button>{open&&<><button className="sw-menu-dismiss" type="button" aria-label={t('Close')} onClick={()=>toggle(false)}/><div className="sw-publication-dropdown"><label><input type="checkbox" checked={value.disabled} disabled={busy} onChange={e=>void change({...value,disabled:e.target.checked})}/>{t('Disable comments')}</label><label><input type="checkbox" checked={value.anonymousBlocked} disabled={busy} onChange={e=>void change({...value,anonymousBlocked:e.target.checked})}/>{t('Block anonymous comments')}</label><label><input type="checkbox" checked={!!value.reactionsDisabled} disabled={busy} onChange={e=>void change({...value,reactionsDisabled:e.target.checked})}/>{t('Disable reactions')}</label><button type="button" className="sw-danger" disabled={busy} onClick={async()=>{if(!window.confirm(t('Delete this publication?')))return;setBusy(true);try{await onDelete();toggle(false)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>{t('Delete publication')}</button>{error&&<p role="alert">{t(error)}</p>}</div></>}</div>
+ return <div className="sw-publication-menu"><button ref={anchor} type="button" className="sw-publication-more" aria-label={t('Publication options')} aria-expanded={open} onClick={()=>toggle(!open)}>⋯</button>{open&&createPortal(<><button className="sw-menu-dismiss sw-publication-dismiss" type="button" aria-label={t('Close')} onClick={e=>{e.stopPropagation();toggle(false)}}/><div ref={dropdown} className="sw-publication-dropdown" style={position} onClick={e=>e.stopPropagation()}><label><input type="checkbox" checked={value.disabled} disabled={busy} onChange={e=>void change({...value,disabled:e.target.checked})}/>{t('Disable comments')}</label><label><input type="checkbox" checked={value.anonymousBlocked} disabled={busy} onChange={e=>void change({...value,anonymousBlocked:e.target.checked})}/>{t('Block anonymous comments')}</label><label><input type="checkbox" checked={!!value.reactionsDisabled} disabled={busy} onChange={e=>void change({...value,reactionsDisabled:e.target.checked})}/>{t('Disable reactions')}</label><button type="button" className="sw-danger" disabled={busy} onClick={async()=>{if(!window.confirm(t('Delete this publication?')))return;setBusy(true);try{await onDelete();toggle(false)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>{t('Delete publication')}</button>{error&&<p role="alert">{t(error)}</p>}</div></>,document.body)}</div>
 }
 function tokenKey(post:string,id:string,profile:string){return 'sw-comment-token:'+profile+':'+post+':'+id}
 function tokenFor(post:string,id:string,profile:string){try{return localStorage.getItem(tokenKey(post,id,profile))||undefined}catch{return undefined}}
