@@ -262,7 +262,7 @@ async function main(){ensureAuthConfig();
   if(!GUEST&&req.method==='POST'&&url.pathname==='/api/passkeys/signup/verify'){
    if(!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
    const input=await body(req,256*1024);
-   if(!setupTokenValid(input.setupToken)){json(res,403,{error:'Valid setup token required'});return}
+   if(!DEMO&&!setupTokenValid(input.setupToken)){json(res,403,{error:'Valid setup token required'});return}
    const credential=input.credential as RegistrationResponseJSON;
    if(DEMO&&rejectFullDemo(res))return;
    if(DEMO&&signupInProgress){res.setHeader('Retry-After','5');json(res,429,{error:'Another registration is in progress. Try again shortly.'});return}
