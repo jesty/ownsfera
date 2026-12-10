@@ -3,7 +3,7 @@ import {t} from '../../shared/i18n';
 import {MessageIcon} from '../../messages';
 import {shareText,shareDestinations,type SharePost} from '../../../src/shared/post-share';
 export function ShareButton({onClick}:{onClick:()=>void}){
- return <button type="button" className="sw-share-button" onClick={onClick} aria-label={t('Share')}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>{t('Share')}</button>
+ return <button type="button" className="sw-share-button" onClick={onClick} aria-label={t('Share')} title={t('Share')}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></button>
 }
 export function ShareDialog({post,close,onCreate,onChat}:{post:SharePost;close:()=>void;onCreate:(kind:'post'|'story')=>void;onChat?:()=>void}){
  const [copied,setCopied]=useState(false),[showAll,setShowAll]=useState(false),[sharing,setSharing]=useState(false);
