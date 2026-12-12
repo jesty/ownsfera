@@ -17,7 +17,7 @@ test('page routing and peer validation preserve public paths',()=>{
 });
 async function fixture(fn){
  const old=new Map(),roots=[],requests=[],history=[];
- const win=Object.assign(new EventTarget(),{__VW_ACCOUNT_ID__:'profile',__VW_PRINCIPAL_ID__:'owner',history:{pushState:(...v)=>history.push(v)},scrollTo(){}});
+ const win=Object.assign(new EventTarget(),{__VW_ACCOUNT_ID__:'profile',__VW_PRINCIPAL_ID__:'owner',history:{state:{swInternalBack:true},pushState:(...v)=>history.push(v),replaceState:(...v)=>history.splice(-1,1,v)},scrollTo(){}});
  const doc=new EventTarget();
  win.document=doc;
  const loc={origin:'https://example.com',pathname:'/social',search:''};
@@ -33,6 +33,8 @@ test('navigation preserves account scope and closes overlays on history changes'
  const actions=Object.fromEntries(['setPage','setActiveFeed','setViewer','setMenu','setCreatePicker','setCameraPicker'].map(k=>[k,v=>events.push([k,v])]));
  await mount(()=>{nav=useNavigation(actions);return null});
  await act(async()=>nav('/social/f/example'));assert.match(history[0][2],/profile=profile/);assert.ok(events.some(e=>e[0]==='setActiveFeed'&&e[1]==='example'));
+ await act(async()=>nav('/social/create'));assert.equal(history.length,2);
+ await act(async()=>nav('/social/me','replace'));assert.equal(history.length,2);assert.match(history[1][2],/^\/social\/me\?profile=profile$/);assert.ok(history.every(v=>!v[2].includes('/social/create')));
  loc.pathname='/social';events=[];await act(async()=>win.dispatchEvent(new Event('popstate')));assert.ok(events.some(e=>e[0]==='setViewer'&&e[1]===null));
 }));
 test('overlay Escape closes topmost dialog and returns focus',async()=>fixture(async({mount,doc})=>{
