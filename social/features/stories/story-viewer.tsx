@@ -9,10 +9,12 @@ import StoryPlayer from '../../story-player';
 import LinkPreview from '../../link-preview';
 import {StoryArt} from '../../publication-editor';
 import {storyEmbed} from '../../../src/shared/story-embed';
+import {useStoryWakeLock} from './use-story-wake-lock';
 import {storyVideoProgress} from '../../../src/shared/publication-design';
 export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublication,commentsOpen,sharingOpen=false,renderComments,renderMenu,publicMode=false}:{feeds:Feed[];feedStart:number;close:()=>void;markSeen:(v:string[])=>void;openFeed:(s:string)=>void;openPublication:(path:string)=>void;commentsOpen:boolean;sharingOpen?:boolean;renderComments:(feed:Feed,item:Entry,onOpen:(v:boolean)=>void)=>React.ReactNode;renderMenu:(id:string,onOpen:(v:boolean)=>void)=>React.ReactNode;publicMode?:boolean}){
  const [f,setF]=useState(feedStart),[i,setI]=useState(0),[progress,setProgress]=useState(0);
  const feed=feeds[f],story=feed?.items[i];
+ useStoryWakeLock(Boolean(story));
  const hasVideo=story?.mediaKind==='video'||/\.(mp4|webm)(?:\?|$)/i.test(story?.image||'');
  const candidate=story&&!hasVideo&&!story.storyDesign?.linkTransform?storyEmbed(story.link,story.externalUrl,story.embedUrl):null;
  const embedded=candidate&&new URL(candidate.url).origin!==location.origin?candidate:null;
