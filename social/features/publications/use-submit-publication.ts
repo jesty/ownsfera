@@ -5,7 +5,7 @@ import {t} from '../../shared/i18n';
 import {preparePhoto} from '../media/prepare-photo';
 import {uploadError} from '../media/upload-error';
 import {defaultImageTransform} from '../../../src/shared/publication-design';
-type Args=Pick<ReturnType<typeof usePublicationDraft>,'kind'|'extraPhotos'|'file'|'storyDesign'|'previewBusy'|'preparedFile'|'preparedVideo'|'adv'|'aiGenerated'|'ageRating'|'adProviderId'|'title'|'content'|'link'|'setAdv'|'setAiGenerated'|'setAgeRating'|'setAdProviderId'|'setTitle'|'setContent'|'setLink'|'setFile'>&{setAlreadyFollowingNotice:(v:boolean)=>void;setPublicationTab:(v:'post'|'story')=>void;nav:(path:string)=>void;doAction:(fn:()=>Promise<unknown>)=>Promise<void>};
+type Args=Pick<ReturnType<typeof usePublicationDraft>,'kind'|'extraPhotos'|'file'|'storyDesign'|'previewBusy'|'preparedFile'|'preparedVideo'|'adv'|'aiGenerated'|'ageRating'|'adProviderId'|'title'|'content'|'link'|'setAdv'|'setAiGenerated'|'setAgeRating'|'setAdProviderId'|'setTitle'|'setContent'|'setLink'|'setFile'>&{setAlreadyFollowingNotice:(v:boolean)=>void;setPublicationTab:(v:'post'|'story')=>void;nav:(path:string,mode?:'push'|'replace')=>void;doAction:(fn:()=>Promise<unknown>)=>Promise<void>};
 export function useSubmitPublication({kind,extraPhotos,file,storyDesign,previewBusy,preparedFile,preparedVideo,adv,aiGenerated,ageRating,adProviderId,title,content,link,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile,setAlreadyFollowingNotice,setPublicationTab,nav,doAction}:Args){
  const submitPost=async(e:FormEvent)=>{e.preventDefault();await doAction(async()=>{
   let media:string|null=null;let mediaKind:'image'|'video'|'file'='image';const images:string[]=[];let design=storyDesign;
@@ -29,7 +29,7 @@ export function useSubmitPublication({kind,extraPhotos,file,storyDesign,previewB
   }
   for(const photo of extraPhotos){const prepared=await preparePhoto(photo);if(prepared.size>15_000_000)throw Error(t('Photo or video exceeds 15 MB. Choose a smaller file.'));const res=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-SecondWatch-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared});const data=await res.json();if(!res.ok||data.kind!=='image')throw Error(uploadError(data.error||'Upload failed'));images.push(data.url)}
   await api('posts','POST',{adv:adv||!!adProviderId,aiGenerated,ageRating:ageRating??null,adProviderId:adProviderId||null,type:kind,title,text:content,image:media,mediaKind,link:link||null,...(images.length>1?{images}:{}),...(kind==='story'?{storyDesign:design}:{})});
-  setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent('');setLink('');setFile(null);setAlreadyFollowingNotice(false);setPublicationTab(kind);nav('/social/me');
+  setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent('');setLink('');setFile(null);setAlreadyFollowingNotice(false);setPublicationTab(kind);nav('/social/me','replace');
  })};
  return submitPost;
 }
