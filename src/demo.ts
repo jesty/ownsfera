@@ -1,5 +1,6 @@
 import {randomBytes,createHash} from 'node:crypto';
 import {database,getRecord,putRecord,recordIds,storageReady,transaction} from './sqlite-store.js';
+import {recordDemoRegistration,type DemoRegistrationKind} from './demo-statistics.js';
 export const DEMO=process.env.DEMO_MODE==='true';
 const int=(key:string,fallback:number,min:number,max:number)=>{const n=Number(process.env[key]||fallback);if(!Number.isInteger(n)||n<min||n>max)throw Error('Invalid '+key);return n};
 export const DEMO_TTL=int('DEMO_ACCOUNT_TTL_MINUTES',60,1,1440)*60000;
@@ -13,7 +14,16 @@ export function demoCapacityWaitSeconds(expiries:readonly number[],max:number,no
 }
 export function demoRetryAfterSeconds(now=Date.now()){return DEMO?demoCapacityWaitSeconds(recordIds('demo-account').map(demoExpiry),DEMO_MAX,now):0}
 export function demoCapacity(){return demoRetryAfterSeconds()===0}
-export function registerDemo(id='u_'+randomBytes(20).toString('hex')){if(!DEMO||!demoCapacity()||demoExpiry(id))throw Error('Demo account limit or invalid account');putRecord('demo-account',id,{expires:Date.now()+DEMO_TTL});return id}
+export function registerDemo(id='u_'+randomBytes(20).toString('hex'),kind:DemoRegistrationKind='anonymous'){
+ if(!DEMO)throw Error('Demo account limit or invalid account');
+ return transaction(()=>{
+  if(!demoCapacity()||demoExpiry(id))throw Error('Demo account limit or invalid account');
+  const now=Date.now();
+  putRecord('demo-account',id,{expires:now+DEMO_TTL});
+  recordDemoRegistration(kind,now);
+  return id;
+ });
+}
 export function expiredDemoIds(){return DEMO?recordIds('demo-account').filter(id=>!demoActive(id)):[]}
 export function deleteDemoRecords(id:string){if(!DEMO||!demoExpiry(id)||demoActive(id))throw Error('Invalid demo cleanup');const db=database();const prefix=(process.env.PUBLIC_URL||'http://localhost:3000').replace(/\/$/,'')+'/social/u/'+id.slice(2)+'/';transaction(()=>{
  for(const row of db.prepare('SELECT id FROM publications WHERE owner=?').all(id)){const ledger=createHash('sha256').update(prefix+'post/'+String(row.id)).digest('hex');db.prepare('DELETE FROM comments WHERE ledger=?').run(ledger);db.prepare('DELETE FROM nonces WHERE ledger=?').run(ledger)}

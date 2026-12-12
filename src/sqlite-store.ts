@@ -20,6 +20,7 @@ export async function openStorage(root:string){
  CREATE INDEX IF NOT EXISTS interaction_notification_unread ON interaction_notifications(owner,seen);
  CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS records(kind TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(kind,id));
+ CREATE TABLE IF NOT EXISTS demo_registration_daily(day TEXT PRIMARY KEY, anonymous INTEGER NOT NULL DEFAULT 0 CHECK(anonymous>=0), passkey INTEGER NOT NULL DEFAULT 0 CHECK(passkey>=0), peak_active INTEGER NOT NULL DEFAULT 0 CHECK(peak_active>=0));
  CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data)));
  CREATE TABLE IF NOT EXISTS publications(owner TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,created TEXT NOT NULL,kind TEXT NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,id),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE INDEX IF NOT EXISTS publication_order ON publications(owner,kind,created DESC,id);

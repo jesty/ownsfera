@@ -421,3 +421,20 @@ Maintain the ordered internationalization source fragments in `web/i18n/` and re
 The guided setup in [DEPLOY_NORTHFLANK.md](DEPLOY_NORTHFLANK.md) uses the existing Dockerfile, one replica and persistent `/data`. Public template publication and a fresh live deployment/persistence test remain outstanding. Do not copy production credentials or alter Railway deployment settings.
 
 Coolify is also listed as a guided hosting option; see [DEPLOY_COOLIFY.md](DEPLOY_COOLIFY.md). It uses the unchanged root Compose file and existing named volume. Live deployment validation remains pending.
+
+## Demo registration statistics (database only)
+
+SQLite table `demo_registration_daily` retains anonymous/passkey registration counts and peak simultaneously valid accounts by UTC day. Account creation and increment share one transaction; demo cleanup never deletes aggregate rows. Counts start at deployment of this change, with no historical backfill. The statistic counts allocated demo accounts, even if subsequent seeding fails. No UI, HTTP endpoint, account IDs or IP addresses are added. Current active accounts are derived from unexpired demo-account records; weekly/monthly/lifetime totals are sums of daily rows. The lifetime peak is the maximum daily peak.
+
+Read-only SQL for operators on the persistent database:
+
+```sql
+SELECT COALESCE(SUM(anonymous+passkey),0) AS total,
+       COALESCE(SUM(anonymous),0) AS anonymous,
+       COALESCE(SUM(passkey),0) AS passkey,
+       COALESCE(MAX(peak_active),0) AS peak_active
+FROM demo_registration_daily;
+SELECT count(*) AS active FROM records
+WHERE kind='demo-account' AND json_extract(data,'$.expires')>unixepoch()*1000;
+SELECT * FROM demo_registration_daily ORDER BY day DESC;
+```

@@ -268,7 +268,7 @@ async function main(){ensureAuthConfig();
    if(DEMO&&signupInProgress){res.setHeader('Retry-After','5');json(res,429,{error:'Another registration is in progress. Try again shortly.'});return}
    if(!signupAllowed()||signupInProgress){json(res,403,{error:'Registration requires administrator approval'});return}
    signupInProgress=true;
-   let verified:Identity;try{verified=await finishStandaloneRegistration(req,res,credential);if(DEMO){registerDemo(verified.id);await seedDemoAccount(verified)}else claimFirstAccount(verified.id)}finally{signupInProgress=false}
+   let verified:Identity;try{verified=await finishStandaloneRegistration(req,res,credential);if(DEMO){registerDemo(verified.id,'passkey');await seedDemoAccount(verified)}else claimFirstAccount(verified.id)}finally{signupInProgress=false}
    passkeySignIn(res,verified,req);
    json(res,201,{ok:true});return;
   }
