@@ -17,7 +17,8 @@
     "test:worker": "node --import tsx --test src/worker-isolation.test.ts",
     "test:coverage": "c8 npm test",
     "build:css": "node scripts/build-social-css.mjs",
-    "build:i18n": "node scripts/build-i18n.mjs"
+    "build:i18n": "node scripts/build-i18n.mjs",
+    "demo:stats": "node scripts/demo-stats.mjs"
   },
   "dependencies": {
     "open": "^10.1.0",

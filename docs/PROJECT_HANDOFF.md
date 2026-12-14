@@ -422,7 +422,7 @@ The guided setup in [DEPLOY_NORTHFLANK.md](DEPLOY_NORTHFLANK.md) uses the existi
 
 Coolify is also listed as a guided hosting option; see [DEPLOY_COOLIFY.md](DEPLOY_COOLIFY.md). It uses the unchanged root Compose file and existing named volume. Live deployment validation remains pending.
 
-## Demo registration statistics (database only)
+## Demo registration statistics (database and operator CLI)
 
 SQLite table `demo_registration_daily` retains anonymous/passkey registration counts and peak simultaneously valid accounts by UTC day. Account creation and increment share one transaction; demo cleanup never deletes aggregate rows. Counts start at deployment of this change, with no historical backfill. The statistic counts allocated demo accounts, even if subsequent seeding fails. No UI, HTTP endpoint, account IDs or IP addresses are added. Current active accounts are derived from unexpired demo-account records; weekly/monthly/lifetime totals are sums of daily rows. The lifetime peak is the maximum daily peak.
 
@@ -438,3 +438,5 @@ SELECT count(*) AS active FROM records
 WHERE kind='demo-account' AND json_extract(data,'$.expires')>unixepoch()*1000;
 SELECT * FROM demo_registration_daily ORDER BY day DESC;
 ```
+
+Operators can run `npm run demo:stats` inside the demo container (Railway SSH, `/app`) or locally with Node 22+. Use `npm run demo:stats -- /path/to/secondwatch.db` to select a database explicitly. The CLI respects the existing data-root environment variables, opens SQLite read-only and prints lifetime totals, current active accounts, lifetime peak and daily UTC rows. It needs no database password, exposes no HTTP endpoint, and fails if the database or statistics schema is missing. Docker includes the script. No historical backfill is performed.
