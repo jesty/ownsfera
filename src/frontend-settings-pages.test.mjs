@@ -27,10 +27,10 @@ test('algorithm settings preserve patches, disabled controls and confirmed reset
  const patches=[],saved=[],paths=[];
  const props={algorithm:defaultAlgorithm(),working:false,nav:p=>paths.push(p),updateAlgorithm:p=>patches.push(p),saveAlgorithm:v=>saved.push(v)};
  const r=await mount(h(AlgorithmPage,props));
- const selects=r.root.findAllByType('select');
- for(const [i,value] of [[0,'priority'],[1,'50'],[2,'hide']])await act(async()=>selects[i].props.onChange({target:{value}}));
+ const selects=r.root.findAllByType('select');assert.equal(selects[2].props.value,0);assert.match(text(r),/Favor less active sources/);
+ for(const [i,value] of [[0,'priority'],[1,'50'],[2,'75'],[3,'hide']])await act(async()=>selects[i].props.onChange({target:{value}}));
  await act(async()=>r.root.findByType('input').props.onChange({target:{checked:true}}));
- assert.deepEqual(patches,[{order:'priority'},{diversity:50},{read:'hide'},{balance:true}]);
+ assert.deepEqual(patches,[{order:'priority'},{diversity:50},{frequencyBoost:75},{read:'hide'},{balance:true}]);
  const buttons=r.root.findAllByType('button');await act(async()=>buttons[0].props.onClick());assert.deepEqual(paths,['/social/settings']);
  win.confirm=()=>false;await act(async()=>buttons[1].props.onClick());assert.equal(saved.length,0);
  win.confirm=()=>true;await act(async()=>buttons[1].props.onClick());assert.deepEqual(saved,[defaultAlgorithm()]);
