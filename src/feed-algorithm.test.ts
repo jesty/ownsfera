@@ -39,10 +39,10 @@ test('frequency window includes its cutoff, ignores older and future entries and
  const history=Array.from({length:15},(_,i)=>entry('a','old'+i,169));
  const invalid={feed:{slug:'a'},item:{id:'invalid',publishedAt:'invalid'}};
  const future=entry('a','future',-1);
- assert.equal(ids(rankFeed([a,b,...history,invalid,future],boosted,[],now))[1],'a');
+ assert.deepEqual(ids(rankFeed([a,b,...history,invalid,future],boosted,[],now)).slice(0,3),['a','b','future']);
  const boundary=history.map((x,i)=>entry('a',x.item.id,168));
  const ranked=rankFeed([a,b,...boundary,invalid,future],boosted,[],now);
- assert.equal(ids(ranked)[1],'b');
+ assert.deepEqual(ids(ranked).slice(0,3),['b','future','a']);
  assert.equal(ids(ranked).at(-1),'invalid');
  const inactive=entry('inactive','inactive',170);
  assert.equal(ids(rankFeed([inactive,history[0]],boosted,[],now))[0],history[0].item.id);
