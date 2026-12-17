@@ -1,6 +1,6 @@
 /** Access-key forms use the existing translation and passkey scripts. Secrets
  * are kept only in the current document and never put into browser storage. */
-export function accessKeyPage(mode:'login'|'signup'|'manage'){
+export function accessKeyPage(mode:'login'|'signup'|'manage',familyRecovery=false){
  const title=mode==='signup'?'Create account with access key':mode==='manage'?'Manage access key':'Sign in with access key';
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>ownsfera · ${title}</title><link rel="icon" href="/icon.svg"><script>window.__VW_ACCESS_KEY_AUTH__=true;</script><script src="/i18n.js"></script><script defer src="/passkeys.js"></script><style>
  :root{font:16px system-ui,sans-serif;color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}main{width:min(100%,440px);padding:24px;border:1px solid #8a789b;border-radius:20px;box-sizing:border-box}a{color:inherit}img{width:50px;height:50px}label,button,input{display:block;width:100%;box-sizing:border-box}label{margin-top:16px}input{font:inherit;padding:12px;border:1px solid #8a789b;border-radius:8px;margin-top:5px}button{font:inherit;padding:12px;border:1px solid #7446d9;border-radius:8px;margin-top:16px;background:#7446d9;color:white;cursor:pointer}button:disabled{opacity:.55}button.secondary{color:inherit;background:transparent}code{display:block;overflow-wrap:anywhere;padding:16px;border:1px solid #8a789b;border-radius:8px;user-select:all}[hidden]{display:none!important}.nav{display:flex;align-items:center;justify-content:space-between}p{line-height:1.45}#error{color:#c35c50}h1{font-size:1.55rem}
@@ -9,7 +9,7 @@ export function accessKeyPage(mode:'login'|'signup'|'manage'){
  <div id="secret" hidden><p>Save your access key in a safe place. It will not be shown again.</p><code id="issued"></code><button type="button" class="secondary" id="copy">Copy access key</button><label id="saved-label"><input style="display:inline;width:auto" type="checkbox" id="saved"> I saved my access key</label></div>
  <button id="submit" type="submit">${mode==='signup'?'Generate access key':mode==='manage'?'Create access key':'Sign in'}</button>
  <button id="rotate" class="secondary" type="button" hidden>Replace access key</button><button id="global" class="secondary" type="button" hidden>Sign out all devices</button></form>
- <p id="error" role="alert"></p><a href="${mode==='manage'?'/social/devices':'/'}">Back</a>
+ <p id="error" role="alert"></p>${familyRecovery?'<p><a href="/family-recovery">Family recovery</a></p>':''}<a href="${mode==='manage'?'/social/devices':'/'}">Back</a>
  </main><script>
  (()=>{const mode=${JSON.stringify(mode)},t=s=>window.SW_I18N?.t(s)||s,$=id=>document.getElementById(id);
  const form=$('form'),submit=$('submit'),username=$('username'),key=$('key'),setup=$('setup'),secret=$('secret'),issued=$('issued'),saved=$('saved'),error=$('error');
