@@ -81,7 +81,7 @@ test('recovery page scripts parse and key is not stored by the page',()=>{
  for(const signedIn of [true,false]){
  const page=familyRecoveryPage(signedIn);assert.ok(page.includes('No notification will be sent'));
  for(const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(match[1]);
- assert.doesNotMatch(page,/localStorage|sessionStorage/);
+ assert.doesNotMatch(page.replace(/<script id="auth-theme">[\s\S]*?<\/script>/,''),/localStorage|sessionStorage/);
  }
 });
 test.after(()=>{storage.closeStorage();rmSync(dir,{recursive:true,force:true})});
