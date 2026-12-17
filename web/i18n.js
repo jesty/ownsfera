@@ -126,6 +126,18 @@ rows.push(["Family recovery","Recupero familiare","Récupération familiale","Re
 ["A dishonest manager could simulate a request. Enable only if you trust your family manager.","Un manager disonesto potrebbe simulare una richiesta. Abilita solo se ti fidi del manager della famiglia.","Un responsable malhonnête pourrait simuler une demande. Activez uniquement si vous lui faites confiance.","Un administrador deshonesto podría simular una solicitud. Activa solo si confías en él.","Um gestor desonesto poderia simular um pedido. Ative apenas se confiar nele."],
 ["Recovery approved","Recupero approvato","Récupération approuvée","Recuperación aprobada","Recuperação aprovada"],
 ["Waiting for approval","In attesa di approvazione","En attente d'approbation","Esperando aprobación","A aguardar aprovação"]);
+rows.push(["Telegram recovery","Recupero Telegram","Récupération Telegram","Recuperación de Telegram","Recuperação Telegram"],
+["Link your private Telegram account to enable account recovery. Keep your Telegram account secure.","Collega il tuo account Telegram privato per abilitare il recupero. Proteggi il tuo account Telegram.","Associez votre compte Telegram privé pour activer la récupération. Protégez votre compte Telegram.","Vincula tu cuenta privada de Telegram para activar la recuperación. Protege tu cuenta.","Associe a sua conta privada do Telegram para ativar a recuperação. Proteja a sua conta."],
+["Link Telegram","Collega Telegram","Associer Telegram","Vincular Telegram","Associar Telegram"],
+["Open Telegram bot","Apri il bot Telegram","Ouvrir le bot Telegram","Abrir el bot de Telegram","Abrir o bot Telegram"],
+["Enter the link code received in Telegram.","Inserisci il codice di collegamento ricevuto su Telegram.","Saisissez le code d’association reçu sur Telegram.","Introduce el código de vinculación recibido en Telegram.","Introduza o código de associação recebido no Telegram."],
+["Confirm link","Conferma collegamento","Confirmer l’association","Confirmar vínculo","Confirmar associação"],
+["Unlink Telegram","Scollega Telegram","Dissocier Telegram","Desvincular Telegram","Desassociar Telegram"],
+["Open the linked Telegram bot and send /recover to obtain a code.","Apri il bot Telegram collegato e invia /recover per ottenere un codice.","Ouvrez le bot Telegram associé et envoyez /recover pour obtenir un code.","Abre el bot de Telegram vinculado y envía /recover para obtener un código.","Abra o bot Telegram associado e envie /recover para obter um código."],
+["Telegram linked","Telegram collegato","Telegram associé","Telegram vinculado","Telegram associado"],
+["Telegram unlinked","Telegram scollegato","Telegram dissocié","Telegram desvinculado","Telegram desassociado"],
+["Link unavailable","Collegamento non disponibile","Association indisponible","Vínculo no disponible","Associação indisponível"]);
+
 const catalogue=Object.fromEntries(languages.map((lang,i)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[i]??row[0]]))]));
 const key='secondwatch-language';
 const valid=s=>languages.includes(s)?s:null;
