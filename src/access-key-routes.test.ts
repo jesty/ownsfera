@@ -12,9 +12,11 @@ process.env.SESSION_SECRET='test-session-secret-please-never-use-in-production';
 const storage=await import('./sqlite-store.js');
 const sessions=await import('./device-sessions.js');
 const auth=await import('./auth.js');
+const families=await import('./family-store.js');
+process.env.SETUP_TOKEN='test-setup-token-for-first-owner-please-not-production';
 const {handleAccessKeyRoutes}=await import('./server/access-key-routes.js');
 const uid='u_'+'a'.repeat(40),other='u_'+'b'.repeat(40);
-const context={guest:false,demo:false,enabled:true};
+const context={guest:false,demo:false,enabled:true,bootstrapAvailable:()=>true};
 const origin='https://example.test';
 function request(method:string,cookie='',data:unknown={},allowed=true){
  return Object.assign(Readable.from([JSON.stringify(data)]),{method,headers:{cookie,...(allowed?{origin}:{origin:'https://other.test'})},socket:{remoteAddress:'127.0.0.1'}}) as unknown as IncomingMessage;
@@ -32,6 +34,20 @@ async function call(action:string,method='POST',data:unknown={},cookie='',extra:
 }
 type authType=import('./auth.js').Identity;
 await storage.openStorage(dir);sessions.initializeSessionStorage();
+test('standalone bootstrap requires setup token and saved server-generated key, and is one-time',async()=>{
+ const setupToken=process.env.SETUP_TOKEN;
+ assert.equal((await call('signup/prepare','POST',{username:'owner',setupToken:'wrong'})).status,403);
+ assert.equal((await call('signup/prepare','POST',{username:'owner',setupToken},'',{bootstrapAvailable:()=>false})).status,403);
+ const prepared=await call('signup/prepare','POST',{username:'owner',setupToken});assert.equal(prepared.status,201);
+ const {username,key,token}=prepared.payload;
+ assert.equal((await call('login','POST',{username,key})).status,401);
+ assert.equal((await call('signup/finish','POST',{username,key:'wrong',token,setupToken})).status,400);
+ const verified=await call('signup/finish','POST',{username,key,token,setupToken});assert.equal(verified.status,201);
+ const owner=auth.session(request('GET',verified.cookies[0].split(';')[0]));assert.ok(owner);
+ assert.ok(families.familyView(owner.id).instanceAdmin);
+ assert.equal((await call('signup/finish','POST',{username,key,token,setupToken})).status,403);
+ families.initializeFamilies([uid,other]);
+});
 test('access key endpoints require unrestricted sessions, fresh proof, origin, and opt-in; reset is atomic',async()=>{
  const original=response();
  auth.passkeySignIn(original,{id:uid,name:'Alice',provider:'passkey',credentialId:'credential'},request('GET'));
@@ -51,7 +67,7 @@ test('access key endpoints require unrestricted sessions, fresh proof, origin, a
  assert.equal(enrolled.status,201);assert.equal(enrolled.headers['Cache-Control'],'no-store');
  assert.match(enrolled.payload.key,/^os_/);
  const key=enrolled.payload.key;
- assert.deepEqual((await call('status','GET',{},passCookie)).payload,{username:'alice'});
+ assert.deepEqual((await call('status','GET',{},passCookie)).payload,{username:'alice',method:'passkey'});
  sessions.confirmSensitiveAction(uid,principal.sessionId);
  assert.equal((await call('enroll','POST',{username:'alice'},passCookie)).status,409);
  assert.equal((await call('login','POST',{username:'alice',key:'wrong'})).status,401);

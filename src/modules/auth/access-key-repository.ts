@@ -17,7 +17,7 @@ function validKey(value:unknown):value is string{
  const bytes=Buffer.from(value.slice(3),'base64url');
  return bytes.length===32&&bytes.toString('base64url')===value.slice(3);
 }
-function generate(){
+export function generateAccessKey(){
  const key='os_'+randomBytes(32).toString('base64url');
  return {key,digest:digest(key)};
 }
@@ -51,9 +51,16 @@ export function createAccessKeyRepository(db:DatabaseSync){
   enroll(principalId:string,value:unknown):{account:AccessKeyAccount;key:string}|null{
    const username=normalizeAccessUsername(value);
    if(!principalPattern.test(principalId)||!username)return null;
-   const secret=generate();
+   const secret=generateAccessKey();
    if(insert.run(principalId,username,secret.digest).changes!==1)return null;
    return {account:{principalId,username,generation:1},key:secret.key};
+  },
+  // Used only by the two-step bootstrap flow after verifying a server-issued key.
+  enrollDigest(principalId:string,value:unknown,hash:Buffer):AccessKeyAccount|null{
+   const username=normalizeAccessUsername(value);
+   if(!principalPattern.test(principalId)||!username||hash.length!==32)return null;
+   if(insert.run(principalId,username,hash).changes!==1)return null;
+   return {principalId,username,generation:1};
   },
   authenticate(value:unknown,key:unknown):AccessKeyAccount|null{
    const username=normalizeAccessUsername(value);
@@ -66,7 +73,7 @@ export function createAccessKeyRepository(db:DatabaseSync){
   // Caller must include grant consumption and session revocation in its transaction.
   rotate(principalId:string,generation:number):{account:AccessKeyAccount;key:string}|null{
    if(!Number.isSafeInteger(generation)||generation<1||generation>=Number.MAX_SAFE_INTEGER)return null;
-   const secret=generate();
+   const secret=generateAccessKey();
    if(update.run(secret.digest,principalId,generation).changes!==1)return null;
    const row=byPrincipal.get(principalId) as StoredAccount;
    return {account:account(row),key:secret.key};

@@ -56,6 +56,7 @@ export function pairingPrincipal(actor:string,target:unknown){
  return {id:target,name:s.names[target]||'Family member'};
 }
 export function finishFamilyPairing(principal:string){const s=load();if(s.pending.includes(principal))save({...s,pending:s.pending.filter(x=>x!==principal)})}
+export function isAuthorizedPrincipal(principal:string){const s=load();return s.principals.includes(principal)&&!s.pending.includes(principal)}
 export function isPendingPrincipal(principal:string){return load().pending.includes(principal)}
 
 export function profileAge(id:string){const s=load(),dob=s.birthDates?.[id];if(dob){try{return ageAt(validateBirthDate(dob))}catch{return 0}}return s.profiles.some(p=>p.id===id)||s.families.some(f=>f.members.some(m=>m.principalId===id&&m.role==='minor'))?0:18}
