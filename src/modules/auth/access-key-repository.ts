@@ -44,6 +44,10 @@ export function createAccessKeyRepository(db:DatabaseSync){
  const update=db.prepare('UPDATE access_key_credentials SET digest=?,generation=generation+1 WHERE principal_id=? AND generation=?');
 
  return {
+  findUsername(value:unknown):AccessKeyAccount|null{
+   const username=normalizeAccessUsername(value);const row=username?byUsername.get(username) as StoredAccount|undefined:undefined;
+   return row?account(row):null;
+  },
   find(principalId:string):AccessKeyAccount|null{
    const row=byPrincipal.get(principalId) as StoredAccount|undefined;
    return row?account(row):null;
