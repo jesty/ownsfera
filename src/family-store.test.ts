@@ -9,4 +9,18 @@ const a='u_'+'a'.repeat(40),b='u_'+'b'.repeat(40);
 test('sole existing account is administrator and stays administrator when other accounts appear',()=>{store.initializeFamilies([a]);assert.equal(store.familyView(a).instanceAdmin,true);assert.equal(store.signupAllowed(),false);assert.throws(()=>store.claimFirstAccount(a));store.initializeFamilies([a,b]);assert.equal(store.familyView(a).instanceAdmin,true);assert.equal(store.familyView(b).instanceAdmin,false);});
 test('profiles and device grants are isolated from adult and minor membership',()=>{store.makeFamily(a,'Family');const work=store.addOwnProfile(a,'Work','2010-01-01');const adult=store.inviteMember(a,'Adult','adult','1990-01-01');assert.equal(store.profileAllowed(adult,work),false);assert.equal(store.profileAllowed(a,adult),false);assert.deepEqual(store.allowedProfileScope(a,[work]),[work]);assert.throws(()=>store.allowedProfileScope(a,[adult]));assert.equal(store.defaultProfile(a,[work]),work);assert.equal(store.profileAllowed(a,a,[work]),false);assert.equal(store.familyView(a,[work]).instanceAdmin,false);assert.equal(store.familyView(a,[work]).profiles.length,1);assert.equal(store.pairingPrincipal(a,adult).id,adult);store.finishFamilyPairing(adult);assert.throws(()=>store.pairingPrincipal(a,adult));store.departFamily(adult);assert.equal(store.profileAllowed(adult,adult),true);assert.equal(store.familyView(adult).family,null);});
 test('parental controls list only independent minor family members, not additional profiles',()=>{const extra=store.addOwnProfile(a,'Additional','2015-01-01');const minor=store.inviteMember(a,'Minor','minor','2015-01-01');assert.ok(store.managedMinors(a).some(p=>p.id===minor));assert.ok(!store.managedMinors(a).some(p=>p.id===extra));assert.ok(store.canManageBlacklist(a,extra));assert.ok(store.canManageBlacklist(a,minor));assert.equal(store.canManageBlacklist(minor,extra),false);});
+test('family enrollment method is fixed at creation; legacy invites default to passkey',()=>{
+ const legacy=store.inviteMember(a,'Legacy','adult','1990-01-01');
+ const key=store.inviteMember(a,'Key member','adult','1990-01-01','access-key');
+ assert.equal(store.pairingPrincipal(a,legacy).enrollmentMethod,'passkey');
+ assert.equal(store.pairingPrincipal(a,key).enrollmentMethod,'access-key');
+ assert.equal(store.familyView(a).family?.members.find(m=>m.id===key)?.enrollmentMethod,'access-key');
+ assert.throws(()=>store.inviteMember(a,'Invalid','adult','1990-01-01','other'),/Invalid authentication method/);
+ assert.throws(()=>store.pairingPrincipal(b,key),/not authorized/);
+ assert.equal(store.isAuthorizedPrincipal(key),false);
+ store.finishFamilyPairing(key);
+ assert.equal(store.isAuthorizedPrincipal(key),true);
+ assert.throws(()=>store.pairingPrincipal(a,key),/not authorized/);
+ assert.equal(store.familyView(a).family?.members.find(m=>m.id===key)?.enrollmentMethod,undefined);
+});
 test.after(()=>rmSync(dir,{recursive:true,force:true}));

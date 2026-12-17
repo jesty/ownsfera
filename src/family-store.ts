@@ -7,7 +7,8 @@ import {join,dirname} from 'node:path';
 import {ROOT} from './multi-store.js';
 import {emptyFamilyState,bootstrap,authorizePrincipal,createFamily,addMember,leaveFamily,createProfile,canAccessProfile,type FamilyState} from './family-model.js';
 const file=join(ROOT,'shared','families.json');
-type Registry=FamilyState & {names:Record<string,string>;pending:string[];birthDates?:Record<string,string>;blacklists?:Record<string,string[]>};
+export type EnrollmentMethod='passkey'|'access-key';
+type Registry=FamilyState & {enrollmentMethods?:Record<string,EnrollmentMethod>;names:Record<string,string>;pending:string[];birthDates?:Record<string,string>;blacklists?:Record<string,string[]>};
 let current:Registry|undefined;
 const id=()=> 'u_'+randomBytes(20).toString('hex');
 const name=(value:unknown)=>{if(typeof value!=='string'||!value.trim()||value.trim().length>80)throw Error('Invalid name');return value.trim()};
@@ -36,26 +37,27 @@ export function defaultProfile(principal:string,scope?:string[]){const chosen=sc
 export function profileName(principal:string,profile:string,fallback:string){return load().profiles.find(p=>p.id===profile&&p.principalId===principal)?.name||fallback}
 export function familyView(principal:string,scope?:string[]){
  const s=load(),family=s.families.find(f=>f.members.some(m=>m.principalId===principal));
- const view={instanceAdmin:s.instanceAdmin===principal,profiles:[{id:principal,name:s.names[principal]||'Primary profile',birthDate:s.birthDates?.[principal]},...s.profiles.filter(p=>p.principalId===principal).map(p=>({id:p.id,name:p.name,birthDate:s.birthDates?.[p.id]}))],family:family?{id:family.id,name:family.name,role:family.members.find(m=>m.principalId===principal)!.role,members:family.members.map(m=>({id:m.principalId,name:s.names[m.principalId]||'Family member',role:m.role,pending:s.pending.includes(m.principalId),birthDate:principal===s.instanceAdmin?s.birthDates?.[m.principalId]:undefined}))}:null};
+ const view={instanceAdmin:s.instanceAdmin===principal,profiles:[{id:principal,name:s.names[principal]||'Primary profile',birthDate:s.birthDates?.[principal]},...s.profiles.filter(p=>p.principalId===principal).map(p=>({id:p.id,name:p.name,birthDate:s.birthDates?.[p.id]}))],family:family?{id:family.id,name:family.name,role:family.members.find(m=>m.principalId===principal)!.role,members:family.members.map(m=>({id:m.principalId,name:s.names[m.principalId]||'Family member',role:m.role,pending:s.pending.includes(m.principalId),enrollmentMethod:s.pending.includes(m.principalId)?(s.enrollmentMethods?.[m.principalId]??'passkey'):undefined,birthDate:principal===s.instanceAdmin?s.birthDates?.[m.principalId]:undefined}))}:null};
  return scope?{...view,restricted:true,instanceAdmin:false,family:null,profiles:view.profiles.filter(p=>scope.includes(p.id))}:{...view,restricted:false};
 }
 export function addOwnProfile(principal:string,value:unknown,birthDate:unknown){const s=load(),profile=id(),dob=validateBirthDate(birthDate);if(profileAge(principal)<18)throw Error('Adult account required to create profiles');save({...s,...createProfile(s,principal,profile,name(value)),birthDates:{...s.birthDates,[profile]:dob}});return profile}
 export function makeFamily(principal:string,value:unknown){const s=load();save({...s,...createFamily(s,principal,randomUUID(),name(value))})}
 export function departFamily(principal:string){const s=load(),family=s.families.find(f=>f.members.some(m=>m.principalId===principal));if(!family)throw Error('Family not found');save({...s,...leaveFamily(s,principal,family.id)})}
-export function inviteMember(actor:string,value:unknown,role:unknown,birthDate:unknown){
+export function inviteMember(actor:string,value:unknown,role:unknown,birthDate:unknown,method:unknown='passkey'){
+ if(method!=='passkey'&&method!=='access-key')throw Error('Invalid authentication method');
  const dob=validateBirthDate(birthDate);role=ageAt(dob)<18?'minor':'adult';
  const s=load(),family=s.families.find(f=>f.members.some(m=>m.principalId===actor&&m.role==='admin'));
  if(!family||actor!==s.instanceAdmin)throw Error('Instance and family administrator required');
  if(role!=='adult'&&role!=='minor')throw Error('Invalid member role');
  const principal=id(),display=name(value),authorized=authorizePrincipal(s,actor,principal),next=addMember(authorized,actor,family.id,principal,role);
- save({...s,...next,names:{...s.names,[principal]:display},pending:[...s.pending,principal],birthDates:{...s.birthDates,[principal]:dob}});return principal;
+ save({...s,...next,names:{...s.names,[principal]:display},pending:[...s.pending,principal],enrollmentMethods:{...s.enrollmentMethods,[principal]:method},birthDates:{...s.birthDates,[principal]:dob}});return principal;
 }
-export function pairingPrincipal(actor:string,target:unknown){
+export function pairingPrincipal(actor:string,target:unknown):{id:string;name:string;enrollmentMethod?:EnrollmentMethod}{
  const s=load();if(target===undefined||target===actor)return {id:actor,name:s.names[actor]||'SecondWatch user'};
  if(typeof target!=='string'||actor!==s.instanceAdmin||!s.pending.includes(target)||!s.families.some(f=>f.members.some(m=>m.principalId===actor&&m.role==='admin')&&f.members.some(m=>m.principalId===target)))throw Error('Account pairing not authorized');
- return {id:target,name:s.names[target]||'Family member'};
+ return {id:target,name:s.names[target]||'Family member',enrollmentMethod:s.enrollmentMethods?.[target]??'passkey'};
 }
-export function finishFamilyPairing(principal:string){const s=load();if(s.pending.includes(principal))save({...s,pending:s.pending.filter(x=>x!==principal)})}
+export function finishFamilyPairing(principal:string){const s=load();if(s.pending.includes(principal)){const enrollmentMethods={...s.enrollmentMethods};delete enrollmentMethods[principal];save({...s,enrollmentMethods,pending:s.pending.filter(x=>x!==principal)})}}
 export function isAuthorizedPrincipal(principal:string){const s=load();return s.principals.includes(principal)&&!s.pending.includes(principal)}
 export function isPendingPrincipal(principal:string){return load().pending.includes(principal)}
 

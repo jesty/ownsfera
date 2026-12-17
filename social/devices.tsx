@@ -89,7 +89,7 @@ export default function Devices({t}:{t:T}){
    <p>{t('Your devices use the same ownsfera account. The primary account keeps all Auction searches, Feed follows and posts.')}</p>
    {sessions.some(s=>s.current&&(s.provider==='google'||s.provider==='facebook'))&&<p className="sw-device-approval" role="status">{t('Your current session uses a legacy sign-in method. Before signing out, register a passkey below. Your existing searches, posts and followed sources stay on this account. Next time, sign in with that passkey.')}</p>}
    {error&&<p role="alert" className="sw-error">{error}</p>}
-   {success&&<p role="status" className="sw-device-success">{t('Device approved. On the new device, authenticate with its passkey or biometrics to finish.')}</p>}
+   {success&&<p role="status" className="sw-device-success">{t('Device approved. Complete registration on the new device.')}</p>}
    {pendingId&&<div className="sw-device-approval" role="group" aria-label={t('Approve new device')}>
      <h3>{t('Approve new device?')}</h3>
      <p>{t('A new device is requesting access to your existing account. Approve only if you recognize its QR code. This QR expires 120 seconds after generation.')}</p>

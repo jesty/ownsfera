@@ -6,7 +6,7 @@ import {managedSources,removeManagedSource} from '../social.js';
 import {familyView,addOwnProfile,makeFamily,departFamily,inviteMember,profileAge,setProfileBirthDate,blacklistFor,managedMinors,canManageBlacklist,setBlacklist} from '../family-store.js';
 import {json,body} from './http.js';
 
-type FamilyContext={principal:Identity|null;identity:Identity|null;instanceAdmin:boolean;GUEST:boolean;DEMO:boolean;users:Map<string,UserData>;saveUserOrdered:(id:string)=>Promise<void>};
+type FamilyContext={principal:Identity|null;identity:Identity|null;instanceAdmin:boolean;GUEST:boolean;DEMO:boolean;accessKeyEnabled?:boolean;users:Map<string,UserData>;saveUserOrdered:(id:string)=>Promise<void>};
 // Caller must resolve the principal, authorize the selected profile and enforce upstream sensitive-action guards first.
 export async function handleFamilyRoutes(req:IncomingMessage,res:ServerResponse,url:URL,context:FamilyContext):Promise<boolean>{
  const {principal,identity,instanceAdmin,GUEST,DEMO,users,saveUserOrdered}=context;
@@ -39,7 +39,10 @@ export async function handleFamilyRoutes(req:IncomingMessage,res:ServerResponse,
     const input=await body(req);
     if(url.pathname==='/api/family/create')makeFamily(principal.id,input.name);
     else if(url.pathname==='/api/family/profile')addOwnProfile(principal.id,input.name,input.birthDate);
-    else if(url.pathname==='/api/family/invite')inviteMember(principal.id,input.name,input.role,input.birthDate);
+    else if(url.pathname==='/api/family/invite'){
+     if(input.enrollmentMethod==='access-key'&&!context.accessKeyEnabled){json(res,403,{error:'Access key registration unavailable'});return true;}
+     inviteMember(principal.id,input.name,input.role,input.birthDate,input.enrollmentMethod);
+    }
     else if(url.pathname==='/api/family/birth-date')setProfileBirthDate(principal.id,input.id,input.birthDate);
     else if(url.pathname==='/api/family/leave')departFamily(principal.id);
     else{json(res,404,{error:'Family endpoint not found'});return true;}

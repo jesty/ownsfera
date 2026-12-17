@@ -91,4 +91,40 @@ test('access key endpoints require unrestricted sessions, fresh proof and origin
  assert.equal((await call('logout-all','POST',{},current)).status,200);
  assert.equal(auth.session(request('GET',current)),null);
 });
+test('family access-key onboarding requires approved pending invitation and saved key, preserves principal ID',async()=>{
+ const {handleFamilyAccessKeyEnrollment}=await import('./server/family-access-key-enrollment.js');
+ const {startDeviceLink,approveDeviceLink}=await import('./device-link.js');
+ const keys=createAccessKeyRepository(storage.database());
+ const manager=keys.findUsername('owner')!.principalId;
+ families.makeFamily(manager,'Test family');
+ const member=families.inviteMember(manager,'New member','adult','1990-01-01','access-key');
+ const pair=startDeviceLink();
+ async function link(action:string,input:Record<string,unknown>,enabled=true,allowed=true,method='POST'){
+  const req=request(method,'',input,allowed),res=response();
+  assert.ok(await handleFamilyAccessKeyEnrollment(req,res,new URL('/api/devices/link/access-key/'+action,origin),enabled));
+  return res;
+ }
+ const data={id:pair.id,secret:pair.secret,username:'new-member'};
+ assert.equal((await link('prepare',data,false)).status,403);
+ assert.equal((await link('prepare',data,true,false)).status,403);
+ assert.equal((await link('prepare',data,true,true,'GET')).status,405);
+ assert.equal((await link('prepare',data)).status,400);
+ approveDeviceLink(pair.id,{id:member,name:'New member',provider:'passkey'},{managerId:manager,method:'access-key'});
+ const otherPair=startDeviceLink();
+ approveDeviceLink(otherPair.id,{id:member,name:'New member',provider:'passkey'},{managerId:manager,method:'access-key'});
+ assert.equal((await link('prepare',{...data,secret:'wrong'})).status,400);
+ assert.equal((await link('prepare',{...data,username:'owner'})).status,400);
+ const prepared=await link('prepare',data);assert.equal(prepared.status,201);
+ const key=prepared.payload.key;
+ assert.equal(keys.find(member),null);
+ assert.equal((await call('login','POST',{username:data.username,key})).status,401);
+ assert.equal((await link('finish',{...data,key:'wrong'})).status,400);
+ const complete=await link('finish',{...data,key});assert.equal(complete.status,201);
+ assert.equal(keys.find(member)?.username,data.username);
+ assert.equal(families.isPendingPrincipal(member),false);
+ assert.equal(auth.session(request('GET',complete.cookies[0].split(';')[0]))?.id,member);
+ assert.equal((await call('login','POST',{username:data.username,key})).status,200);
+ assert.equal((await link('finish',{...data,key})).status,400);
+ assert.equal((await link('prepare',{id:otherPair.id,secret:otherPair.secret,username:'second'})).status,400);
+});
 test.after(()=>{storage.closeStorage();rmSync(dir,{recursive:true,force:true})});

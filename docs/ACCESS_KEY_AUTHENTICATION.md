@@ -26,3 +26,6 @@ Inspect current auth middleware, session format, account storage and family/devi
 
 ## Deferred
 Account recovery, Telegram, offline recovery keys and recovery UX are deliberately excluded. No new recovery endpoint or external dependency.
+
+### Family invitations
+The administrator chooses the initial method in Family when creating a pending member. For Access Key, approve the new member's QR in Devices; only the browser holding the pairing secret can generate and confirm its key. The pending member ID is reused, and no existing passkey account can enroll a key through this route. Passkey remains the default for older invitations. The optional feature flag still applies.

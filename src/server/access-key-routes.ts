@@ -11,7 +11,7 @@ import {body,json} from './http.js';
 
 let lastDb:DatabaseSync|undefined;
 let repo:ReturnType<typeof createAccessKeyRepository>|undefined;
-function credentials(){
+export function credentials(){
  const db=database();
  if(lastDb!==db||!repo){repo=createAccessKeyRepository(db);lastDb=db}
  return repo;

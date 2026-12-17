@@ -6,6 +6,9 @@
  const el=id=>document.getElementById(id);
  const start=el('start'),next=el('continue'),existing=el('existing'),cancel=el('cancel'),alertBox=el('alert'),
   code=el('code'),timer=el('timer'),seconds=el('seconds'),status=el('status'),errorBox=el('error');
+ const t=s=>window.SW_I18N?.t(s)||s;
+ const keySection=el('family-key'),username=el('family-username'),generate=el('family-generate'),issued=el('family-issued'),keyText=el('family-key-value'),saved=el('family-saved'),finish=el('family-finish');
+ let prepared=null;
  let pair=null,interval=0,checking=false,approved=false,confirmed=false,registering=false;
  const api=async(path,payload)=>{
   const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload||{})});
@@ -41,14 +44,12 @@
   };
  }
  function reset(){
-  approved=false;confirmed=false;registering=false;
+  approved=false;confirmed=false;registering=false;el('device-name-label').hidden=false;el('passkey-help').hidden=false;prepared=null;keyText.textContent='';username.value='';username.disabled=false;saved.checked=false;issued.hidden=true;keySection.hidden=true;generate.disabled=false;finish.disabled=true;
   alertBox.hidden=true;next.hidden=true;existing.hidden=true;cancel.hidden=true;code.hidden=true;timer.hidden=true;
   start.hidden=false;start.disabled=false;
  }
  async function startPair(){
-  if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials){
-   error('Passkeys require a compatible browser and HTTPS.');return;
-  }
+  if(!window.isSecureContext){error(t('Device linking requires HTTPS.'));return;}
   clearInterval(interval);pair=null;reset();start.disabled=true;error('');
   try{
    pair=await api('/api/devices/start');
@@ -72,6 +73,13 @@
     pair.expiresAt=info.expiresAt;
     status.textContent='Dispositivo autorizzato. Hai 5 minuti per creare la passkey su questo telefono.';
     next.hidden=false;existing.hidden=false;start.hidden=true;
+    if(info.enrollmentMethod==='access-key'){
+     status.textContent=t('Family member approved. Create your access key within 5 minutes.');
+     next.hidden=true;existing.hidden=true;keySection.hidden=false;cancel.hidden=false;el('device-name-label').hidden=true;el('passkey-help').hidden=true;
+     if(info.existingAccount)alertBox.hidden=false;
+     return;
+    }
+    if(!window.PublicKeyCredential||!navigator.credentials){next.hidden=true;existing.hidden=true;start.hidden=false;error(t('Passkeys require a compatible browser and HTTPS.'));return;}
     if(info.existingAccount){
      alertBox.hidden=false;cancel.hidden=false;
      next.textContent='Ho capito · Continua';
@@ -136,11 +144,34 @@
    status.textContent='L’accesso non è stato completato. Non è stato modificato nessun account.';
   }finally{registering=false;next.disabled=false;existing.disabled=false;start.hidden=false;start.disabled=false}
  }
+ async function prepareKey(){
+  if(!approved||!pair||registering||!acknowledge())return;
+  registering=true;generate.disabled=true;cancel.disabled=true;error('');
+  try{
+   prepared=await api('/api/devices/link/access-key/prepare',{id:pair.id,secret:pair.secret,username:username.value});
+   username.value=prepared.username;username.disabled=true;keyText.textContent=prepared.key;
+   issued.hidden=false;saved.checked=false;finish.disabled=true;
+  }catch(e){error(t(e.message));generate.disabled=false}
+  finally{registering=false;cancel.disabled=false;cancel.hidden=false}
+ }
+ async function finishKey(){
+  if(!pair||!prepared||!saved.checked||registering)return;
+  registering=true;finish.disabled=true;cancel.disabled=true;error('');
+  try{
+   await api('/api/devices/link/access-key/finish',{id:pair.id,secret:pair.secret,username:prepared.username,key:prepared.key});
+   prepared=null;keyText.textContent='';location.assign('/social/devices');
+  }catch(e){error(t(e.message));finish.disabled=false;start.hidden=false}
+  finally{registering=false;cancel.disabled=false}
+ }
+ generate.addEventListener('click',()=>void prepareKey());
+ saved.addEventListener('change',()=>{finish.disabled=!prepared||!saved.checked||registering});
+ finish.addEventListener('click',()=>void finishKey());
+ el('family-copy').addEventListener('click',async()=>{if(prepared)try{await navigator.clipboard.writeText(prepared.key)}catch{error(t('Copy the access key manually.'))}});
  start.addEventListener('click',()=>void startPair());
  next.addEventListener('click',()=>void enroll());
  existing.addEventListener('click',()=>void useExisting());
  cancel.addEventListener('click',()=>{clearInterval(interval);pair=null;reset();status.textContent='Link cancelled. Your existing account is unchanged.'});
- window.addEventListener('pagehide',()=>clearInterval(interval),{once:true});
+ window.addEventListener('pagehide',()=>{clearInterval(interval);pair=null;prepared=null;keyText.textContent='';},{once:true});
  // The login action "Add this device" shows the first QR immediately.
  // The button remains available to renew it after 120 seconds.
  void startPair();
