@@ -1,7 +1,7 @@
-# Access key authentication (proposal)
+# Access key authentication (design)
 
 ## Scope
-Introduce server-generated high-entropy credentials as an alternative to existing WebAuthn authentication. Preserve existing account IDs, profiles, family permissions, administrator approval, legacy OAuth behavior and local-only mode. Recovery (including Telegram) is explicitly out of scope. This document proposes behavior, not an implemented feature.
+Introduce server-generated high-entropy credentials as an alternative to existing WebAuthn authentication. Preserve existing account IDs, profiles, family permissions, administrator approval, legacy OAuth behavior and local-only mode. Recovery (including Telegram) is explicitly out of scope. The feature is available by default on authenticated non-demo instances; operators can set `ACCESS_KEY_AUTH=0` to disable it (which also disables family-assisted recovery). Enrollment remains voluntary. The following describes the approved design.
 
 ## Enrollment and login
 - New accounts choose a unique, normalized username subject to existing instance enrollment rules. Generate 32 random bytes with Node crypto.randomBytes and encode base64url with an `os_` prefix. Show the secret once, with copy and password-manager guidance and a warning that loss may permanently lock out the account.
