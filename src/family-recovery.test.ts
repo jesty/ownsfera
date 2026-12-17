@@ -31,7 +31,7 @@ test('family recovery requires opt-in, current manager, communicated code and or
   const changed=recovery.redeem(a.token,2005);assert.ok(changed);
   assert.equal(keys.authenticate('alice',original.key),null);
   assert.ok(keys.authenticate('alice',changed.key));
-  assert.equal(resets,1);assert.equal(recovery.redeem(a.token,2006),null);
+  assert.equal(resets,1);assert.equal(db.prepare('SELECT manager FROM family_recovery_audit').get()?.manager,manager);assert.equal(recovery.redeem(a.token,2006),null);
   assert.equal(recovery.redeem(b.token,2006),null);
   const pending=recovery.request('alice',undefined,3000);
   recovery.setEnabled(member,false);

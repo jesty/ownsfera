@@ -17,7 +17,8 @@ export function createFamilyRecovery(db:DatabaseSync,secret:string,policy:Family
  db.exec(`CREATE TABLE IF NOT EXISTS family_recovery_optin(principal TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS family_recovery_requests(token TEXT PRIMARY KEY,target TEXT NOT NULL,generation INTEGER NOT NULL,code TEXT NOT NULL,expires INTEGER NOT NULL,approved_by TEXT,approved_until INTEGER,UNIQUE(target,code));
  CREATE INDEX IF NOT EXISTS family_recovery_expiry ON family_recovery_requests(expires);
- CREATE TABLE IF NOT EXISTS family_recovery_attempts(manager TEXT NOT NULL,target TEXT NOT NULL,until INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(manager,target));`);
+ CREATE TABLE IF NOT EXISTS family_recovery_attempts(manager TEXT NOT NULL,target TEXT NOT NULL,until INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(manager,target));
+ CREATE TABLE IF NOT EXISTS family_recovery_audit(id INTEGER PRIMARY KEY,target TEXT NOT NULL,manager TEXT NOT NULL,at INTEGER NOT NULL);`);
  const codeDigest=(target:string,code:string)=>createHmac('sha256',secret).update('family-recovery\0'+target+'\0'+code).digest('hex');
  const opted=(id:string)=>!!db.prepare('SELECT 1 FROM family_recovery_optin WHERE principal=?').get(id);
  const clean=(now:number)=>{db.prepare('DELETE FROM family_recovery_requests WHERE expires<=? OR (approved_until IS NOT NULL AND approved_until<=?)').run(now,now);db.prepare('DELETE FROM family_recovery_attempts WHERE until<=?').run(now)};
@@ -67,6 +68,7 @@ export function createFamilyRecovery(db:DatabaseSync,secret:string,policy:Family
     const request=row(token);
     if(!request?.approved_by||!request.approved_until||request.approved_until<=now||request.expires<=now||!opted(request.target)||!policy.canManage(request.approved_by,request.target))return null;
     const result=policy.reset(request.target,request.generation);
+    if(result)db.prepare('INSERT INTO family_recovery_audit(target,manager,at) VALUES(?,?,?)').run(request.target,request.approved_by,now);
     db.prepare('DELETE FROM family_recovery_requests WHERE target=?').run(request.target);
     return result;
    });
