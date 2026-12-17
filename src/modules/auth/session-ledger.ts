@@ -4,11 +4,13 @@ export type SessionRecord={
  id:string;userId:string;provider:string;credentialId?:string;
  name:string;client:string;createdAt:string;lastSeenAt:string;expiresAt:number;
  legacyHash?:string;revokedAt?:string;
+ tokenHash?:string;tokenIssuedAt?:number;accountName?:string;
 };
 
 export interface SessionLedger{
  get(id:string):SessionRecord|undefined;
  legacy(hash:string):SessionRecord|undefined;
+ token(hash:string):SessionRecord|undefined;
  list(userId:string):SessionRecord[];
  put(record:SessionRecord):void;
  remove(id:string):void;
@@ -28,6 +30,7 @@ export function createSqliteSessionLedger(db:DatabaseSync,readLegacy:()=>{sessio
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
   legacy_hash TEXT UNIQUE,
+  token_hash TEXT UNIQUE,
   expires_at INTEGER NOT NULL,
   data TEXT NOT NULL CHECK(json_valid(data))
  );
@@ -38,9 +41,10 @@ export function createSqliteSessionLedger(db:DatabaseSync,readLegacy:()=>{sessio
  const parse=(row:{data?:unknown}|undefined)=>row?JSON.parse(String(row.data)) as SessionRecord:undefined;
  const get=db.prepare('SELECT data FROM browser_sessions WHERE id=?');
  const legacy=db.prepare('SELECT data FROM browser_sessions WHERE legacy_hash=?');
+ const token=db.prepare('SELECT data FROM browser_sessions WHERE token_hash=?');
  const list=db.prepare('SELECT data FROM browser_sessions WHERE user_id=?');
- const insert=db.prepare('INSERT INTO browser_sessions(id,user_id,legacy_hash,expires_at,data) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET legacy_hash=excluded.legacy_hash,expires_at=excluded.expires_at,data=excluded.data WHERE user_id=excluded.user_id');
- const put=(r:SessionRecord)=>{if(insert.run(r.id,r.userId,r.legacyHash??null,r.expiresAt,JSON.stringify(r)).changes!==1)throw Error('Session ownership mismatch')};
+ const insert=db.prepare('INSERT INTO browser_sessions(id,user_id,legacy_hash,token_hash,expires_at,data) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET legacy_hash=excluded.legacy_hash,token_hash=excluded.token_hash,expires_at=excluded.expires_at,data=excluded.data WHERE user_id=excluded.user_id');
+ const put=(r:SessionRecord)=>{if(insert.run(r.id,r.userId,r.legacyHash??null,r.tokenHash??null,r.expiresAt,JSON.stringify(r)).changes!==1)throw Error('Session ownership mismatch')};
  const del=db.prepare('DELETE FROM browser_sessions WHERE id=?');
  const count=db.prepare('SELECT count(*) AS n FROM browser_sessions');
  const expired=db.prepare('SELECT data FROM browser_sessions WHERE expires_at<?');
@@ -63,6 +67,7 @@ export function createSqliteSessionLedger(db:DatabaseSync,readLegacy:()=>{sessio
  return {
   get:id=>parse(get.get(id)),
   legacy:hash=>parse(legacy.get(hash)),
+  token:hash=>parse(token.get(hash)),
   list:userId=>list.all(userId).map(row=>parse(row)!),
   put,remove:id=>{del.run(id)},
   count:()=>Number(count.get()?.n),

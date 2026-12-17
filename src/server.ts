@@ -1,3 +1,4 @@
+import {handleAccessKeyRoutes} from './server/access-key-routes.js';
 import {handleFamilyRoutes} from './server/family-routes.js';
 import {handlePushRoutes} from './server/push-routes.js';
 import {handleDeviceRoutes} from './server/device-routes.js';
@@ -38,7 +39,7 @@ import QRCode from 'qrcode';
 import open from 'open';
 import {loadStaticAssets,handleStaticRoute} from './server/static-routes.js';
 import {session,logout,passkeySignIn,ensureAuthConfig,correctOrigin,guestMode,localIdentity,LOCAL_USER_ID,type Identity} from './auth.js';
-import {confirmSensitiveAction,consumeSensitiveAction} from './device-sessions.js';
+import {confirmSensitiveAction,consumeSensitiveAction,initializeSessionStorage} from './device-sessions.js';
 import {listPasskeyPrincipals,registrationOptions,verifyRegistration,standaloneRegistrationOptions,finishStandaloneRegistration,authenticationOptions,verifyAuthentication} from './passkeys.js';
 import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink} from './device-link.js';
 import type {RegistrationResponseJSON,AuthenticationResponseJSON} from '@simplewebauthn/server';
@@ -151,7 +152,7 @@ async function importLegacyGuest(){
 }
 async function main(){ensureAuthConfig();
  if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR&&!process.env.VINTED_WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
- if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.VINTED_WATCH_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
+ if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.VINTED_WATCH_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
  await initializeSocialStats();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
@@ -287,6 +288,7 @@ async function main(){ensureAuthConfig();
   }
   if(await handlePublicRoutes(req,res,url,GUEST,DEMO))return;
   const principal=GUEST?localIdentity():session(req,res);
+  if(await handleAccessKeyRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:process.env.ACCESS_KEY_AUTH==='1'}))return;
   if(!GUEST&&req.method==='POST'&&['/api/passkeys/confirm/options','/api/passkeys/confirm/verify'].includes(url.pathname)){
    if(!principal||principal.profileScope||!principal.sessionId||!correctOrigin(req)){json(res,403,{error:'Unrestricted authenticated session required'});return}
    if(url.pathname.endsWith('/options')){json(res,200,await authenticationOptions(res,principal.id,principal.sessionId));return}

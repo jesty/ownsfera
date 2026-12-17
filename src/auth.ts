@@ -2,9 +2,9 @@ import {DEMO,demoActive,demoExpiry} from './demo.js';
 import {createHmac, randomBytes, timingSafeEqual, createHash} from 'node:crypto';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {OAuth2Client} from 'google-auth-library';
-import {newSession,activeSession,legacySession,revokeCurrentSession} from './device-sessions.js';
+import {newSession,activeSession,legacySession,revokeCurrentSession,newAccessSession,resolveAccessSession,ACCESS_SESSION_MS} from './device-sessions.js';
 
-export type Identity = {id:string; name:string; provider:'google'|'facebook'|'passkey'|'local'|'anonymous'; credentialId?:string;sessionId?:string;profileScope?:string[]};
+export type Identity = {id:string; name:string; provider:'google'|'facebook'|'passkey'|'access-key'|'local'|'anonymous'; credentialId?:string;sessionId?:string;profileScope?:string[]};
 export const LOCAL_USER_ID='u_'+createHash('sha256').update('vinted-watch:single-user-local').digest('hex').slice(0,40);
 export function guestMode(){return !publicUrl&&!secret&&!Object.values(providers).some(x=>x.clientId&&x.secret)}
 export function localIdentity():Identity{return {id:LOCAL_USER_ID,name:'Local user',provider:'local'}}
@@ -27,8 +27,20 @@ function decode<T>(token?:string):T|null{if(!token)return null;const pos=token.l
 function cookies(req:IncomingMessage):Record<string,string>{return Object.fromEntries((req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.includes('=')).map(x=>{const i=x.indexOf('=');return [x.slice(0,i),x.slice(i+1)]}))}
 function setCookie(res:ServerResponse,name:string,value:string,maxAge:number){const parts=[`${name}=${value}`,'Path=/','HttpOnly','SameSite=Lax',`Max-Age=${maxAge}`];if(secure)parts.push('Secure');res.appendHeader('Set-Cookie',parts.join('; '));}
 function expire(res:ServerResponse,name:string){const parts=[`${name}=`,'Path=/','HttpOnly','SameSite=Lax','Max-Age=0'];if(secure)parts.push('Secure');res.appendHeader('Set-Cookie',parts.join('; '));}
+const accessRequests=new WeakMap<IncomingMessage,Identity>();
 export function session(req:IncomingMessage,res?:ServerResponse):Identity|null{
  const token=cookies(req)[cookieName];
+ if(token?.startsWith('os_s_')){
+  const cached=accessRequests.get(req);
+  if(cached)return cached;
+  const result=resolveAccessSession(token,!!res);
+  if(!result||!demoActive(result.record.userId))return null;
+  const record=result.record;
+  const identity:Identity={id:record.userId,name:record.accountName!,provider:'access-key',sessionId:record.id};
+  if(result.replacement&&res)setCookie(res,cookieName,result.replacement,Math.max(1,Math.floor((record.expiresAt-Date.now())/1000)));
+  if(res)accessRequests.set(req,identity);
+  return identity;
+ }
  const decoded=decode<Identity&{exp:number;sid?:string}>(token);
  if(!decoded||decoded.exp<Date.now()||!['google','facebook','passkey',...(DEMO?['anonymous']:[])].includes(decoded.provider)||!/^u_[a-f0-9]{40}$/.test(decoded.id))return null;
  if(!demoActive(decoded.id))return null;
@@ -42,8 +54,13 @@ export function session(req:IncomingMessage,res?:ServerResponse):Identity|null{
 export function logout(res:ServerResponse,req?:IncomingMessage){
  if(req){
   const token=cookies(req)[cookieName];
-  const decoded=decode<Identity&{sid?:string}>(token);
-  if(decoded?.id&&decoded.sid)revokeCurrentSession(decoded.id,decoded.sid);
+  if(token?.startsWith('os_s_')){
+   const identity=accessRequests.get(req)||session(req);
+   if(identity)revokeCurrentSession(identity.id,identity.sessionId);
+  }else{
+   const decoded=decode<Identity&{sid?:string}>(token);
+   if(decoded?.id&&decoded.sid)revokeCurrentSession(decoded.id,decoded.sid);
+  }
  }
  expire(res,cookieName);
 }
@@ -54,6 +71,12 @@ export function passkeySignIn(res:ServerResponse,identity:Identity,req:IncomingM
  if(exp<=Date.now())throw Error('Demo account expired');
  const record=newSession(identity.id,identity.provider,req,exp,identity.credentialId);
  setCookie(res,cookieName,encode({...identity,sid:record.id,exp}),Math.max(1,Math.floor((exp-Date.now())/1000)));
+}
+/** An already-verified access key signs into the same unrestricted principal. */
+export function accessKeySignIn(res:ServerResponse,id:string,username:string,req:IncomingMessage){
+ if(DEMO||guestMode()||!/^u_[a-f0-9]{40}$/.test(id))throw Error('Access key sign-in unavailable');
+ const {token}=newAccessSession(id,username,req);
+ setCookie(res,cookieName,token,ACCESS_SESSION_MS/1000);
 }
 export function oauthStart(provider:'google'|'facebook',res:ServerResponse):string{
  const p=providers[provider];if(!p.clientId||!p.secret)throw Error(`${provider} login is not configured`);

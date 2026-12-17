@@ -12,7 +12,10 @@ export type {SessionRecord} from './modules/auth/session-ledger.js';
 const path=join(ROOT,'shared','device-sessions.json');
 const LIMIT=1500;
 const IDLE_MS=7*86400_000;
-function usable(x:SessionRecord,now=Date.now()){return !x.revokedAt&&x.expiresAt>now&&now-Date.parse(x.lastSeenAt)<IDLE_MS}
+export const ACCESS_SESSION_MS=400*86400_000;
+const ROTATION_MS=86400_000;
+const ACCESS_SESSION_LIMIT=8;
+function usable(x:SessionRecord,now=Date.now()){return !x.revokedAt&&x.expiresAt>now&&now-Date.parse(x.lastSeenAt)<(x.provider==='access-key'?ACCESS_SESSION_MS:IDLE_MS)}
 type LegacyData={sessions:SessionRecord[];legacyBlocks?:string[]};
 function readLegacy():LegacyData{
  try{
@@ -33,6 +36,7 @@ function legacyLedger():SessionLedger{
  return {
   get:id=>clone(state().sessions.find(r=>r.id===id)),
   legacy:hash=>clone(state().sessions.find(r=>r.legacyHash===hash)),
+  token:hash=>clone(state().sessions.find(r=>r.tokenHash===hash)),
   list:userId=>structuredClone(state().sessions.filter(r=>r.userId===userId)),
   put:record=>{const rows=state().sessions;const index=rows.findIndex(r=>r.id===record.id);if(index<0)rows.push(record);else rows[index]=record},
   remove:id=>{state().sessions=state().sessions.filter(r=>r.id!==id)},
@@ -66,11 +70,18 @@ function ledger():SessionLedger{
  }
  return sqlite;
 }
+export function initializeSessionStorage(){if(storageReady())ledger()}
 export function clientSummary(agent:string|undefined){
  const ua=String(agent||'').slice(0,600);
  const os=/Android/i.test(ua)?'Android':/iPhone/i.test(ua)?'iPhone':/iPad/i.test(ua)?'iPad':/Mac OS X/i.test(ua)?'Mac':/Windows/i.test(ua)?'Windows':/Linux/i.test(ua)?'Linux':'Device';
  const browser=/Edg\//i.test(ua)?'Edge':/Firefox\//i.test(ua)?'Firefox':/Chrome\//i.test(ua)?'Chrome':/Safari\//i.test(ua)?'Safari':'Browser';
  return os+' · '+browser;
+}
+const tokenDigest=(token:string)=>createHash('sha256').update(token).digest('hex');
+const generateToken=()=> 'os_s_'+randomBytes(32).toString('base64url');
+function validAccessToken(token:string){
+ if(!/^os_s_[A-Za-z0-9_-]{43}$/.test(token))return false;
+ return Buffer.from(token.slice(5),'base64url').toString('base64url')===token.slice(5);
 }
 function makeSession(l:SessionLedger,userId:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string,legacyHash?:string):SessionRecord{
  const now=new Date().toISOString(),client=clientSummary(req.headers['user-agent']);
@@ -84,6 +95,40 @@ function makeSession(l:SessionLedger,userId:string,provider:string,req:IncomingM
 }
 export function newSession(userId:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string,legacyHash?:string):SessionRecord{
  const l=ledger();return l.atomic(()=>makeSession(l,userId,provider,req,expiresAt,credentialId,legacyHash));
+}
+/** Call only with an already verified unrestricted principal. */
+export function newAccessSession(userId:string,username:string,req:IncomingMessage){
+ if(!storageReady())throw Error('Persistent session storage required');
+ const l=ledger();
+ return l.atomic(()=>{
+  const now=Date.now();
+  const active=l.list(userId).filter(r=>usable(r,now)).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
+  for(const old of active.slice(0,Math.max(0,active.length-ACCESS_SESSION_LIMIT+1))){old.revokedAt=new Date(now).toISOString();l.put(old)}
+  const record=makeSession(l,userId,'access-key',req,now+ACCESS_SESSION_MS);
+  const token=generateToken();
+  record.tokenHash=tokenDigest(token);record.tokenIssuedAt=now;record.accountName=username;
+  l.put(record);return {record,token};
+ });
+}
+/** A stale token never authenticates or clears a successor cookie. */
+export function resolveAccessSession(token:string,rotate:boolean,now=Date.now()):{record:SessionRecord;replacement?:string}|null{
+ if(!storageReady()||!validAccessToken(token))return null;
+ const l=ledger(),hash=tokenDigest(token);
+ const record=l.token(hash);
+ if(!record||record.provider!=='access-key'||!usable(record,now)||!record.accountName||record.tokenIssuedAt===undefined)return null;
+ const due=rotate&&now-record.tokenIssuedAt>=ROTATION_MS;
+ if(!due&&now-Date.parse(record.lastSeenAt)<=30*60_000)return {record};
+ return l.atomic(()=>{
+  const current=l.token(hash);
+  if(!current||!usable(current,now)||current.tokenIssuedAt===undefined)return null;
+  current.lastSeenAt=new Date(now).toISOString();
+  if(rotate&&now-current.tokenIssuedAt>=ROTATION_MS){
+   const replacement=generateToken();
+   current.tokenHash=tokenDigest(replacement);current.tokenIssuedAt=now;current.expiresAt=now+ACCESS_SESSION_MS;
+   l.put(current);return {record:current,replacement};
+  }
+  l.put(current);return {record:current};
+ });
 }
 export function legacySession(userId:string,token:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string):SessionRecord|null{
  const l=ledger(),hash=createHash('sha256').update(token).digest('hex');
