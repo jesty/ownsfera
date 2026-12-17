@@ -1,41 +1,70 @@
-/** Auditable, revocable browser sessions, distinct from WebAuthn credentials.
- * A synced passkey may authenticate multiple browser sessions. Session IDs are
- * random, carried only inside signed HttpOnly cookies and never sent to client.
- */
+/** Auditable, revocable browser sessions, distinct from WebAuthn credentials. */
 import {createHash,randomBytes} from 'node:crypto';
 import {readFileSync,mkdirSync,renameSync,writeFileSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import type {IncomingMessage} from 'node:http';
+import type {DatabaseSync} from 'node:sqlite';
 import {ROOT} from './multi-store.js';
+import {database,storageReady} from './sqlite-store.js';
+import {createSqliteSessionLedger,type SessionLedger,type SessionRecord} from './modules/auth/session-ledger.js';
+export type {SessionRecord} from './modules/auth/session-ledger.js';
 
-export type SessionRecord={
- id:string;userId:string;provider:string;credentialId?:string;
- name:string;client:string;createdAt:string;lastSeenAt:string;expiresAt:number;
- legacyHash?:string;revokedAt?:string;
-};
 const path=join(ROOT,'shared','device-sessions.json');
 const LIMIT=1500;
 const IDLE_MS=7*86400_000;
 function usable(x:SessionRecord,now=Date.now()){return !x.revokedAt&&x.expiresAt>now&&now-Date.parse(x.lastSeenAt)<IDLE_MS}
-let saved:SessionRecord[]|null=null;
-function store():SessionRecord[]{
- if(saved&&process.env.SERVICE_ROLE!=='messaging')return saved;
+type LegacyData={sessions:SessionRecord[];legacyBlocks?:string[]};
+function readLegacy():LegacyData{
  try{
   const parsed=JSON.parse(readFileSync(path,'utf8'));
   if(!Array.isArray(parsed?.sessions))throw Error('Invalid device session storage');
-  saved=parsed.sessions as SessionRecord[];
+  return parsed;
  }catch(e){
   if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;
-  saved=[];
+  return {sessions:[]};
  }
- return saved!;
 }
-function persist(){
- const records=store();
- mkdirSync(dirname(path),{recursive:true,mode:0o700});
- const temp=path+'.'+process.pid+'.'+randomBytes(6).toString('hex')+'.tmp';
- writeFileSync(temp,JSON.stringify({version:1,sessions:records},null,2),{mode:0o600,flag:'wx'});
- renameSync(temp,path);
+// Compatibility for callers without initialized storage (isolated tests and
+// legacy entry points). Production always opens SQLite before serving requests.
+let saved:LegacyData|undefined;
+function legacyLedger():SessionLedger{
+ const state=()=>saved??=readLegacy();
+ const clone=(r:SessionRecord|undefined)=>r?structuredClone(r):undefined;
+ return {
+  get:id=>clone(state().sessions.find(r=>r.id===id)),
+  legacy:hash=>clone(state().sessions.find(r=>r.legacyHash===hash)),
+  list:userId=>structuredClone(state().sessions.filter(r=>r.userId===userId)),
+  put:record=>{const rows=state().sessions;const index=rows.findIndex(r=>r.id===record.id);if(index<0)rows.push(record);else rows[index]=record},
+  remove:id=>{state().sessions=state().sessions.filter(r=>r.id!==id)},
+  count:()=>state().sessions.length,
+  expired:before=>structuredClone(state().sessions.filter(r=>r.expiresAt<before)),
+  blockLegacy:userId=>{const data=state();data.legacyBlocks=[...new Set([...(data.legacyBlocks??[]),userId])]},
+  legacyBlocked:userId=>state().legacyBlocks?.includes(userId)??false,
+  atomic:fn=>{
+   const before=structuredClone(state());
+   try{
+    const result=fn();
+    mkdirSync(dirname(path),{recursive:true,mode:0o700});
+    const temp=path+'.'+process.pid+'.'+randomBytes(6).toString('hex')+'.tmp';
+    writeFileSync(temp,JSON.stringify({version:1,...state()},null,2),{mode:0o600,flag:'wx'});
+    renameSync(temp,path);
+    return result;
+   }catch(e){saved=before;throw e}
+  }
+ };
+}
+let lastDb:DatabaseSync|undefined;
+let sqlite:SessionLedger|undefined;
+function ledger():SessionLedger{
+ if(!storageReady())return legacyLedger();
+ const db=database();
+ if(lastDb!==db||!sqlite){
+  // The marker and import are committed together; the source file is kept as
+  // a backup and never read again once SQLite has become authoritative.
+  sqlite=createSqliteSessionLedger(db,readLegacy);
+  lastDb=db;
+ }
+ return sqlite;
 }
 export function clientSummary(agent:string|undefined){
  const ua=String(agent||'').slice(0,600);
@@ -43,81 +72,88 @@ export function clientSummary(agent:string|undefined){
  const browser=/Edg\//i.test(ua)?'Edge':/Firefox\//i.test(ua)?'Firefox':/Chrome\//i.test(ua)?'Chrome':/Safari\//i.test(ua)?'Safari':'Browser';
  return os+' · '+browser;
 }
-export function newSession(userId:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string,legacyHash?:string):SessionRecord{
- const records=store(),now=new Date().toISOString();
- const client=clientSummary(req.headers['user-agent']);
- const record:SessionRecord={
-  id:randomBytes(24).toString('base64url'),userId,provider,credentialId,
-  name:client,client,createdAt:now,lastSeenAt:now,expiresAt,...(legacyHash?{legacyHash}:{})
- };
- // Keep revoked sessions to prevent a revoked legacy cookie from re-registering.
- records.push(record);
- if(records.length>LIMIT){
-  const disposable=records.filter(x=>x.expiresAt<Date.now()-30*86400_000);
-  for(const old of disposable){
-   const index=records.indexOf(old);if(index>=0)records.splice(index,1);
-   if(records.length<=LIMIT)break;
-  }
-  if(records.length>LIMIT){records.pop();throw Error('Device session limit reached. Revoke an old session before signing in.')}
+function makeSession(l:SessionLedger,userId:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string,legacyHash?:string):SessionRecord{
+ const now=new Date().toISOString(),client=clientSummary(req.headers['user-agent']);
+ const record:SessionRecord={id:randomBytes(24).toString('base64url'),userId,provider,credentialId,name:client,client,createdAt:now,lastSeenAt:now,expiresAt,...(legacyHash?{legacyHash}:{})};
+ if(l.count()>=LIMIT){
+  for(const old of l.expired(Date.now()-30*86400_000)){l.remove(old.id);if(l.count()<LIMIT)break}
+  if(l.count()>=LIMIT)throw Error('Device session limit reached. Revoke an old session before signing in.');
  }
- try{persist()}catch(e){records.pop();throw e}
+ l.put(record);
  return record;
 }
+export function newSession(userId:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string,legacyHash?:string):SessionRecord{
+ const l=ledger();return l.atomic(()=>makeSession(l,userId,provider,req,expiresAt,credentialId,legacyHash));
+}
 export function legacySession(userId:string,token:string,provider:string,req:IncomingMessage,expiresAt:number,credentialId?:string):SessionRecord|null{
- const hash=createHash('sha256').update(token).digest('hex');
- const old=store().find(x=>x.legacyHash===hash);
+ const l=ledger(),hash=createHash('sha256').update(token).digest('hex');
+ // Older cookies without a session ID cannot create a new record after a
+ // global revocation, even if they had never previously been seen.
+ if(l.legacyBlocked(userId))return null;
+ const old=l.legacy(hash);
  if(old)return old.userId!==userId?null:activeSession(userId,old.id);
- return newSession(userId,provider,req,expiresAt,credentialId,hash);
+ return l.atomic(()=>{
+  if(l.legacyBlocked(userId))return null;
+  const existing=l.legacy(hash);
+  if(existing)return existing.userId===userId&&usable(existing)?existing:null;
+  return makeSession(l,userId,provider,req,expiresAt,credentialId,hash);
+ });
 }
 export function activeSession(userId:string,id:string):SessionRecord|null{
  if(!/^[a-zA-Z0-9_-]{32}$/.test(id))return null;
- const record=store().find(x=>x.id===id&&x.userId===userId);
- if(!record||!usable(record))return null;
+ const l=ledger(),record=l.get(id);
+ if(!record||record.userId!==userId||!usable(record))return null;
  const now=Date.now();
- if(now-Date.parse(record.lastSeenAt)>30*60_000){
-  record.lastSeenAt=new Date(now).toISOString();
-  persist();
- }
- return record;
+ if(now-Date.parse(record.lastSeenAt)<=30*60_000)return record;
+ return l.atomic(()=>{
+  const current=l.get(id);
+  if(!current||current.userId!==userId||!usable(current,now))return null;
+  current.lastSeenAt=new Date(now).toISOString();l.put(current);return current;
+ });
 }
 export function listSessions(userId:string,currentId?:string){
- return store().filter(x=>x.userId===userId&&usable(x))
+ return ledger().list(userId).filter(x=>usable(x))
   .sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))
-  .map(x=>({id:x.id,name:x.name,client:x.client,provider:x.provider,
-    createdAt:x.createdAt,lastSeenAt:x.lastSeenAt,current:x.id===currentId,
-    usesPasskey:!!x.credentialId}));
+  .map(x=>({id:x.id,name:x.name,client:x.client,provider:x.provider,createdAt:x.createdAt,lastSeenAt:x.lastSeenAt,current:x.id===currentId,usesPasskey:!!x.credentialId}));
 }
 export function renameSession(userId:string,id:string,name:string){
  const trimmed=name.trim();
  if(!trimmed||trimmed.length>60)throw Error('Choose a session name of at most 60 characters');
- const record=activeSession(userId,id);
- if(!record)throw Error('Active session not found');
- const old=record.name;record.name=trimmed;
- try{persist()}catch(e){record.name=old;throw e}
- return {id:record.id,name:trimmed};
+ const l=ledger();
+ return l.atomic(()=>{
+  const record=l.get(id);
+  if(!record||record.userId!==userId||!usable(record))throw Error('Active session not found');
+  record.name=trimmed;l.put(record);return {id:record.id,name:trimmed};
+ });
 }
 export function revokeSession(userId:string,id:string,currentId?:string){
  if(id===currentId)throw Error('You cannot revoke the session you are using. Sign out instead.');
- const record=activeSession(userId,id);
- if(!record)throw Error('Session not found');
- record.revokedAt=new Date().toISOString();
- try{persist()}catch(e){delete record.revokedAt;throw e}
- return true;
+ const l=ledger();
+ return l.atomic(()=>{
+  const record=l.get(id);
+  if(!record||record.userId!==userId||!usable(record))throw Error('Session not found');
+  record.revokedAt=new Date().toISOString();l.put(record);return true;
+ });
 }
 export function revokeCurrentSession(userId:string,id?:string){
  if(!id)return;
- const record=activeSession(userId,id);
- if(record){record.revokedAt=new Date().toISOString();persist()}
+ const l=ledger();l.atomic(()=>{const r=l.get(id);if(r&&r.userId===userId&&!r.revokedAt){r.revokedAt=new Date().toISOString();l.put(r)}});
 }
+function revokeMatching(userId:string,match:(r:SessionRecord)=>boolean,blockLegacy:boolean){
+ const l=ledger();return l.atomic(()=>{
+  const now=new Date().toISOString();let count=0;
+  if(blockLegacy)l.blockLegacy(userId);
+  for(const r of l.list(userId))if(!r.revokedAt&&match(r)){r.revokedAt=now;l.put(r);count++}
+  return count;
+ });
+}
+export function revokeCredentialSessions(userId:string,credentialId:string){revokeMatching(userId,r=>r.credentialId===credentialId,false)}
+export function revokeOtherSessions(userId:string,currentId:string){return revokeMatching(userId,r=>r.id!==currentId,true)}
+/** Also blocks previously unseen signed cookies without a session ID. */
+export function revokeAllSessions(userId:string){return revokeMatching(userId,()=>true,true)}
 
-export function revokeCredentialSessions(userId:string,credentialId:string){const records=store().filter(x=>x.userId===userId&&x.credentialId===credentialId&&!x.revokedAt);for(const r of records)r.revokedAt=new Date().toISOString();if(records.length)persist()}
-export function revokeOtherSessions(userId:string,currentId:string){const records=store().filter(x=>x.userId===userId&&x.id!==currentId&&!x.revokedAt);for(const r of records)r.revokedAt=new Date().toISOString();if(records.length)persist();return records.length}
-
-// Short-lived, one-use authorization; never persisted or inherited by another browser.
 const confirmations=new Map<string,number>();
 export function confirmSensitiveAction(userId:string,id:string){if(!activeSession(userId,id))throw Error('Session expired');const now=Date.now();for(const [key,until] of confirmations)if(until<=now)confirmations.delete(key);if(confirmations.size>=1500)throw Error('Too many confirmations');confirmations.set(id,now+120000)}
 export function consumeSensitiveAction(userId:string,id?:string){if(!id||!activeSession(userId,id))return false;const until=confirmations.get(id)||0;confirmations.delete(id);return until>Date.now()}
-
-export function pushSessionValid(userId:string,id:string){const record=store().find(x=>x.id===id&&x.userId===userId);return !!record&&usable(record)}
-
-export function deleteDemoSessions(id:string){const records=store();for(let i=records.length-1;i>=0;i--)if(records[i].userId===id)records.splice(i,1);persist()}
+export function pushSessionValid(userId:string,id:string){const record=ledger().get(id);return !!record&&record.userId===userId&&usable(record)}
+export function deleteDemoSessions(id:string){const l=ledger();l.atomic(()=>{for(const r of l.list(id))l.remove(r.id)})}
