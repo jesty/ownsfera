@@ -5,9 +5,9 @@ Introduce server-generated high-entropy credentials as an alternative to existin
 
 ## Enrollment and login
 - New accounts choose a unique, normalized username subject to existing instance enrollment rules. Generate 32 random bytes with Node crypto.randomBytes and encode base64url with an `os_` prefix. Show the secret once, with copy and password-manager guidance and a warning that loss may permanently lock out the account.
-- Existing users may enroll an access key only after fresh authentication with an existing credential; bind it to the same stable account, never create a duplicate profile or bypass family permissions. Keep passkeys available.
+- Access keys are created only at initial authorized account registration. Accounts already using passkeys cannot add a new access key; preserve any existing dual-credential accounts and their stable IDs. Access-key users may register passkeys later with fresh authentication.
 - Store only a SHA-256 digest of the random secret (or a domain-separated HMAC with a dedicated stable secret), not plaintext. Compare fixed-length digests in constant time. Never log credentials, put them in URLs, localStorage or service-worker caches. Use HTTPS, no-store responses, generic login errors and bounded rate limits by account and source. Protect state-changing endpoints against CSRF.
-- Permit authenticated key replacement only after fresh credential verification; atomically invalidate the old key and revoke existing sessions. This is not lost-key recovery.
+- Permit key replacement from an unrestricted Access Key session only after fresh credential verification; atomically invalidate the old key and revoke existing sessions. This is not lost-key recovery.
 
 ## Sessions
 Use opaque independently generated 256-bit session tokens, storing only digests server-side in persistent storage. Integrate with existing authorization middleware and profile selection; do not treat a profile ID as proof of identity. Set host-only Secure, HttpOnly, SameSite=Lax cookies with Path=/ in production. Preserve explicit localhost development behavior.
@@ -19,7 +19,7 @@ Inspect current auth middleware, session format, account storage and family/devi
 
 ## Acceptance tests
 - Signup, login, wrong key, duplicate normalized username, rate limiting, and one-time key display.
-- Existing passkey sign-in, same account/profile data after enrollment, family/admin enrollment restrictions and local mode unchanged.
+- Existing passkey sign-in, same account/profile data after later passkey registration, family/admin enrollment restrictions and local mode unchanged.
 - Session expiry, rotation, concurrent requests, stale-token rejection, restart persistence, session cap, current/global logout and key replacement revocation.
 - CSRF, cookie flags, no credential leakage in logs/cache/storage, cross-account isolation and generic failure responses.
 - Run existing test suite, type checking and build before marking an implementation PR ready.

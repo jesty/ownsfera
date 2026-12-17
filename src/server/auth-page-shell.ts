@@ -1,6 +1,6 @@
 /** Shared shell for standalone credential pages, using the existing Feed
  * palette and controls. Only the theme preference is read from browser storage. */
-type AuthPageTitle = "Create account with access key"|"Manage access key"|"Sign in with access key"|"Family recovery";
+type AuthPageTitle = "Create account with access key"|"Replace access key"|"Sign in with access key"|"Family recovery";
 export function authPageStart(title:AuthPageTitle,homeHref:'/'|'/social/devices'|'/access-key'){
  return `<!doctype html><html lang="en"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

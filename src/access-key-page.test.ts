@@ -4,7 +4,7 @@ import {Script,runInNewContext} from 'node:vm';
 import {accessKeyPage} from './server/access-key-page.js';
 import {familyRecoveryPage} from './server/family-recovery-page.js';
 
-const pages=[...(['login','signup','manage'] as const).map(mode=>accessKeyPage(mode,true)),familyRecoveryPage(false),familyRecoveryPage(true)];
+const pages=[...(['login','signup','manage'] as const).map(mode=>accessKeyPage(mode,true)),familyRecoveryPage()];
 
 test('credential pages share app header, stylesheet and accessible controls; secrets stay out of storage',()=>{
  for(const page of pages){
@@ -25,6 +25,7 @@ test('credential pages share app header, stylesheet and accessible controls; sec
   const html=accessKeyPage(mode);
   assert.match(html,/type="password"/);
   assert.match(html,/id="issued"/);
+  assert.doesNotMatch(html,/api\('enroll'|Create access key<\/button>/);
  }
 });
 

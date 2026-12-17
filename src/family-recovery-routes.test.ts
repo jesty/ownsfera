@@ -50,7 +50,10 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  assert.equal((await call('request','POST',{},'',{demo:true})).status,404);
  assert.equal((await call('settings','GET')).status,403);
  assert.equal((await call('settings','GET',{},memberCookie,{},true,{...user,profileScope:[member]})).status,403);
- assert.equal((await call('settings','GET',{},memberCookie)).payload.enabled,false);
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:false,canEnable:true,canApprove:false});
+ assert.deepEqual((await call('settings','GET',{},managerCookie)).payload,{enabled:false,canEnable:false,canApprove:true});
+ sessions.confirmSensitiveAction(uid,manager.sessionId);
+ assert.equal((await call('settings','POST',{enabled:true},managerCookie)).status,403);
  assert.equal((await call('settings','POST',{enabled:true},memberCookie)).status,403);
  sessions.confirmSensitiveAction(member,user.sessionId);
  assert.equal((await call('settings','POST',{enabled:'true'},memberCookie)).status,400);
@@ -65,6 +68,8 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  const browser=pending.cookies.map(h=>h.split(';')[0]).join('; ');
  assert.equal((await call('status','GET',{},browser)).payload.status,'waiting');
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},managerCookie)).status,403);
+ sessions.confirmSensitiveAction(member,user.sessionId);
+ assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},memberCookie)).status,403);
  sessions.confirmSensitiveAction(uid,manager.sessionId);
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},managerCookie)).status,200);
  assert.equal((await call('redeem','POST')).status,403);
@@ -78,10 +83,9 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  assert.equal((await call('cancel','POST',{},browser)).status,200);
 });
 test('recovery page scripts parse and key is not stored by the page',()=>{
- for(const signedIn of [true,false]){
- const page=familyRecoveryPage(signedIn);assert.ok(page.includes('No notification will be sent'));
+ const page=familyRecoveryPage();assert.ok(page.includes('No notification will be sent'));
  for(const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(match[1]);
  assert.doesNotMatch(page.replace(/<script id="auth-theme">[\s\S]*?<\/script>/,''),/localStorage|sessionStorage/);
- }
+ assert.doesNotMatch(page,/manager-panel|approve-form|id="optin"/);
 });
 test.after(()=>{storage.closeStorage();rmSync(dir,{recursive:true,force:true})});

@@ -200,3 +200,7 @@ The `ACCESS_KEY_AUTH=1` server flag enables `/api/access-key/{status,enroll,logi
 ## Authentication feature availability
 
 The HTTP server resolves instance access key and family-assisted recovery availability at startup using `src/server/auth-features.ts`. Both default on in authenticated non-demo mode; an explicit value other than `1` (apart from empty/unset) disables the feature. Family recovery depends on access keys. All HTTP dispatch and UI visibility use this same policy; account enrollment, recovery opt-in and authorization remain in their existing domains. No persistence or dependency changes.
+
+## Device credential controls
+
+`social/features/devices/credential-settings.tsx` presents access key replacement and family-recovery functions using server-reported session method and permissions. Account creation remains in the registration domain; the previous post-signup enrollment endpoint is denied. Family recovery settings reports eligibility and current manager role, while all sensitive writes retain fresh proof and same-family authorization. Existing passkey creation remains available on the same principal.

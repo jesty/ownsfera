@@ -126,6 +126,10 @@ rows.push(["Family recovery","Recupero familiare","Récupération familiale","Re
 ["A dishonest manager could simulate a request. Enable only if you trust your family manager.","Un manager disonesto potrebbe simulare una richiesta. Abilita solo se ti fidi del manager della famiglia.","Un responsable malhonnête pourrait simuler une demande. Activez uniquement si vous lui faites confiance.","Un administrador deshonesto podría simular una solicitud. Activa solo si confías en él.","Um gestor desonesto poderia simular um pedido. Ative apenas se confiar nele."],
 ["Recovery approved","Recupero approvato","Récupération approuvée","Recuperación aprobada","Recuperação aprovada"],
 ["Waiting for approval","In attesa di approvazione","En attente d'approbation","Esperando aprobación","A aguardar aprovação"]);
+
+rows.push(["Access key enrollment is unavailable","Non è possibile aggiungere una access key a un account esistente","Impossible d’ajouter une clé d’accès à un compte existant","No se puede añadir una clave de acceso a una cuenta existente","Não é possível adicionar uma chave de acesso a uma conta existente"],
+["Access key sign-in required","È necessario accedere con access key","Connexion avec une clé d’accès requise","Es necesario iniciar sesión con clave de acceso","É necessário iniciar sessão com chave de acesso"],
+["Access key required for family recovery","È necessaria una access key per il recupero familiare","Une clé d’accès est nécessaire pour la récupération familiale","Se requiere una clave de acceso para la recuperación familiar","É necessária uma chave de acesso para a recuperação familiar"]);
 const catalogue=Object.fromEntries(languages.map((lang,i)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[i]??row[0]]))]));
 const key='secondwatch-language';
 const valid=s=>languages.includes(s)?s:null;

@@ -19,9 +19,10 @@ test('guest and demo sessions never enable the new routes, even with explicit 1'
   assert.deepEqual(authFeatures({ACCESS_KEY_AUTH:'1',FAMILY_RECOVERY:'1'},mode),{accessKey:false,familyRecovery:false});
  }
 });
-test('default recovery availability shows the link on login and manage without a pending request',()=>{
- for(const mode of ['login','manage'] as const){
+test('default recovery availability shows the link on login; settings are managed in Devices',()=>{
+ for(const mode of ['login','signup'] as const){
   assert.match(accessKeyPage(mode,authFeatures({},authenticated).familyRecovery),/href="\/family-recovery"/);
   assert.doesNotMatch(accessKeyPage(mode,authFeatures({FAMILY_RECOVERY:'0'},authenticated).familyRecovery),/href="\/family-recovery"/);
  }
+ assert.doesNotMatch(accessKeyPage('manage',true),/href="\/family-recovery"/);
 });

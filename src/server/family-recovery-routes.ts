@@ -41,7 +41,10 @@ export async function handleFamilyRecoveryRoutes(req:IncomingMessage,res:ServerR
  if(action==='status'&&req.method==='GET'){json(res,200,{status:recovery().status(token)});return true}
  if(action==='settings'&&req.method==='GET'){
   if(!principal||principal.profileScope){json(res,403,{error:'Unrestricted session required'});return true}
-  json(res,200,{enabled:recovery().enabled(principal.id)});return true;
+  const authorized=isAuthorizedPrincipal(principal.id);
+  const canEnable=authorized&&!!createAccessKeyRepository(database()).find(principal.id);
+  const canApprove=authorized&&familyView(principal.id).family?.role==='admin';
+  json(res,200,{enabled:canEnable&&recovery().enabled(principal.id),canEnable,canApprove});return true;
  }
  if(req.method!=='POST'){json(res,405,{error:'Method not allowed'});return true}
  if(!req.headers.origin||!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return true}
@@ -66,6 +69,7 @@ export async function handleFamilyRecoveryRoutes(req:IncomingMessage,res:ServerR
  if(!principal||principal.profileScope||!consumeSensitiveAction(principal.id,principal.sessionId)){json(res,403,{error:'Fresh authentication required'});return true}
  if(action==='settings'){
   if(typeof input.enabled!=='boolean'||!isAuthorizedPrincipal(principal.id)){json(res,400,{error:'Invalid request'});return true}
+  if(input.enabled&&!createAccessKeyRepository(database()).find(principal.id)){json(res,403,{error:'Access key required for family recovery'});return true}
   r.setEnabled(principal.id,input.enabled);json(res,200,{enabled:input.enabled});return true;
  }
  if(!r.approve(principal.id,input.username,input.code)){json(res,403,{error:'Invalid or expired recovery code'});return true}

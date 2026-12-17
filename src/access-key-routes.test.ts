@@ -14,6 +14,7 @@ const sessions=await import('./device-sessions.js');
 const auth=await import('./auth.js');
 const families=await import('./family-store.js');
 process.env.SETUP_TOKEN='test-setup-token-for-first-owner-please-not-production';
+const {createAccessKeyRepository}=await import('./modules/auth/access-key-repository.js');
 const {handleAccessKeyRoutes}=await import('./server/access-key-routes.js');
 const uid='u_'+'a'.repeat(40),other='u_'+'b'.repeat(40);
 const context={guest:false,demo:false,enabled:true,bootstrapAvailable:()=>true};
@@ -48,7 +49,7 @@ test('standalone bootstrap requires setup token and saved server-generated key, 
  assert.equal((await call('signup/finish','POST',{username,key,token,setupToken})).status,403);
  families.initializeFamilies([uid,other]);
 });
-test('access key endpoints require unrestricted sessions, fresh proof, origin, and opt-in; reset is atomic',async()=>{
+test('access key endpoints require unrestricted sessions, fresh proof and origin, reject post-signup enrollment; reset is atomic',async()=>{
  const original=response();
  auth.passkeySignIn(original,{id:uid,name:'Alice',provider:'passkey',credentialId:'credential'},request('GET'));
  const passCookie=original.cookies[0].split(';')[0];
@@ -63,13 +64,15 @@ test('access key endpoints require unrestricted sessions, fresh proof, origin, a
  assert.equal((await call('unknown')).status,404);
  assert.equal((await call('enroll','POST',{username:'Alice'},passCookie)).status,403);
  sessions.confirmSensitiveAction(uid,principal.sessionId);
- const enrolled=await call('enroll','POST',{username:'Alice'},passCookie);
- assert.equal(enrolled.status,201);assert.equal(enrolled.headers['Cache-Control'],'no-store');
- assert.match(enrolled.payload.key,/^os_/);
- const key=enrolled.payload.key;
+ assert.equal((await call('enroll','POST',{username:'Alice'},passCookie)).status,403);
+ assert.equal((await call('status','GET',{},passCookie)).payload.username,null);
+ // Existing dual-credential accounts remain usable after the policy change.
+ const enrolled=createAccessKeyRepository(storage.database()).enroll(uid,'alice');assert.ok(enrolled);
+ const key=enrolled.key;
  assert.deepEqual((await call('status','GET',{},passCookie)).payload,{username:'alice',method:'passkey'});
  sessions.confirmSensitiveAction(uid,principal.sessionId);
- assert.equal((await call('enroll','POST',{username:'alice'},passCookie)).status,409);
+ assert.equal((await call('enroll','POST',{username:'alice'},passCookie)).status,403);
+ assert.equal((await call('rotate','POST',{},passCookie)).status,403);
  assert.equal((await call('login','POST',{username:'alice',key:'wrong'})).status,401);
  const log=await call('login','POST',{username:'ALICE',key});assert.equal(log.status,200);
  const cookie=log.cookies[0].split(';')[0];const signed=auth.session(request('GET',cookie));assert.equal(signed?.id,uid);

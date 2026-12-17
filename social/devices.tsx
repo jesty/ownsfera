@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {QrScanner} from './qr-tools';
+import {DeviceCredentialSettings} from './features/devices/credential-settings';
 
 type LoginSession={id:string;name:string;client:string;provider:string;createdAt:string;lastSeenAt:string;current:boolean;usesPasskey:boolean};
 type T=(value:string)=>string;
@@ -85,7 +86,6 @@ export default function Devices({t}:{t:T}){
  return <div className="sw-devices-page">
   <section className="sw-card">
    <h2>{t('Devices')}</h2>
-   {(window as Window & {__VW_ACCESS_KEY_AUTH__?:boolean}).__VW_ACCESS_KEY_AUTH__&&<a className="sw-secondary sw-devices-link" href="/access-key">{t('Manage access key')}</a>}
    <p>{t('Your devices use the same ownsfera account. The primary account keeps all Auction searches, Feed follows and posts.')}</p>
    {sessions.some(s=>s.current&&(s.provider==='google'||s.provider==='facebook'))&&<p className="sw-device-approval" role="status">{t('Your current session uses a legacy sign-in method. Before signing out, register a passkey below. Your existing searches, posts and followed sources stay on this account. Next time, sign in with that passkey.')}</p>}
    {error&&<p role="alert" className="sw-error">{error}</p>}
@@ -130,6 +130,7 @@ export default function Devices({t}:{t:T}){
    <button id="registerPasskey" type="button" className="sw-secondary">{t('Add passkey on this device')}</button>
    <div id="passkeyList" aria-live="polite" className="sw-devices-list"/>
   </section>
+  {(window as Window & {__VW_ACCESS_KEY_AUTH__?:boolean}).__VW_ACCESS_KEY_AUTH__&&<DeviceCredentialSettings t={t} confirmSensitive={confirmSensitive}/>}
   {scanner&&<QrScanner onClose={()=>setScanner(false)} onFollow={acceptQr} t={t} description={t('Scan the QR code displayed on the new device.')} resultHelp={t('Review the device request before approving it.')} actionLabel={t('Review device request')}/>}
  </div>;
 }

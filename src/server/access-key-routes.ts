@@ -66,12 +66,9 @@ export async function handleAccessKeyRoutes(req:IncomingMessage,res:ServerRespon
   else confirmSensitiveAction(principal!.id,principal!.sessionId!);
   json(res,200,{ok:true});return true;
  }
+ if(action==='enroll'){json(res,403,{error:'Access key enrollment is unavailable'});return true}
+ if(action==='rotate'&&principal!.provider!=='access-key'){json(res,403,{error:'Access key sign-in required'});return true}
  if(!consumeSensitiveAction(principal!.id,principal!.sessionId)){json(res,403,{error:'Fresh authentication required'});return true}
- if(action==='enroll'){
-  const issued=keys.enroll(principal!.id,input.username);
-  if(!issued){json(res,409,{error:'Username unavailable or credential already enrolled'});return true}
-  json(res,201,{username:issued.account.username,key:issued.key});return true;
- }
  initializeSessionStorage();
  if(action==='logout-all'){
   revokeAllSessions(principal!.id);logout(res,req);json(res,200,{ok:true});return true;

@@ -299,12 +299,14 @@ async function main(){ensureAuthConfig();
   if(await handleAccessKeyRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:AUTH_FEATURES.accessKey,bootstrapAvailable:()=>!signupInProgress}))return;
   if(req.method==='GET'&&url.pathname==='/family-recovery'){
    if(!AUTH_FEATURES.familyRecovery||principal?.profileScope){redirect(res,'/');return}
-   html(res,familyRecoveryPage(Boolean(principal)));return;
+   if(principal){redirect(res,'/social/devices');return}
+   html(res,familyRecoveryPage());return;
   }
   if(req.method==='GET'&&url.pathname==='/access-key'){
    if(!AUTH_FEATURES.accessKey){redirect(res,'/');return}
    const mode=principal?'manage':url.searchParams.get('mode')==='signup'&&signupAllowed()?'signup':'login';
    if(principal?.profileScope){redirect(res,'/social');return}
+   if(principal&&principal.provider!=='access-key'){redirect(res,'/social/devices');return}
    html(res,accessKeyPage(mode,AUTH_FEATURES.familyRecovery));return;
   }
   if(!GUEST&&req.method==='POST'&&['/api/passkeys/confirm/options','/api/passkeys/confirm/verify'].includes(url.pathname)){
