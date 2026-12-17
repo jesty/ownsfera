@@ -21,7 +21,8 @@ function request(method:string,cookie='',data:unknown={},allowed=true){
 }
 function response(){
  const cookies:string[]=[];
- return {cookies,status:0,payload:{} as any,headers:{} as Record<string,string>,appendHeader(_name:string,value:string){cookies.push(value)},writeHead(status:number,headers:Record<string,string>){this.status=status;this.headers=headers},end(value:string){this.payload=JSON.parse(value)}} as unknown as ServerResponse&{cookies:string[];status:number;payload:any;headers:Record<string,string>};
+ const out={cookies,status:0,payload:{} as any,headers:{} as Record<string,string>,appendHeader(_name:string,value:string){cookies.push(value)},writeHead(status:number,headers:Record<string,string>){out.status=status;out.headers=headers},end(value:string){out.payload=JSON.parse(value)}};
+ return out as unknown as ServerResponse&{cookies:string[];status:number;payload:any;headers:Record<string,string>};
 }
 async function call(action:string,method='POST',data:unknown={},cookie='',extra:Partial<typeof context>={},allowed=true,principalOverride?:authType){
  const req=request(method,cookie,data,allowed),res=response();

@@ -30,7 +30,7 @@ export function createSqliteSessionLedger(db:DatabaseSync,readLegacy:()=>{sessio
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL,
   legacy_hash TEXT UNIQUE,
-  token_hash TEXT UNIQUE,
+  token_hash TEXT,
   expires_at INTEGER NOT NULL,
   data TEXT NOT NULL CHECK(json_valid(data))
  );
@@ -38,6 +38,8 @@ export function createSqliteSessionLedger(db:DatabaseSync,readLegacy:()=>{sessio
  CREATE INDEX IF NOT EXISTS browser_sessions_expiry ON browser_sessions(expires_at);
  CREATE TABLE IF NOT EXISTS browser_session_legacy_blocks(user_id TEXT PRIMARY KEY NOT NULL);
  CREATE TABLE IF NOT EXISTS browser_session_migration(id INTEGER PRIMARY KEY CHECK(id=1));`);
+ if(!db.prepare('PRAGMA table_info(browser_sessions)').all().some(column=>column.name==='token_hash'))db.exec('ALTER TABLE browser_sessions ADD COLUMN token_hash TEXT');
+ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS browser_sessions_token ON browser_sessions(token_hash)');
  const parse=(row:{data?:unknown}|undefined)=>row?JSON.parse(String(row.data)) as SessionRecord:undefined;
  const get=db.prepare('SELECT data FROM browser_sessions WHERE id=?');
  const legacy=db.prepare('SELECT data FROM browser_sessions WHERE legacy_hash=?');
