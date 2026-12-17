@@ -126,5 +126,15 @@ test('family access-key onboarding requires approved pending invitation and save
  assert.equal((await call('login','POST',{username:data.username,key})).status,200);
  assert.equal((await link('finish',{...data,key})).status,400);
  assert.equal((await link('prepare',{id:otherPair.id,secret:otherPair.secret,username:'second'})).status,400);
+ // Simulate interruption after the key was stored but before the family registry was activated.
+ const waiting=families.inviteMember(manager,'Interrupted','adult','1990-01-01','access-key');
+ const prior=keys.enroll(waiting,'interrupted');assert.ok(prior);
+ const fresh=startDeviceLink();approveDeviceLink(fresh.id,{id:waiting,name:'Interrupted',provider:'passkey'},{managerId:manager,method:'access-key'});
+ const resumeData={id:fresh.id,secret:fresh.secret,username:'interrupted'};
+ assert.equal((await call('login','POST',{username:'interrupted',key:prior.key})).status,401);
+ assert.deepEqual((await link('prepare',resumeData)).payload,{username:'interrupted',resume:true});
+ assert.equal((await link('finish',{...resumeData,key:'wrong'})).status,400);
+ assert.equal((await link('finish',{...resumeData,key:prior.key})).status,201);
+ assert.equal(families.isAuthorizedPrincipal(waiting),true);
 });
 test.after(()=>{storage.closeStorage();rmSync(dir,{recursive:true,force:true})});

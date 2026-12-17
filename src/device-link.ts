@@ -107,12 +107,15 @@ export function prepareFamilyAccessKey(id:string,secret:string,value:unknown){
  p.draft={username,digest:generated.digest};
  return {username,key:generated.key};
 }
-export function finishFamilyAccessKey<T>(id:string,secret:string,value:unknown,key:unknown,complete:(principalId:string,username:string,digest:Buffer)=>T):T{
+export function finishFamilyAccessKey<T>(id:string,secret:string,value:unknown,key:unknown,complete:(principalId:string,username:string,digest:Buffer)=>T,resumeVerified=false):T{
  const p=accessKeyPair(id,secret),draft=p.draft;
- if(!draft||normalizeAccessUsername(value)!==draft.username||typeof key!=='string'||key.length!==46||!timingSafeEqual(createHash('sha256').update(key).digest(),draft.digest))throw Error('Invalid or expired registration');
+ const username=normalizeAccessUsername(value);
+ if(!username||typeof key!=='string'||key.length!==46)throw Error('Invalid or expired registration');
+ const digest=createHash('sha256').update(key).digest();
+ if(!resumeVerified&&(!draft||username!==draft.username||!timingSafeEqual(digest,draft.digest)))throw Error('Invalid or expired registration');
  const release=lockFamilyCompletion(p.owner!.id);
  try{
-  const result=complete(p.owner!.id,draft.username,draft.digest);
+  const result=complete(p.owner!.id,username,digest);
   p.state='completed';requests.delete(id);
   return result;
  }finally{release()}

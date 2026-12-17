@@ -3,7 +3,6 @@ import {correctOrigin,accessKeySignIn} from '../auth.js';
 import {familyDeviceGrant,prepareFamilyAccessKey,finishFamilyAccessKey} from '../device-link.js';
 import {pairingPrincipal,finishFamilyPairing} from '../family-store.js';
 import {listPasskeyPrincipals} from '../passkeys.js';
-import {transaction} from '../sqlite-store.js';
 import {credentials} from './access-key-routes.js';
 import {body,json} from './http.js';
 
@@ -21,16 +20,23 @@ export async function handleFamilyAccessKeyEnrollment(req:IncomingMessage,res:Se
   if((await listPasskeyPrincipals()).includes(grant.principalId))throw Error('Account already has a passkey');
   // The async inventory read must not allow a competing enrollment to finalize first.
   pairingPrincipal(grant.managerId,grant.principalId);
+  familyDeviceGrant(pairId,secret); // Recheck expiry after the asynchronous read.
   if(url.pathname.endsWith('/prepare')){
-   if(keys.find(grant.principalId)||keys.findUsername(input.username))throw Error('Username or account unavailable');
+   const interrupted=keys.find(grant.principalId);
+   if(interrupted){json(res,200,{username:interrupted.username,resume:true});return true}
+   if(keys.findUsername(input.username))throw Error('Username or account unavailable');
    json(res,201,prepareFamilyAccessKey(pairId,secret,input.username));return true;
   }
-  const account=finishFamilyAccessKey(pairId,secret,input.username,input.key,(principalId,username,digest)=>transaction(()=>{
-   const account=keys.enrollDigest(principalId,username,digest);
+  // Commit the SQLite credential before activating the JSON family registry.
+  // If activation was interrupted, only the saved key plus a valid approved QR can resume.
+  const interrupted=keys.authenticate(input.username,input.key);
+  const resume=interrupted?.principalId===grant.principalId;
+  const account=finishFamilyAccessKey(pairId,secret,input.username,input.key,(principalId,username,digest)=>{
+   const account=resume?interrupted:keys.enrollDigest(principalId,username,digest);
    if(!account)throw Error('Username or account unavailable');
    finishFamilyPairing(principalId);
    return account;
-  }));
+  },resume);
   accessKeySignIn(res,account.principalId,account.username,req);
   json(res,201,{ok:true});return true;
  }catch(error){json(res,400,{error:error instanceof Error?error.message:'Invalid registration'});return true}

@@ -141,6 +141,8 @@ rows.push(["Authentication method","Metodo di autenticazione","Méthode d’auth
 ["Copy the access key manually.","Copia manualmente la Access Key.","Copiez manuellement la clé d’accès.","Copia la clave de acceso manualmente.","Copie a chave de acesso manualmente."],
 ["Approval alone never creates a credential. Complete registration on this device.","L’approvazione non crea alcuna credenziale. Completa la registrazione su questo dispositivo.","L’approbation seule ne crée aucun identifiant. Terminez l’inscription sur cet appareil.","La aprobación no crea una credencial. Completa el registro en este dispositivo.","A aprovação não cria uma credencial. Conclua o registo neste dispositivo."],
 ["Device approved. Complete registration on the new device.","Dispositivo approvato. Completa la registrazione sul nuovo dispositivo.","Appareil approuvé. Terminez l’inscription sur le nouvel appareil.","Dispositivo aprobado. Completa el registro en el nuevo dispositivo.","Dispositivo aprovado. Conclua o registo no novo dispositivo."]);
+
+rows.push(["Enter your saved access key","Inserisci la Access Key salvata","Saisissez votre clé d’accès enregistrée","Introduce tu clave de acceso guardada","Introduza a sua chave de acesso guardada"]);
 const catalogue=Object.fromEntries(languages.map((lang,i)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[i]??row[0]]))]));
 const key='secondwatch-language';
 const valid=s=>languages.includes(s)?s:null;

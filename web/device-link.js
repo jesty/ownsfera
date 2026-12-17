@@ -44,7 +44,7 @@
   };
  }
  function reset(){
-  approved=false;confirmed=false;registering=false;el('device-name-label').hidden=false;el('passkey-help').hidden=false;prepared=null;keyText.textContent='';username.value='';username.disabled=false;saved.checked=false;issued.hidden=true;keySection.hidden=true;generate.disabled=false;finish.disabled=true;
+  approved=false;confirmed=false;registering=false;el('device-name-label').hidden=false;el('passkey-help').hidden=false;prepared=null;el('family-resume').hidden=true;el('family-resume-key').value='';keyText.textContent='';username.value='';username.disabled=false;saved.checked=false;issued.hidden=true;keySection.hidden=true;generate.disabled=false;finish.disabled=true;
   alertBox.hidden=true;next.hidden=true;existing.hidden=true;cancel.hidden=true;code.hidden=true;timer.hidden=true;
   start.hidden=false;start.disabled=false;
  }
@@ -99,7 +99,7 @@
  }
  function acknowledge(){
   if(confirmed)return true;
-  if(!confirm('Important: linking this device does NOT merge data from another account previously used here. That other account is not deleted, but its data may become permanently inaccessible if you lose its original passkey. This device will show the main account\'s data after linking. Do you want to continue?'))return false;
+  if(!confirm('Important: linking this device does NOT merge data from another account previously used here. That other account is not deleted, but its data may become permanently inaccessible if you lose its original passkey. This device will show the approved account\'s data after linking. Do you want to continue?'))return false;
   confirmed=true;alertBox.hidden=true;cancel.hidden=true;
   return true;
  }
@@ -149,29 +149,34 @@
   registering=true;generate.disabled=true;cancel.disabled=true;error('');
   try{
    prepared=await api('/api/devices/link/access-key/prepare',{id:pair.id,secret:pair.secret,username:username.value});
-   username.value=prepared.username;username.disabled=true;keyText.textContent=prepared.key;
+   username.value=prepared.username;username.disabled=true;
+   if(prepared.resume){el('family-resume').hidden=false;return;}
+   keyText.textContent=prepared.key;
    issued.hidden=false;saved.checked=false;finish.disabled=true;
   }catch(e){error(t(e.message));generate.disabled=false}
   finally{registering=false;cancel.disabled=false;cancel.hidden=false}
  }
  async function finishKey(){
-  if(!pair||!prepared||!saved.checked||registering)return;
-  registering=true;finish.disabled=true;cancel.disabled=true;error('');
+  if(!pair||!prepared||(!prepared.resume&&!saved.checked)||registering)return;
+  const key=prepared.resume?el('family-resume-key').value:prepared.key;
+  if(!key)return;
+  registering=true;finish.disabled=true;el('family-resume-finish').disabled=true;cancel.disabled=true;error('');
   try{
-   await api('/api/devices/link/access-key/finish',{id:pair.id,secret:pair.secret,username:prepared.username,key:prepared.key});
-   prepared=null;keyText.textContent='';location.assign('/social/devices');
+   await api('/api/devices/link/access-key/finish',{id:pair.id,secret:pair.secret,username:prepared.username,key});
+   prepared=null;keyText.textContent='';el('family-resume-key').value='';location.assign('/social/devices');
   }catch(e){error(t(e.message));finish.disabled=false;start.hidden=false}
-  finally{registering=false;cancel.disabled=false}
+  finally{registering=false;cancel.disabled=false;el('family-resume-finish').disabled=false}
  }
  generate.addEventListener('click',()=>void prepareKey());
  saved.addEventListener('change',()=>{finish.disabled=!prepared||!saved.checked||registering});
  finish.addEventListener('click',()=>void finishKey());
+ el('family-resume-finish').addEventListener('click',()=>void finishKey());
  el('family-copy').addEventListener('click',async()=>{if(prepared)try{await navigator.clipboard.writeText(prepared.key)}catch{error(t('Copy the access key manually.'))}});
  start.addEventListener('click',()=>void startPair());
  next.addEventListener('click',()=>void enroll());
  existing.addEventListener('click',()=>void useExisting());
  cancel.addEventListener('click',()=>{clearInterval(interval);pair=null;reset();status.textContent='Link cancelled. Your existing account is unchanged.'});
- window.addEventListener('pagehide',()=>{clearInterval(interval);pair=null;prepared=null;keyText.textContent='';},{once:true});
+ window.addEventListener('pagehide',()=>{clearInterval(interval);pair=null;prepared=null;keyText.textContent='';el('family-resume-key').value='';},{once:true});
  // The login action "Add this device" shows the first QR immediately.
  // The button remains available to renew it after 120 seconds.
  void startPair();
