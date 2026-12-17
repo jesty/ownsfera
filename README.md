@@ -74,6 +74,12 @@ ownsfera uses one personal feed with passkey (FIDO2/WebAuthn) sign-up and sign-i
 
 If neither OAuth nor a complete PUBLIC_URL/SESSION_SECRET pair is configured, login is entirely bypassed. Guest access is deliberately localhost-only by default: deploying it publicly without auth would expose everyone’s searches and administrative actions. For mobile/remote use, configure passkeys and HTTPS. An explicit `VINTED_WATCH_ALLOW_GUEST_REMOTE=1` override exists solely for a trusted private network (e.g. behind Tailscale). The app only enables configured identity providers otherwise. Accounts are identified by their provider-specific stable subject; different Google and Facebook identities are **not linked** automatically.
 
+## Access key and family-assisted recovery
+
+On authenticated installations, access key login and family-assisted recovery are available by default. From **Menu → Devices → Manage access key → Family recovery**, users can enroll an access key and explicitly enable recovery with fresh authentication. The family manager can authorize a recovery only using the code communicated directly by the requester; there is no pending-request inbox or automatic notification. Existing passkeys are retained. The instance administrator/setup-token gate still applies to new-account registration.
+
+To disable either feature, set `ACCESS_KEY_AUTH=0` or `FAMILY_RECOVERY=0` in the server environment and restart. Disabling access key authentication also disables family recovery; make sure access-key-only users retain a working sign-in method before doing so. Guest and demo modes never offer these features. Telegram recovery is not affected.
+
 ## Passkey authentication (FIDO2 / WebAuthn)
 
 Passkeys can be used **completely independently**: a person may create a new account and later sign in using only a passkey. Google/Facebook is recovery-only for existing accounts.
