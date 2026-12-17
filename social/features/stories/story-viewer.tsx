@@ -19,6 +19,10 @@ export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublica
  const candidate=story&&!hasVideo&&!story.storyDesign?.linkTransform?storyEmbed(story.link,story.externalUrl,story.embedUrl):null;
  const embedded=candidate&&new URL(candidate.url).origin!==location.origin?candidate:null;
  const moving=hasVideo&&!embedded;
+ const storyKey=feed?.slug+':'+story?.id;
+ const [unavailableKey,setUnavailableKey]=useState<string|null>(null);
+ const embeddedClock=Boolean(embedded)&&unavailableKey!==storyKey;
+ const onPlaybackDelta=(seconds:number)=>setProgress(p=>Math.min(p+seconds/6.5,1));
  const [muted,setMuted]=useState(true);
  const audioCommand=useRef<((muted:boolean)=>void)|null>(null);
  const [menuOpen,setMenuOpen]=useState(false);const paused=menuOpen||commentsOpen||sharingOpen;const stage=useRef<HTMLDivElement>(null);
@@ -74,8 +78,8 @@ export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublica
   else close();
  },[feed,story,i,f,feeds,close,markSeen,paused]);
  const prev=()=>{if(paused)return;setProgress(0);if(i>0)setI(i-1);else if(f>0){setF(f-1);setI(feeds[f-1].items.length-1)}};
- useEffect(()=>{setProgress(0)},[f,i]);
- useEffect(()=>{if(moving||paused||gesturePaused)return;let last=performance.now();const tick=setInterval(()=>{const now=performance.now();const delta=(now-last)/6500;last=now;setProgress(p=>Math.min(p+delta,1))},80);return ()=>clearInterval(tick)},[f,i,moving,paused,gesturePaused]);
+ useEffect(()=>{setProgress(0);setUnavailableKey(null)},[f,i]);
+ useEffect(()=>{if(moving||embeddedClock||paused||gesturePaused)return;let last=performance.now();const tick=setInterval(()=>{const now=performance.now();const delta=(now-last)/6500;last=now;setProgress(p=>Math.min(p+delta,1))},80);return ()=>clearInterval(tick)},[f,i,moving,embeddedClock,paused,gesturePaused]);
  useEffect(()=>{const video=stage.current?.querySelector('video');if(video){if(paused||gesturePaused)video.pause();else void video.play().catch(()=>{})}},[f,i,paused,gesturePaused]);
  useEffect(()=>{if(!moving&&!paused&&!gesturePaused&&progress>=1)next()},[progress,next,moving,paused,gesturePaused]);
  const onVideoTime=(video:HTMLVideoElement)=>setProgress(storyVideoProgress(video.currentTime,video.duration));
@@ -83,7 +87,7 @@ export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublica
  if(!feed||!story)return null;
  return <div className="sw-story-overlay" role="dialog" aria-modal="true" aria-label={t('Story viewer')}>
   <div className={"sw-story-view"+(embedded?" sw-story-embedded":"")} ref={stage} style={{touchAction:'pan-y'}} onTouchStart={onSwipeStart} onTouchMove={onSwipeMove} onTouchEnd={onSwipeEnd} onTouchCancel={cancelSwipe} onClickCapture={e=>{if(Date.now()<suppressClick.current){e.preventDefault();e.stopPropagation()}}}>
-   {embedded?<StoryPlayer key={feed.slug+':'+story.id} embed={embedded} paused={paused||gesturePaused} muted={muted} audioCommand={audioCommand} onEnded={next} t={t}/>:story.storyDesign?<StoryArt key={feed.slug+':'+story.id} design={story.storyDesign} link={story.externalUrl} publicMode={publicMode} src={story.image} video={hasVideo} play muted={muted} onEnded={next} onVideoTime={onVideoTime}/>:hasVideo?<video key={feed.slug+':'+story.id} className="sw-story-video" src={story.image||''} muted={muted} autoPlay playsInline onEnded={next} onTimeUpdate={ev=>onVideoTime(ev.currentTarget)} onLoadedMetadata={ev=>onVideoTime(ev.currentTarget)}/>:<Img src={story.mediaKind==='file'?null:story.image} alt={story.title} blankOnError wide/>}
+   {embedded?<StoryPlayer key={feed.slug+':'+story.id} embed={embedded} paused={paused||gesturePaused} muted={muted} audioCommand={audioCommand} onEnded={next} onPlaybackDelta={onPlaybackDelta} onUnavailable={()=>setUnavailableKey(storyKey)} t={t}/>:story.storyDesign?<StoryArt key={feed.slug+':'+story.id} design={story.storyDesign} link={story.externalUrl} publicMode={publicMode} src={story.image} video={hasVideo} play muted={muted} onEnded={next} onVideoTime={onVideoTime}/>:hasVideo?<video key={feed.slug+':'+story.id} className="sw-story-video" src={story.image||''} muted={muted} autoPlay playsInline onEnded={next} onTimeUpdate={ev=>onVideoTime(ev.currentTarget)} onLoadedMetadata={ev=>onVideoTime(ev.currentTarget)}/>:<Img src={story.mediaKind==='file'?null:story.image} alt={story.title} blankOnError wide/>}
    <div className="sw-story-shade"/>{story.adv&&<span className="sw-story-adv"><AdvBadge/></span>}{story.aiGenerated&&<span className="sw-story-ai"><AiBadge/></span>}{story.ageRating&&<span className="sw-story-age"><AgeBadge age={story.ageRating}/></span>}
    <div className="sw-story-bars">{feed.items.map((x,n)=><span key={x.id}><b style={{width:n<i?'100%':n===i?(progress*100)+'%':'0%'}}/></span>)}</div>
    <div className="sw-story-top"><button className="sw-story-author" onClick={()=>{openFeed(feed.slug);close()}}>{feed.name}</button>{(hasVideo||embedded)&&<button type="button" className="sw-story-sound" aria-label={t(muted?'Enable story sound':'Disable story sound')} title={t(muted?'Enable story sound':'Disable story sound')} aria-pressed={!muted} onClick={toggleAudio}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/>{muted?<path d="m16 9 6 6m0-6-6 6"/>:<><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 5a9 9 0 0 1 0 14"/></>}</svg></button>}{feed.slug==='me'&&renderMenu(story.id,setMenuOpen)}<button className="sw-story-close" onClick={close} aria-label={t('Close')}>✕</button></div>
