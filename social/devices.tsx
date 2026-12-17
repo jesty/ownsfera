@@ -85,6 +85,7 @@ export default function Devices({t}:{t:T}){
  return <div className="sw-devices-page">
   <section className="sw-card">
    <h2>{t('Devices')}</h2>
+   {(window as Window & {__VW_ACCESS_KEY_AUTH__?:boolean}).__VW_ACCESS_KEY_AUTH__&&<a className="sw-secondary sw-devices-link" href="/access-key">{t('Manage access key')}</a>}
    <p>{t('Your devices use the same ownsfera account. The primary account keeps all Auction searches, Feed follows and posts.')}</p>
    {sessions.some(s=>s.current&&(s.provider==='google'||s.provider==='facebook'))&&<p className="sw-device-approval" role="status">{t('Your current session uses a legacy sign-in method. Before signing out, register a passkey below. Your existing searches, posts and followed sources stay on this account. Next time, sign in with that passkey.')}</p>}
    {error&&<p role="alert" className="sw-error">{error}</p>}

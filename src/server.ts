@@ -1,3 +1,5 @@
+import {accessKeyPage} from './server/access-key-page.js';
+import {handleAccessKeyRoutes} from './server/access-key-routes.js';
 import {handleFamilyRoutes} from './server/family-routes.js';
 import {handlePushRoutes} from './server/push-routes.js';
 import {handleDeviceRoutes} from './server/device-routes.js';
@@ -38,7 +40,7 @@ import QRCode from 'qrcode';
 import open from 'open';
 import {loadStaticAssets,handleStaticRoute} from './server/static-routes.js';
 import {session,logout,passkeySignIn,ensureAuthConfig,correctOrigin,guestMode,localIdentity,LOCAL_USER_ID,type Identity} from './auth.js';
-import {confirmSensitiveAction,consumeSensitiveAction} from './device-sessions.js';
+import {confirmSensitiveAction,consumeSensitiveAction,initializeSessionStorage} from './device-sessions.js';
 import {listPasskeyPrincipals,registrationOptions,verifyRegistration,standaloneRegistrationOptions,finishStandaloneRegistration,authenticationOptions,verifyAuthentication} from './passkeys.js';
 import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink} from './device-link.js';
 import type {RegistrationResponseJSON,AuthenticationResponseJSON} from '@simplewebauthn/server';
@@ -120,6 +122,8 @@ function helpPage(template:string,identity:Identity|null):string{
   DEMO?'<p class="muted">Demo account expires after '+Math.round(DEMO_TTL/60000)+' minutes.</p><button class="button" type="button" data-demo-anonymous>Continue anonymously</button>':'',
   (GUEST||signupAllowed())?'<button class="button" type="button" data-passkey-signup>🔑 Create account with a passkey</button>':'',
   '<button class="button secondary" type="button" data-passkey-login>🔑 Sign in with a passkey</button>',
+  (!DEMO&&!GUEST&&process.env.ACCESS_KEY_AUTH==='1')?'<a class="button secondary" href="/access-key">Sign in with access key</a>':'',
+  (!DEMO&&!GUEST&&process.env.ACCESS_KEY_AUTH==='1'&&signupAllowed())?'<a class="button secondary" href="/access-key?mode=signup">Create account with access key</a>':'',
   DEMO?'':'<a class="button secondary" href="/devices/add">📱 Add this device</a>'
  ].filter(Boolean).join('');
  const feedButton='<a class="button" href="/">Open my feed</a>';
@@ -151,7 +155,7 @@ async function importLegacyGuest(){
 }
 async function main(){ensureAuthConfig();
  if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR&&!process.env.VINTED_WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
- if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.VINTED_WATCH_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
+ if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.VINTED_WATCH_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
  await initializeSocialStats();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
@@ -287,6 +291,13 @@ async function main(){ensureAuthConfig();
   }
   if(await handlePublicRoutes(req,res,url,GUEST,DEMO))return;
   const principal=GUEST?localIdentity():session(req,res);
+  if(await handleAccessKeyRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:process.env.ACCESS_KEY_AUTH==='1',bootstrapAvailable:()=>!signupInProgress}))return;
+  if(req.method==='GET'&&url.pathname==='/access-key'){
+   if(GUEST||DEMO||process.env.ACCESS_KEY_AUTH!=='1'){redirect(res,'/');return}
+   const mode=principal?'manage':url.searchParams.get('mode')==='signup'&&signupAllowed()?'signup':'login';
+   if(principal?.profileScope){redirect(res,'/social');return}
+   html(res,accessKeyPage(mode));return;
+  }
   if(!GUEST&&req.method==='POST'&&['/api/passkeys/confirm/options','/api/passkeys/confirm/verify'].includes(url.pathname)){
    if(!principal||principal.profileScope||!principal.sessionId||!correctOrigin(req)){json(res,403,{error:'Unrestricted authenticated session required'});return}
    if(url.pathname.endsWith('/options')){json(res,200,await authenticationOptions(res,principal.id,principal.sessionId));return}
@@ -345,7 +356,7 @@ async function main(){ensureAuthConfig();
    const requested=url.searchParams.get('profile');
    const active=!GUEST&&requested&&profileAllowed(identity.id,requested,identity.profileScope)?requested:defaultProfile(identity.id,identity.profileScope);
    const boot=JSON.stringify(active).replaceAll('<','\\u003c');
-   socialHtml(res,socialTemplate.replace('</head>',`<script>window.__VW_IMAGE_QUALITY__=${JSON.stringify(imageQuality())};window.__VW_ACCOUNT_ID__=${boot};window.__VW_PRINCIPAL_ID__=${JSON.stringify(identity.id)};window.__VW_GUEST_MODE__=${GUEST};window.__VW_RESTRICTED__=${Boolean(identity.profileScope)};window.__VW_INSTANCE_ADMIN__=${Boolean(instanceAdmin)};window.__VW_DEMO__=${DEMO};window.__VW_DEMO_EXPIRES__=${DEMO?demoExpiry(identity.id):0};</script></head>`));
+   socialHtml(res,socialTemplate.replace('</head>',`<script>window.__VW_IMAGE_QUALITY__=${JSON.stringify(imageQuality())};window.__VW_ACCOUNT_ID__=${boot};window.__VW_PRINCIPAL_ID__=${JSON.stringify(identity.id)};window.__VW_GUEST_MODE__=${GUEST};window.__VW_ACCESS_KEY_AUTH__=${!GUEST&&!DEMO&&process.env.ACCESS_KEY_AUTH==='1'};window.__VW_RESTRICTED__=${Boolean(identity.profileScope)};window.__VW_INSTANCE_ADMIN__=${Boolean(instanceAdmin)};window.__VW_DEMO__=${DEMO};window.__VW_DEMO_EXPIRES__=${DEMO?demoExpiry(identity.id):0};</script></head>`));
    return;
   }
   if(req.method==='GET'&&url.pathname.startsWith('/api/social/shared-file/')){

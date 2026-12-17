@@ -49,7 +49,23 @@
    userHandle:response.userHandle?encode(response.userHandle):undefined
   }};
  }
+ async function confirmAccessKey(){
+  const response=await fetch('/api/access-key/status',{cache:'no-store'});
+  if(!response.ok)return false;
+  const status=await response.json();
+  if(status.method!=='access-key'||!status.username)return false;
+  const dialog=document.createElement('dialog'),form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),confirmButton=document.createElement('button'),cancel=document.createElement('button');
+  form.method='dialog';label.textContent=t('Access key');input.type='password';input.autocomplete='current-password';input.required=true;label.append(input);
+  confirmButton.textContent=t('Confirm');confirmButton.value='confirm';cancel.textContent=t('Cancel');cancel.type='button';
+  form.append(label,confirmButton,cancel);dialog.append(form);document.body.append(dialog);
+  try{
+   const key=await new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'?input.value:null),{once:true});cancel.onclick=()=>dialog.close('cancel');dialog.showModal()});
+   if(!key)throw Error(t('Operation cancelled'));
+   await api('/api/access-key/confirm',{username:status.username,key});return true;
+  }finally{input.value='';dialog.remove()}
+ }
  window.SW_confirmSensitive=async()=>{
+  if(window.__VW_ACCESS_KEY_AUTH__&&await confirmAccessKey())return;
   if(!supported())throw Error(t('Passkeys require a compatible browser and HTTPS'));
   const options=await api('/api/passkeys/confirm/options');
   const cred=await navigator.credentials.get({publicKey:withBuffers(options)});
