@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {act,create} from 'react-test-renderer';
 import {DeviceCredentialSettings} from '../social/features/devices/credential-settings.tsx';
+import {FamilyAccessKey} from '../social/features/family/family-access-key.tsx';
+import FamilySettings from '../social/family-settings.tsx';
+import Devices from '../social/devices.tsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -19,7 +22,7 @@ async function fixture(access,settings,{allow=true,fail=false}={}){
   if(fail)return Response.json({error:'Invalid or expired recovery code'},{status:403});
   return Response.json(url.endsWith('/settings')?{enabled:JSON.parse(options.body).enabled}:{ok:true});
  };
- await act(async()=>{renderer=create(React.createElement(DeviceCredentialSettings,{t:v=>v,confirmSensitive:async()=>{proofs++}}));await tick()});
+ await act(async()=>{renderer=create(React.createElement(React.Fragment,null,React.createElement(DeviceCredentialSettings,{t:v=>v}),React.createElement(FamilyAccessKey,{t:v=>v,confirmSensitive:async()=>{proofs++}})));await tick()});
  return {root:renderer.root,posts,proofs:()=>proofs,async click(label){await act(async()=>{renderer.root.findAllByType('button').find(b=>b.props.children===label).props.onClick();await tick()})},async close(){await act(async()=>renderer.unmount());globalThis.fetch=previousFetch;globalThis.window=previousWindow}};
 }
 const buttonLabels=root=>root.findAllByType('button').map(b=>b.props.children);
@@ -58,4 +61,48 @@ test('cancelled consent never posts, explicit errors displayed, and disabled end
  try{await g.click('Enable family recovery');assert.equal(g.root.findByProps({role:'alert'}).props.children,'Invalid or expired recovery code')}finally{await g.close()}
  const h=await fixture(null,null);
  try{assert.deepEqual(buttonLabels(h.root),[]);assert.equal(h.root.findAllByType('section').length,0)}finally{await h.close()}
+});
+
+test('Family Access Key is the last card in Family and Profiles, never in Devices; personal key replacement stays in Devices',async()=>{
+ const previousFetch=globalThis.fetch,previousWindow=globalThis.window;
+ const requests=[];
+ let renderer;
+ globalThis.window={__VW_ACCESS_KEY_AUTH__:true,__VW_ACCOUNT_ID__:'principal',location:{search:''},SW_confirmSensitive:async()=>{},confirm:()=>true};
+ const family={instanceAdmin:true,restricted:false,profiles:[{id:'principal',name:'Primary'}],family:{id:'family',name:'Family',role:'admin',members:[{id:'principal',name:'Primary',role:'admin',pending:false}]}};
+ let state=family;
+ globalThis.fetch=async (url)=>{
+  requests.push(url);
+  if(url==='/api/family')return Response.json(state);
+  if(url==='/api/devices/sessions')return Response.json({sessions:[]});
+  if(url==='/api/access-key/status')return Response.json({method:'access-key',username:'alice'});
+  if(url==='/api/family-recovery/settings')return Response.json({enabled:true,canEnable:true,canApprove:true});
+  throw Error('Unexpected request '+url);
+ };
+ try{
+  await act(async()=>{renderer=create(React.createElement(Devices,{t:v=>v}));await tick()});
+  assert.equal(renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Access Key'),false);
+  assert.ok(renderer.root.findAllByType('a').some(n=>n.props.children==='Replace access key'));
+  assert.ok(!requests.includes('/api/family-recovery/settings'));
+  await act(async()=>renderer.unmount());
+  requests.length=0;
+  await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick();await tick()});
+  const headings=renderer.root.findAllByType('h2').map(n=>n.props.children);
+  assert.equal(headings.at(-1),'Family Access Key');
+  assert.ok(buttonLabels(renderer.root).includes('Disable family recovery'));
+  assert.ok(buttonLabels(renderer.root).includes('Authorize family recovery'));
+  assert.ok(!requests.includes('/api/access-key/status'));
+  await act(async()=>renderer.unmount());
+  requests.length=0;state={...family,restricted:true};
+  await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick()});
+  assert.ok(!renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Access Key'));
+  assert.ok(!requests.includes('/api/family-recovery/settings'));
+  await act(async()=>renderer.unmount());
+  requests.length=0;state=family;globalThis.window.__VW_ACCESS_KEY_AUTH__=false;
+  await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick()});
+  assert.ok(!renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Access Key'));
+  assert.ok(!requests.includes('/api/family-recovery/settings'));
+ }finally{
+  if(renderer)await act(async()=>renderer.unmount());
+  globalThis.fetch=previousFetch;globalThis.window=previousWindow;
+ }
 });

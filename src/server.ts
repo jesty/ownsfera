@@ -314,7 +314,7 @@ async function main(){ensureAuthConfig();
   if(await handleAccessKeyRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:AUTH_FEATURES.accessKey,bootstrapAvailable:()=>!signupInProgress}))return;
   if(req.method==='GET'&&url.pathname==='/family-recovery'){
    if(!AUTH_FEATURES.familyRecovery||principal?.profileScope){redirect(res,'/');return}
-   if(principal){redirect(res,'/social/devices');return}
+   if(principal){redirect(res,'/social/family');return}
    html(res,familyRecoveryPage());return;
   }
   if(req.method==='GET'&&url.pathname==='/access-key'){

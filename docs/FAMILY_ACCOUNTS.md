@@ -27,3 +27,6 @@ New paired credentials can be restricted to selected profiles of the same princi
 When creating a new independent family member, the instance/family administrator chooses Passkey (default, including existing pending invitations) or Access Key when enabled. The choice is bound to the pending principal and QR approval; the new member completes enrollment on their own device within five minutes. Access Key registration generates a digest-only draft, shows the key only to the new member, and requires them to confirm saving it. The administrator never receives the key. An already activated principal cannot use an invitation to add an Access Key. Access Key accounts may later add passkeys through Devices.
 
 If persistence is interrupted after the key is stored but before the member is activated, the pending account cannot sign in. A new approved QR can resume only by proving the original saved key; the administrator cannot retrieve or replace it.
+
+## Family Access Key
+The recovery controls appear as the final card in Family and Profiles (only for eligible unrestricted accounts). Personal access-key replacement and new device QR approvals remain in Devices. The server still determines consent and manager authorization eligibility.

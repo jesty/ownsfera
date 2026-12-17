@@ -143,6 +143,8 @@ rows.push(["Authentication method","Metodo di autenticazione","Méthode d’auth
 ["Device approved. Complete registration on the new device.","Dispositivo approvato. Completa la registrazione sul nuovo dispositivo.","Appareil approuvé. Terminez l’inscription sur le nouvel appareil.","Dispositivo aprobado. Completa el registro en el nuevo dispositivo.","Dispositivo aprovado. Conclua o registo no novo dispositivo."]);
 
 rows.push(["Enter your saved access key","Inserisci la Access Key salvata","Saisissez votre clé d’accès enregistrée","Introduce tu clave de acceso guardada","Introduza a sua chave de acesso guardada"]);
+
+rows.push(["Family Access Key","Access Key familiare","Clé d’accès familiale","Clave de acceso familiar","Chave de acesso familiar"]);
 const catalogue=Object.fromEntries(languages.map((lang,i)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[i]??row[0]]))]));
 const key='secondwatch-language';
 const valid=s=>languages.includes(s)?s:null;
