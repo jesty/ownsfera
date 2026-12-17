@@ -1,3 +1,5 @@
+import {telegramRecoveryPage} from './server/telegram-recovery-page.js';
+import {handleTelegramRecoveryRoutes,telegramConfigured} from './server/telegram-recovery-routes.js';
 import {familyRecoveryPage} from './server/family-recovery-page.js';
 import {handleFamilyRecoveryRoutes} from './server/family-recovery-routes.js';
 import {accessKeyPage} from './server/access-key-page.js';
@@ -293,8 +295,13 @@ async function main(){ensureAuthConfig();
   }
   if(await handlePublicRoutes(req,res,url,GUEST,DEMO))return;
   const principal=GUEST?localIdentity():session(req,res);
+  if(await handleTelegramRecoveryRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:telegramConfigured()}))return;
   if(await handleFamilyRecoveryRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:process.env.ACCESS_KEY_AUTH==='1'&&process.env.FAMILY_RECOVERY==='1'}))return;
   if(await handleAccessKeyRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:process.env.ACCESS_KEY_AUTH==='1',bootstrapAvailable:()=>!signupInProgress}))return;
+  if(req.method==='GET'&&url.pathname==='/telegram-recovery'){
+   if(GUEST||DEMO||!telegramConfigured()||principal?.profileScope){redirect(res,'/');return}
+   html(res,telegramRecoveryPage(Boolean(principal)));return;
+  }
   if(req.method==='GET'&&url.pathname==='/family-recovery'){
    if(GUEST||DEMO||process.env.ACCESS_KEY_AUTH!=='1'||process.env.FAMILY_RECOVERY!=='1'||principal?.profileScope){redirect(res,'/');return}
    html(res,familyRecoveryPage(Boolean(principal)));return;
@@ -303,7 +310,7 @@ async function main(){ensureAuthConfig();
    if(GUEST||DEMO||process.env.ACCESS_KEY_AUTH!=='1'){redirect(res,'/');return}
    const mode=principal?'manage':url.searchParams.get('mode')==='signup'&&signupAllowed()?'signup':'login';
    if(principal?.profileScope){redirect(res,'/social');return}
-   html(res,accessKeyPage(mode,process.env.FAMILY_RECOVERY==='1'));return;
+   html(res,accessKeyPage(mode,process.env.FAMILY_RECOVERY==='1',telegramConfigured()));return;
   }
   if(!GUEST&&req.method==='POST'&&['/api/passkeys/confirm/options','/api/passkeys/confirm/verify'].includes(url.pathname)){
    if(!principal||principal.profileScope||!principal.sessionId||!correctOrigin(req)){json(res,403,{error:'Unrestricted authenticated session required'});return}
