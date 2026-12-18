@@ -9,7 +9,7 @@ export function authPageStart(title:AuthPageTitle,homeHref:'/'|'/social/devices'
  <script id="auth-theme">
  (()=>{let preference=null;try{preference=localStorage.getItem('secondwatch-theme')??localStorage.getItem('secondwatch-feed-theme')}catch{}
  const dark=preference==='dark'||(preference!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
- document.documentElement.dataset.secondwatchTheme=dark?'dark':'light';
+ document.documentElement.dataset.ownsferaTheme=dark?'dark':'light';
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#201729':'#ffffff');
  })();
  </script>
@@ -38,7 +38,7 @@ export function authPageStart(title:AuthPageTitle,homeHref:'/'|'/social/devices'
  .sw-auth-page code{display:block;max-width:100%;padding:14px;margin:12px 0;border:1px solid var(--stroke);border-radius:10px;background:var(--bg);color:var(--ink);overflow-wrap:anywhere;user-select:all;white-space:normal}
  .sw-auth-page #error:not(:empty),.sw-auth-page #status:not(:empty){border-radius:10px;border:1px solid var(--stroke);background:var(--bg);padding:12px;margin:14px 0}
  .sw-auth-page #error{color:#a12746}
- :root[data-secondwatch-theme="dark"] .sw-auth-page #error{color:#ffb6c4}
+ :root[data-ownsfera-theme="dark"] .sw-auth-page #error{color:#ffb6c4}
  .sw-auth-page #error:empty,.sw-auth-page #status:empty{display:none}
  .sw-auth-page [hidden]{display:none!important}
  </style></head>

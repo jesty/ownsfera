@@ -10,7 +10,7 @@
 
 /* Publication removal uses the same restrained palette as other icon actions. */
 .sw-post-delete-x{color:var(--sub);background:var(--paper);border-color:var(--stroke)}.sw-post-delete-x:hover,.sw-post-delete-x:focus-visible{color:var(--purple-deep);background:color-mix(in srgb,var(--purple) 10%,var(--paper));border-color:var(--purple)}
-:root[data-secondwatch-theme="dark"] .sw-post-delete-x{color:var(--sub);background:var(--paper);border-color:var(--stroke)}:root[data-secondwatch-theme="dark"] .sw-post-delete-x:hover,:root[data-secondwatch-theme="dark"] .sw-post-delete-x:focus-visible{color:var(--purple-deep);background:color-mix(in srgb,var(--purple) 18%,var(--paper));border-color:var(--purple)}
+:root[data-ownsfera-theme="dark"] .sw-post-delete-x{color:var(--sub);background:var(--paper);border-color:var(--stroke)}:root[data-ownsfera-theme="dark"] .sw-post-delete-x:hover,:root[data-ownsfera-theme="dark"] .sw-post-delete-x:focus-visible{color:var(--purple-deep);background:color-mix(in srgb,var(--purple) 18%,var(--paper));border-color:var(--purple)}
 
 /* Keep the outside tap on a transparent surface until click completes; never click through. */
 .sw-header-dismiss-layer{position:fixed;inset:0;z-index:26;background:transparent;touch-action:none}

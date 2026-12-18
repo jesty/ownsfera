@@ -230,7 +230,7 @@ User approved automatic read after 5 continuous seconds at 50% visibility (half 
 
 ## ownsfera rebranding (2026-12-01)
 
-The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository was renamed to `jesty/ownsfera` on 2026-12-02. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials, database filename, browser storage keys and federation protocol identifiers must remain compatible. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
+The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository was renamed to `jesty/ownsfera` on 2026-12-02. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials, database filename, browser storage keys and federation signing identities must remain compatible; the public instance discovery URL is now `/.well-known/ownsfera.json` without an alias. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
 
 ## Public demo landing (2026-12-03)
 

@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {mkdtempSync,writeFileSync,readFileSync,unlinkSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const staging=mkdtempSync(join(tmpdir(),'secondwatch-share-'));
+const staging=mkdtempSync(join(tmpdir(),'ownsfera-share-'));
 process.once('exit',()=>rmSync(staging,{recursive:true,force:true}));
 
 type Pending={owner:string;bytes:Buffer;name:string;type:string;created:number};
@@ -32,7 +32,7 @@ export async function parseAndroidShare(req:IncomingMessage):Promise<{params:URL
   chunks.push(chunk);
  }
  // Node 22's standards-compliant FormData parser preserves binary file bytes.
- const request=new Request('https://secondwatch.invalid/share-target',{method:'POST',headers:{'Content-Type':contentType},body:Buffer.concat(chunks)});
+ const request=new Request('https://ownsfera.invalid/share-target',{method:'POST',headers:{'Content-Type':contentType},body:Buffer.concat(chunks)});
  const data=await request.formData();
  const params=new URLSearchParams();
  for(const key of ['url','text','title']){

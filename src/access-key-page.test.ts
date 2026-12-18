@@ -43,7 +43,7 @@ test('theme bootstrap prefers stored application choice, legacy preference, then
     window:{matchMedia:(query:string)=>{assert.equal(query,'(prefers-color-scheme: dark)');return {matches:systemDark}}},
     document:{documentElement:{dataset},querySelector:(selector:string)=>{assert.equal(selector,'meta[name="theme-color"]');return {setAttribute:(name:string,value:string)=>{assert.equal(name,'content');color=value}}}}
    });
-   assert.equal(dataset.secondwatchTheme,expected);
+   assert.equal(dataset.ownsferaTheme,expected);
    assert.equal(color,expected==='dark'?'#201729':'#ffffff');
    assert.equal(reads[0],'secondwatch-theme');
   }

@@ -110,7 +110,7 @@ export async function serveMedia(req:IncomingMessage,res:ServerResponse,path:str
  let size:number;
  try{const info=await stat(file);if(!info.isFile())throw Error('Not a file');size=info.size}catch{res.writeHead(404,{'Cache-Control':'no-store'});res.end();return true}
  const mime=types[match[3]];const etag='"'+match[2]+'"';
- const common={'Content-Type':mime,...(!['webp','mp4','webm'].includes(match[3])?{'Content-Disposition':'attachment; filename="secondwatch-attachment.'+match[3]+'"'}:{}),'Cache-Control':published&&!DEMO?'public, max-age=60, must-revalidate':'private, no-store','X-Content-Type-Options':'nosniff','ETag':etag,'Accept-Ranges':'bytes'};
+ const common={'Content-Type':mime,...(!['webp','mp4','webm'].includes(match[3])?{'Content-Disposition':'attachment; filename="ownsfera-attachment.'+match[3]+'"'}:{}),'Cache-Control':published&&!DEMO?'public, max-age=60, must-revalidate':'private, no-store','X-Content-Type-Options':'nosniff','ETag':etag,'Accept-Ranges':'bytes'};
  if(req.headers['if-none-match']===etag){res.writeHead(304,common);res.end();return true}
  const range=req.headers.range;
  if(range){

@@ -9,7 +9,7 @@ export function readTheme(){
 }
 export function applyTheme(dark:boolean){
  const value=dark?'dark':'light';
- document.documentElement.dataset.secondwatchTheme=value;
+ document.documentElement.dataset.ownsferaTheme=value;
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#201729':'#ffffff');
  try{localStorage.setItem(THEME_KEY,value)}catch{}
 }

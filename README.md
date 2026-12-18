@@ -160,7 +160,7 @@ All app files are tracked except those listed in `.gitignore`.
 After creating an empty **private** repository on GitHub, push it with:
 
 ```bash
-git remote add origin https://github.com/YOUR_USERNAME/vinted-watch.git
+git remote add origin https://github.com/YOUR_USERNAME/ownsfera.git
 git push -u origin main
 ```
 
@@ -184,7 +184,7 @@ Do not create a new volume expecting Railway to migrate data from an old contain
 
 ## Branding and install icons
 
-`web/icon.svg` is the canonical ownsfera logo (white magnifying glass with clock hands, no star). The header, favicon and sign-in page use it. `/secondwatch-192.png` and `/secondwatch-512.png` are rendered as PNG from the same SVG at server startup using `@resvg/resvg-js`. The PWA manifest and Apple touch icon point at the new endpoints. After updating the PWA, an already installed home-screen shortcut may need to be removed and reinstalled to refresh its OS-managed icon.
+`web/icon.svg` is the canonical ownsfera logo (white magnifying glass with clock hands, no star). The header, favicon and sign-in page use it. `/icon-192.png` and `/icon-512.png` are rendered as PNG from the same SVG at server startup using `@resvg/resvg-js`. The PWA manifest and Apple touch icon point at the new endpoints. After updating the PWA, an already installed home-screen shortcut may need to be removed and reinstalled to refresh its OS-managed icon.
 
 The repository and environment variable names remain unchanged intentionally, so existing saved searches, OAuth identities, volumes, localStorage and share targets continue to work after the rebrand.
 
@@ -217,7 +217,7 @@ Defaults for the 500 MB Railway volume and 1 GB RAM instance: `IMAGE_CACHE_MB=15
 
 ## ownsfera rebranding (2026-12-01)
 
-The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository is to be renamed to `jesty/ownsfera` after the rebrand is merged. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials, database filename, browser storage keys and federation protocol identifiers must remain compatible. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
+The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository is to be renamed to `jesty/ownsfera` after the rebrand is merged. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials, database filename, browser storage keys and federation signing identities must remain compatible; the public instance discovery URL is now `/.well-known/ownsfera.json` without an alias. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
 
 ### Interactions
 

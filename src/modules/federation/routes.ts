@@ -1,7 +1,7 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Identity} from '../../auth.js';
 import {DEMO,requireDemoActive} from '../../demo.js';
-import {instanceKeys,origin,canonicalPost,commentEndpoint,authenticateEnvelope,authenticateReactionEnvelope,makeIntent,signedIntent,remoteJson,listComments,changeComments,rateLimit,type Author} from '../../comment-federation.js';
+import {instanceKeys,origin,INSTANCE_DISCOVERY_PATH,canonicalPost,commentEndpoint,authenticateEnvelope,authenticateReactionEnvelope,makeIntent,signedIntent,remoteJson,listComments,changeComments,rateLimit,type Author} from '../../comment-federation.js';
 import {ensureProfileKey,readProfileKey,rotateProfileKey,rotateAllProfileKeys,publicKeyStatus,certifyProfileKey} from '../../profile-federation.js';
 import {reactionEndpoint,validReaction,summary as reactionSummary,setReaction,notifications,unread,markNotifications} from '../../interactions.js';
 import {commentPolicy,effectiveCommentPolicy,enforceCommentPolicy} from '../../shared/comment-policy.js';
@@ -30,7 +30,7 @@ export async function publicComments(req:IncomingMessage,res:ServerResponse,url:
   }catch{send(res,404,{error:'Post not found'})}return true
  }
 
- if(url.pathname==='/.well-known/secondwatch.json'&&req.method==='GET'){send(res,200,{version:1,origin:origin(),publicKey:instanceKeys().publicKey,profileKeys:true,...(!DEMO?{messaging:1}:{})});return true}
+ if(url.pathname===INSTANCE_DISCOVERY_PATH&&req.method==='GET'){send(res,200,{version:1,origin:origin(),publicKey:instanceKeys().publicKey,profileKeys:true,...(!DEMO?{messaging:1}:{})});return true}
  const keyMatch=/^\/social\/u\/([a-f0-9]{40})\/federation-key\.json$/.exec(url.pathname);
  if(keyMatch&&req.method==='GET'){
   try{rateLimit('profile-key:'+String(req.socket.remoteAddress),120);const id='u_'+keyMatch[1];requireDemoActive(id);const key=readProfileKey(id);if(!key){send(res,404,{error:'Profile key not found'});return true}send(res,200,certifyProfileKey(baseUrl(id),origin(),key,instanceKeys().privateKey))}catch{send(res,400,{error:'Profile key unavailable'})}return true

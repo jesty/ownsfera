@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {origin,blocked,instanceKeys,remoteJson} from './comment-federation.js';
+import {origin,blocked,instanceKeys,remoteJson,INSTANCE_DISCOVERY_PATH} from './comment-federation.js';
 import {profileId,ensureProfileKey,signValue,verifyValue,verifyProfileCertificate} from './profile-federation.js';
 import {canonicalPeer,type MessagePayload} from './messaging-store.js';
 export type Wire={version:1;type:'ownsfera-dm-v1';issuer:string;audience:string;issued:number;nonce:string;profileKeyId:string;payload:MessagePayload};
@@ -17,7 +17,7 @@ export function signMessage(payload:MessagePayload):SignedMessage{
 }
 export async function verifyMessage(env:SignedMessage){
  const p=validateWire(env?.intent,origin()),i=env.intent;
- const discovery=await remoteJson(i.issuer+'/.well-known/secondwatch.json');
+ const discovery=await remoteJson(i.issuer+INSTANCE_DISCOVERY_PATH);
  if(discovery?.origin!==i.issuer||discovery?.version!==1||discovery?.messaging!==1||typeof discovery.publicKey!=='string'||discovery.publicKey.length>512||!verifyValue(i,env.signature,discovery.publicKey))throw Error('Invalid message instance signature');
  const certificate=await remoteJson(p.sender+'federation-key.json'),key=verifyProfileCertificate(certificate,i.issuer,p.sender,i.profileKeyId,discovery.publicKey);
  if(!verifyValue(i,env.profileSignature,key))throw Error('Invalid message profile signature');return p;
@@ -35,7 +35,7 @@ export function checkAck(env:SignedAck,payload:MessagePayload,instancePublicKey:
  const key=verifyProfileCertificate(certificate,i.issuer,i.sender,i.profileKeyId,instancePublicKey);if(!verifyValue(i,env.profileSignature,key))throw Error('Invalid acknowledgement profile signature');
 }
 export async function transmit(payload:MessagePayload){
- const target=new URL(payload.recipient).origin,discovery=await remoteJson(target+'/.well-known/secondwatch.json');if(discovery?.origin!==target||discovery?.messaging!==1||typeof discovery.publicKey!=='string'||discovery.publicKey.length>512)throw Error('Remote messaging unavailable');
+ const target=new URL(payload.recipient).origin,discovery=await remoteJson(target+INSTANCE_DISCOVERY_PATH);if(discovery?.origin!==target||discovery?.messaging!==1||typeof discovery.publicKey!=='string'||discovery.publicKey.length>512)throw Error('Remote messaging unavailable');
  const response=await remoteJson(target+'/api/federation/messages',signMessage(payload));
  const certificate=await remoteJson(payload.recipient+'federation-key.json');checkAck(response,payload,discovery.publicKey,certificate);
 }

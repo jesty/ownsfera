@@ -20,10 +20,10 @@ COPY scripts/build-i18n.mjs ./scripts/build-i18n.mjs
 COPY scripts/demo-stats.mjs ./scripts/demo-stats.mjs
 COPY tsconfig.json ./
 RUN npm run build:social
-COPY deploy/container-entrypoint.sh /usr/local/bin/secondwatch-entrypoint
-RUN chmod 755 /usr/local/bin/secondwatch-entrypoint && mkdir -p /data && chown pwuser:pwuser /data
+COPY deploy/container-entrypoint.sh /usr/local/bin/ownsfera-entrypoint
+RUN chmod 755 /usr/local/bin/ownsfera-entrypoint && mkdir -p /data && chown pwuser:pwuser /data
 ENV HOME=/home/pwuser
 ENV WATCH_DATA_DIR=/data
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/secondwatch-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/ownsfera-entrypoint"]
 CMD ["node", "--import", "tsx", "src/supervisor.ts"]

@@ -34,7 +34,7 @@ sequenceDiagram
     A->>A: Sign intent with instance and profile private keys
     A->>B: HTTPS POST (intent + signature)
     opt Public key not cached
-        B->>A: GET /.well-known/secondwatch.json
+        B->>A: GET /.well-known/ownsfera.json
         A-->>B: Origin, protocol version, public key
     end
     B->>A: GET current certified profile key
@@ -62,7 +62,7 @@ The implementation creates the directory with mode 0700 and the key file with mo
 Public key discovery:
 
 ```http
-GET /.well-known/secondwatch.json
+GET /.well-known/ownsfera.json
 ```
 
 Illustrative response (placeholder key, not usable cryptographic material):
@@ -78,7 +78,7 @@ Illustrative response (placeholder key, not usable cryptographic material):
 
 The receiving server fetches the key from the issuer's HTTPS origin. It checks the declared origin, version and bounded key length, and requires an Ed25519 key when verifying a signature. Successfully retrieved discovery keys are cached in a bounded in-memory cache with a five-minute TTL. For its own origin, the server uses its local public key.
 
-The legacy `secondwatch` discovery path and protocol identifiers are intentional compatibility contracts. Do not rename them merely to match the ownsfera brand.
+The discovery endpoint uses the ownsfera name. The previous discovery URL is no longer served or queried; upgrade all federating instances together. The discovery response schema, signing keys and signature verification are unchanged.
 
 ### Per-profile keys (hybrid extension)
 
@@ -103,7 +103,7 @@ Compatibility: the discovery document retains version 1 and advertises `profileK
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/.well-known/secondwatch.json` | GET | Instance public key discovery |
+| `/.well-known/ownsfera.json` | GET | Instance public key discovery |
 | `/social/u/<40-hex-id>/post/<uuid>/comments` | GET | Public comments and effective policy |
 | Same comments endpoint | POST | Signed comment add/delete, or explicitly anonymous operations where permitted |
 | `/social/u/<40-hex-id>/post/<uuid>/reactions` | GET | Public reaction counts and disabled state |

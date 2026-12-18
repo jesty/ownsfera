@@ -17,6 +17,7 @@ export type Author={profile:string;name:string;avatar?:string};
 export type Intent={issuer:string;audience:string;post:string;operation:'add'|'delete';author:Author;text:string;comment:string;issued:number;nonce:string;profileKeyId?:string};
 export type Envelope={intent:Intent;signature:string;profileSignature?:string};
 export const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
+export const INSTANCE_DISCOVERY_PATH='/.well-known/ownsfera.json';
 export const origin=()=>new URL(process.env.PUBLIC_URL||'http://localhost:3000').origin;
 const dir=()=>join(ROOT,'shared');
 const path=()=>join(dir(),'comment-federation-key.json');
@@ -52,7 +53,7 @@ export async function remoteJson(url:string,body?:unknown):Promise<any>{
 async function issuerIdentity(issuer:string){
  if(issuer===origin())return {publicKey:instanceKeys().publicKey,profileKeys:true};
  const cached=remoteKeys.get(issuer);if(cached)return cached;
- const d=await remoteJson(issuer+'/.well-known/secondwatch.json');
+ const d=await remoteJson(issuer+INSTANCE_DISCOVERY_PATH);
  if(d?.origin!==issuer||d?.version!==1||typeof d.publicKey!=='string'||d.publicKey.length>512||createPublicKey(d.publicKey).asymmetricKeyType!=='ed25519')throw Error('Invalid instance identity');
  const value={publicKey:d.publicKey,profileKeys:d.profileKeys===true};remoteKeys.set(issuer,value);return value;
 }

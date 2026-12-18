@@ -5,7 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-const temp=await mkdtemp(join(tmpdir(),'secondwatch-smoke-'));
+const temp=await mkdtemp(join(tmpdir(),'ownsfera-smoke-'));
 const port=await new Promise((resolve,reject)=>{
  const socket=createServer();
  socket.once('error',reject);socket.listen(0,'127.0.0.1',()=>{const p=socket.address().port;socket.close(()=>resolve(p))});
@@ -40,6 +40,8 @@ try{
  assert.equal(css.status,200);
  assert.equal(state.status,200,'ownsfera auth is shared with Social routes');
  assert.equal(missing.status,404,'Nonexistent public feeds must not be invented');
+ const discovery=await get('/.well-known/ownsfera.json');assert.equal(discovery.status,200);assert.match(JSON.parse(discovery.text).publicKey,/BEGIN PUBLIC KEY/);
+ assert.equal((await get('/.well-known/secondwatch.json')).status,404);
  console.log('ownsfera smoke passed: unified Feed, legacy redirects, Social React, assets, shared session, public RSS routing');
 }finally{
  child.kill('SIGTERM');

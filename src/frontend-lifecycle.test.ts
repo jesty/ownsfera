@@ -19,15 +19,15 @@ test('theme preserves legacy fallback, preferred key and DOM metadata',()=>{
  globals({localStorage:{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value)},document:{documentElement:{dataset},querySelector:()=>({setAttribute:(name:string,value:string)=>{assert.equal(name,'content');colors.push(value)}})}},()=>{
   assert.equal(readTheme(),true);
   applyTheme(false);assert.equal(readTheme(),false);
-  assert.equal(dataset.secondwatchTheme,'light');assert.equal(values.get('secondwatch-theme'),'light');
-  applyTheme(true);assert.equal(dataset.secondwatchTheme,'dark');
+  assert.equal(dataset.ownsferaTheme,'light');assert.equal(values.get('secondwatch-theme'),'light');
+  applyTheme(true);assert.equal(dataset.ownsferaTheme,'dark');
   assert.deepEqual(colors,['#ffffff','#201729']);
  });
 });
 test('theme tolerates inaccessible storage and missing metadata',()=>{
  const dataset:Record<string,string>={};
  globals({localStorage:{getItem:()=>{throw Error('disabled')},setItem:()=>{throw Error('disabled')}},document:{documentElement:{dataset},querySelector:()=>null}},()=>{
-  assert.equal(readTheme(),false);applyTheme(true);assert.equal(dataset.secondwatchTheme,'dark');
+  assert.equal(readTheme(),false);applyTheme(true);assert.equal(dataset.ownsferaTheme,'dark');
  });
 });
 test('theme storage subscription ignores unrelated keys and cleans up',()=>{

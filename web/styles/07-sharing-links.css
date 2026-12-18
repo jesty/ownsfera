@@ -12,12 +12,12 @@
 .sw-shared-document{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 16px;min-height:80px;color:var(--ink);background:var(--paper);border:1px solid var(--stroke);border-radius:11px;line-height:1.4;overflow-wrap:anywhere}
 .sw-shared-document span{flex:none;color:var(--sub);font-size:12px}
 .sw-attachment-link{display:block;margin:10px 15px;padding:12px 14px;border:1px solid var(--stroke);border-radius:11px;background:var(--paper);font-weight:700;overflow-wrap:anywhere}
-:root[data-secondwatch-theme="dark"] .sw-link-card>img{background:#30253c}
+:root[data-ownsfera-theme="dark"] .sw-link-card>img{background:#30253c}
 @media(max-width:480px){.sw-link-card>img{min-width:80px;width:33%}.sw-link-card-body{padding:10px}.sw-link-card-body strong{font-size:14px}}
 
 /* Inform people why a shared already-followed publication opens a new post. */
 .sw-info-note{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin:0 0 14px;border:1px solid #d5c3f6;border-radius:12px;background:#f0e9ff;color:#4c3278;font-size:14px;line-height:1.5}
 .sw-info-note p{flex:1;margin:0}
 .sw-info-note button{flex:none;padding:0 4px;min-width:28px;min-height:28px;background:transparent;border:0;color:inherit;font-size:18px;cursor:pointer}
-:root[data-secondwatch-theme="dark"] .sw-info-note{background:#392b4e;border-color:#725395;color:#eadfff}
+:root[data-ownsfera-theme="dark"] .sw-info-note{background:#392b4e;border-color:#725395;color:#eadfff}
 

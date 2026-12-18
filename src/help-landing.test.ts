@@ -114,8 +114,8 @@ test('standalone login and help pages initialize the theme in the head',async()=
   const html=await readFile(new URL(path,import.meta.url),'utf8');
   assert.match(html,/localStorage.getItem\('secondwatch-theme'\)/);
   assert.match(html,/prefers-color-scheme: dark/);
-  assert.match(html,/data-secondwatch-theme="dark"/);
-  assert.ok(html.indexOf('dataset.secondwatchTheme')<html.indexOf('</head>'));
+  assert.match(html,/data-ownsfera-theme="dark"/);
+  assert.ok(html.indexOf('dataset.ownsferaTheme')<html.indexOf('</head>'));
  }
 });
 
