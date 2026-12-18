@@ -149,6 +149,11 @@ test('login icons distinguish passkey, access key and device while preserving lo
  assert.match(html,/--login-icon:url\("data:image\/webp;base64,/);
  assert.match(html,/a\[href="\/access-key"\],a\[href="\/access-key\?mode=signup"\]\)\{--login-icon:url\("data:image\/svg\+xml,/);
  assert.match(html,/a\[href="\/devices\/add"\]\{--login-icon:url\("data:image\/svg\+xml,/);
+ const accessIcon=decodeURIComponent(html.match(/a\[href="\/access-key"\],a\[href="\/access-key\?mode=signup"\]\)\{--login-icon:url\("data:image\/svg\+xml,([^"]+)"/)![1]);
+ assert.match(accessIcon,/translate\(-1 -2\) rotate\(-36 22 16\)/);
+ assert.match(accessIcon,/<mask id="access-key-raised"/);
+ assert.match(accessIcon,/mask="url\(#access-key-raised\)"/);
+ assert.match(accessIcon,/M9 20v6.*M16 20v6.*M23 20v6/);
  assert.match(html,/background-color:currentColor/);
  assert.match(server,/data-passkey-login>Sign in with a passkey<\/button>/);
  assert.match(server,/data-passkey-signup>Create account with a passkey<\/button>/);
