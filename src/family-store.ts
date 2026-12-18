@@ -62,7 +62,36 @@ export function isAuthorizedPrincipal(principal:string){const s=load();return s.
 export function isPendingPrincipal(principal:string){return load().pending.includes(principal)}
 
 export function profileAge(id:string){const s=load(),dob=s.birthDates?.[id];if(dob){try{return ageAt(validateBirthDate(dob))}catch{return 0}}return s.profiles.some(p=>p.id===id)||s.families.some(f=>f.members.some(m=>m.principalId===id&&m.role==='minor'))?0:18}
-export function setProfileBirthDate(actor:string,target:unknown,value:unknown){const s=load();if(typeof target!=='string'||!(s.profiles.some(p=>p.id===target&&p.principalId===actor)&&profileAge(actor)>=18||actor===s.instanceAdmin&&s.families.some(f=>f.members.some(m=>m.principalId===actor&&m.role==='admin')&&f.members.some(m=>m.principalId===target&&m.role!=='admin'))))throw Error('Birth date change not authorized');const dob=validateBirthDate(value);const families=s.families.map(f=>({...f,members:f.members.map(m=>m.principalId===target&&m.role!=='admin'?{...m,role:(ageAt(dob)<18?'minor':'adult') as 'minor'|'adult'}:m)}));save({...s,families,birthDates:{...s.birthDates,[target]:dob}})}
+function editableEntry(s:Registry,actor:string,target:unknown,error='Profile change not authorized'){
+ if(typeof target!=='string'||profileAge(actor)<18)throw Error(error);
+ const own=s.profiles.some(p=>p.id===target&&p.principalId===actor);
+ const member=actor===s.instanceAdmin&&s.families.some(f=>f.members.some(m=>m.principalId===actor&&m.role==='admin')&&f.members.some(m=>m.principalId===target&&m.role!=='admin'));
+ if(!own&&!member)throw Error(error);
+ return {id:target,own,member};
+}
+function changedBirthDate(s:Registry,target:string,dob:string){
+ const families=s.families.map(f=>({...f,members:f.members.map(m=>m.principalId===target&&m.role!=='admin'?{...m,role:(ageAt(dob)<18?'minor':'adult') as 'minor'|'adult'}:m)}));
+ return {families,birthDates:{...s.birthDates,[target]:dob}};
+}
+export function setProfileBirthDate(actor:string,target:unknown,value:unknown){
+ const s=load(),entry=editableEntry(s,actor,target,'Birth date change not authorized'),dob=validateBirthDate(value);
+ save({...s,...changedBirthDate(s,entry.id,dob)});
+}
+/** Only the invited member's pending enrollment method is editable. Account
+ * credentials and stable IDs are never modified by this metadata operation. */
+export function editFamilyEntry(actor:string,target:unknown,value:unknown,birthDate:unknown,method?:unknown){
+ const s=load(),entry=editableEntry(s,actor,target),display=name(value),dob=validateBirthDate(birthDate);
+ let enrollmentMethods=s.enrollmentMethods;
+ if(method!==undefined){
+  if(method!=='passkey'&&method!=='access-key')throw Error('Invalid authentication method');
+  if(!entry.member||!s.pending.includes(entry.id))throw Error('Authentication method can only be changed before activation');
+  enrollmentMethods={...s.enrollmentMethods,[entry.id]:method};
+ }
+ save({...s,...changedBirthDate(s,entry.id,dob),enrollmentMethods,
+  profiles:entry.own?s.profiles.map(p=>p.id===entry.id?{...p,name:display}:p):s.profiles,
+  names:entry.member?{...s.names,[entry.id]:display}:s.names});
+}
+
 
 export function blacklistFor(id:string){return load().blacklists?.[id]||[]}
 export function urlBlocked(id:string,...urls:unknown[]){return blockedUrl(blacklistFor(id),...urls)}

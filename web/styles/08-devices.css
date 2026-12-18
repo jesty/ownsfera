@@ -42,3 +42,11 @@
 
 .sw-followed-error-filter{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin:10px 0;color:#a52d3a}.sw-followed-error-filter input{accent-color:#7446d9}.sw-followed-error{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff0f1;color:#a52d3a;overflow-wrap:anywhere}.sw-followed-error strong,.sw-followed-error small{display:block;color:inherit}.sw-followed-error small{margin-top:3px;white-space:normal}:root[data-secondwatch-theme="dark"] .sw-followed-error{background:#48252f;color:#ffb5bd}:root[data-secondwatch-theme="dark"] .sw-followed-error-filter{color:#ffb5bd}
 
+
+/* Family management actions use the same compact controls as Devices. */
+.sw-family-toggle{margin-top:14px;min-height:44px}
+.sw-family-security{display:grid;gap:14px;justify-items:stretch}
+.sw-family-security>h2,.sw-family-security p{margin:0}
+.sw-family-security>button,.sw-family-security>div>button{min-height:44px;width:100%}
+.sw-family-security>div>p{margin:0 0 10px}
+.sw-family-security>.sw-form{margin:0;padding:12px 0 0}

@@ -95,6 +95,10 @@ export function lockFamilyCompletion(principalId:string){
  completing.add(principalId);
  return ()=>{completing.delete(principalId)};
 }
+/** Called while the pending principal's completion lock is held. */
+export function invalidateFamilyDeviceLinks(principalId:string){
+ for(const [id,p] of requests)if(p.family&&p.owner?.id===principalId)requests.delete(id);
+}
 function accessKeyPair(id:string,secret:string){
  const p=find(id,secret);
  if(!p.owner||p.family?.method!=='access-key'||p.state!=='approved')throw Error('Access key invitation required');

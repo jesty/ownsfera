@@ -65,7 +65,7 @@ test('cancelled consent never posts, explicit errors displayed, and disabled end
  try{assert.deepEqual(buttonLabels(h.root),[]);assert.equal(h.root.findAllByType('section').length,0)}finally{await h.close()}
 });
 
-test('Family Access Key is the last card in Family and Profiles, never in Devices; personal key replacement stays in Devices',async()=>{
+test('Family Security Management is the last card in Family and Profiles, never in Devices; personal key replacement stays in Devices',async()=>{
  const previousFetch=globalThis.fetch,previousWindow=globalThis.window;
  const requests=[];
  let renderer;
@@ -82,14 +82,16 @@ test('Family Access Key is the last card in Family and Profiles, never in Device
  };
  try{
   await act(async()=>{renderer=create(React.createElement(Devices,{t:v=>v}));await tick()});
-  assert.equal(renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Access Key'),false);
+  assert.equal(renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Security Management'),false);
   assert.ok(renderer.root.findAllByType('a').some(n=>n.props.children==='Replace access key'));
   assert.ok(!requests.includes('/api/family-recovery/settings'));
   await act(async()=>renderer.unmount());
   requests.length=0;
   await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick();await tick()});
   const headings=renderer.root.findAllByType('h2').map(n=>n.props.children);
-  assert.equal(headings.at(-1),'Family Access Key');
+  assert.equal(headings.at(-1),'Family Security Management');
+  const security=renderer.root.findAllByType('section').find(n=>n.props.className?.includes('sw-family-security'));
+  const actions=security.findAllByType('button');assert.deepEqual(actions.map(b=>b.props.children),['Scan new family member QR Code','Disable family recovery','Authorize family recovery']);assert.ok(actions.every(b=>b.props.className==='sw-primary'));
   assert.ok(buttonLabels(renderer.root).includes('Scan new family member QR Code'));
   assert.ok(!renderer.root.findAllByType('a').some(a=>a.props.href==='/social/devices'));
   assert.ok(buttonLabels(renderer.root).includes('Disable family recovery'));
@@ -98,12 +100,14 @@ test('Family Access Key is the last card in Family and Profiles, never in Device
   await act(async()=>renderer.unmount());
   requests.length=0;state={...family,restricted:true};
   await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick()});
-  assert.ok(!renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Access Key'));
+  assert.ok(!renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Security Management'));
   assert.ok(!requests.includes('/api/family-recovery/settings'));
   await act(async()=>renderer.unmount());
   requests.length=0;state=family;globalThis.window.__VW_ACCESS_KEY_AUTH__=false;
   await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick()});
-  assert.ok(!renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Access Key'));
+  assert.ok(renderer.root.findAllByType('h2').some(n=>n.props.children==='Family Security Management'));
+  assert.ok(buttonLabels(renderer.root).includes('Scan new family member QR Code'));
+  assert.ok(!buttonLabels(renderer.root).includes('Authorize family recovery'));
   assert.ok(!requests.includes('/api/family-recovery/settings'));
  }finally{
   if(renderer)await act(async()=>renderer.unmount());
@@ -163,4 +167,33 @@ test('family scanner validates the QR, requires a pending member and fresh proof
   if(renderer)await act(async()=>renderer.unmount());
   globalThis.fetch=previousFetch;globalThis.window=previousWindow;globalThis.cancelAnimationFrame=previousCancel;
  }
+});
+
+test('Family & Profiles collapses creation forms, edits names and dates, and changes only pending enrollment methods',async()=>{
+ const previousFetch=globalThis.fetch,previousWindow=globalThis.window;
+ const requests=[];let proofs=0,renderer;
+ const state={instanceAdmin:true,restricted:false,profiles:[{id:'owner',name:'Primary'},{id:'profile',name:'Work',birthDate:'1990-01-01'}],family:{id:'family',name:'Family',role:'admin',members:[{id:'owner',name:'Primary',role:'admin',pending:false},{id:'pending',name:'Pending',role:'adult',pending:true,enrollmentMethod:'passkey',birthDate:'1990-01-01'},{id:'active',name:'Active',role:'adult',pending:false,birthDate:'1991-01-01'}]}};
+ globalThis.window={__VW_ACCESS_KEY_AUTH__:true,__VW_ACCOUNT_ID__:'owner',location:{origin:'https://example.test'},confirm:()=>true,SW_confirmSensitive:async()=>{proofs++}};
+ globalThis.fetch=async(url,options)=>{
+  if(url==='/api/family-recovery/settings')return Response.json({enabled:true,canEnable:true,canApprove:true});
+  if(options?.method==='POST')requests.push({url,body:JSON.parse(options.body)});
+  return Response.json(state);
+ };
+ try{
+  await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick();await tick()});
+  const root=renderer.root;
+  const click=async label=>{await act(async()=>{root.findAllByType('button').find(b=>b.props.children===label||b.props['aria-label']===label).props.onClick();await tick()})};
+  const form=()=>root.findByType('form');
+  const fill=async(name,date)=>{const [n,d]=form().findAllByType('input');await act(async()=>{n.props.onChange({target:{value:name}});d.props.onChange({target:{value:date}})})};
+  const submit=async()=>{await act(async()=>{form().props.onSubmit({preventDefault(){}});await tick()})};
+  assert.equal(root.findAllByType('form').length,0);
+  await click('New profile');await fill('Home','1990-01-01');await submit();assert.equal(root.findAllByType('form').length,0);
+  await click('Authorize new member');await fill('Invite','1992-01-01');await act(async()=>form().findByType('select').props.onChange({target:{value:'access-key'}}));await submit();assert.equal(root.findAllByType('form').length,0);
+  await click('Edit Work');await fill('Renamed','1993-01-01');await submit();
+  await click('Edit Pending');assert.equal(form().findByType('select').props.value,'passkey');await fill('Changed','1994-01-01');await act(async()=>form().findByType('select').props.onChange({target:{value:'access-key'}}));await submit();
+  await click('Edit Active');assert.equal(form().findAllByType('select').length,0);await fill('Active edited','1995-01-01');await submit();
+  await click('Edit Pending');await click('Cancel');assert.equal(root.findAllByType('form').length,0);
+  assert.equal(proofs,5);
+  assert.deepEqual(requests,[{url:'/api/family/profile',body:{name:'Home',birthDate:'1990-01-01'}},{url:'/api/family/invite',body:{name:'Invite',birthDate:'1992-01-01',enrollmentMethod:'access-key'}},{url:'/api/family/edit',body:{id:'profile',name:'Renamed',birthDate:'1993-01-01'}},{url:'/api/family/edit',body:{id:'pending',name:'Changed',birthDate:'1994-01-01',enrollmentMethod:'access-key'}},{url:'/api/family/edit',body:{id:'active',name:'Active edited',birthDate:'1995-01-01'}}]);
+ }finally{if(renderer)await act(async()=>renderer.unmount());globalThis.fetch=previousFetch;globalThis.window=previousWindow}
 });
