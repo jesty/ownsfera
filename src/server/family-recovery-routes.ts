@@ -72,6 +72,11 @@ export async function handleFamilyRecoveryRoutes(req:IncomingMessage,res:ServerR
   if(input.enabled&&!createAccessKeyRepository(database()).find(principal.id)){json(res,403,{error:'Access key required for family recovery'});return true}
   r.setEnabled(principal.id,input.enabled);json(res,200,{enabled:input.enabled});return true;
  }
- if(!r.approve(principal.id,input.username,input.code)){json(res,403,{error:'Invalid or expired recovery code'});return true}
+ const approval=r.approveDetailed(principal.id,input.username,input.code);
+ if(approval!=='approved'){
+  // Fixed diagnostic enum only: never log credentials, identifiers, codes or tokens.
+  console.warn('[family-recovery] approval rejected:',approval);
+  json(res,403,{error:'Invalid or expired recovery code'});return true
+ }
  json(res,200,{ok:true});return true;
 }

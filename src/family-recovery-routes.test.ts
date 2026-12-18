@@ -37,7 +37,7 @@ const families=await import('./family-store.js');
 const {createAccessKeyRepository}=await import('./modules/auth/access-key-repository.js');
 const {familyRecoveryPage}=await import('./server/family-recovery-page.js');
 const {Script}=await import('node:vm');
-test('family recovery HTTP authorization and one-use browser delivery',async()=>{
+test('family recovery HTTP authorization and one-use browser delivery',async(t)=>{
  families.claimFirstAccount(uid);families.makeFamily(uid,'Example');
  const member=families.inviteMember(uid,'Alice','adult','1990-01-01');families.finishFamilyPairing(member);
  const keys=createAccessKeyRepository(storage.database()),original=keys.enroll(member,'alice');assert.ok(original);
@@ -70,6 +70,14 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},managerCookie)).status,403);
  sessions.confirmSensitiveAction(member,user.sessionId);
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},memberCookie)).status,403);
+ const warnings=t.mock.method(console,'warn',()=>{});
+ sessions.confirmSensitiveAction(uid,manager.sessionId);
+ const bad=String((Number(pending.payload.code)+1)%100_000_000).padStart(8,'0');
+ const rejected=await call('approve','POST',{username:'alice',code:bad},managerCookie);
+ assert.equal(rejected.status,403);
+ assert.deepEqual(rejected.payload,{error:'Invalid or expired recovery code'});
+ assert.deepEqual(warnings.mock.calls.map(c=>c.arguments),[['[family-recovery] approval rejected:','no_matching_request']]);
+ warnings.mock.restore();
  sessions.confirmSensitiveAction(uid,manager.sessionId);
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},managerCookie)).status,200);
  assert.equal((await call('redeem','POST')).status,403);

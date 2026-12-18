@@ -483,3 +483,5 @@ Family creation now records the initial authentication method (passkey by defaul
 
 ### Family UI follow-up (PR #87)
 Family and Profiles includes a direct QR scanner for new pending family members, requiring fresh proof and same-instance QR validation. The add-device page localizes static copy, status, controls and errors in all supported languages. Family recovery UI clarifies prior opt-in and Access Key username; generic error behavior and the backend consent/security policy are unchanged.
+
+Family recovery approval diagnostics now log a fixed reason code after fresh authentication; no account or credential data is logged, and external error semantics and authorization rules are unchanged. A missing row may have already expired or been purged; see ACCOUNT_RECOVERY.md.

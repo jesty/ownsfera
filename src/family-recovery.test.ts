@@ -59,3 +59,32 @@ test('requests expire or cancel, a new browser cannot invalidate another browser
   assert.equal(recovery.status(null),'waiting');
  }finally{db.close()}
 });
+
+test('approval diagnostics distinguish eligibility, expiry, replay, rotation and attempt limits without changing approval behavior',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  const keys=createAccessKeyRepository(db);keys.enroll(member,'alice');
+  const recovery=createFamilyRecovery(db,secret,{lookup:u=>keys.findUsername(u),canManage:(m,id)=>m===manager&&id===member,reset:(id,generation)=>keys.rotate(id,generation)});
+  const approve=(code:string,now=1000,user='alice',actor=manager)=>recovery.approveDetailed(actor,user,code,now);
+  assert.equal(approve('bad'),'invalid_code_format');
+  assert.equal(approve('12345678',1000,'unknown'),'account_not_found_or_ineligible');
+  assert.equal(approve('12345678'),'recovery_not_enabled');
+  recovery.setEnabled(member,true);
+  const a=recovery.request('alice',undefined,1000);
+  assert.equal(approve(a.code,1001,'alice',member),'self_approval_forbidden');
+  assert.equal(approve(a.code,1001,'alice',stranger),'manager_not_authorized');
+  const bad=String((Number(a.code)+1)%100_000_000).padStart(8,'0');
+  assert.equal(approve(bad,1001),'no_matching_request');
+  assert.equal(approve(a.code,1002),'approved');
+  assert.equal(approve(a.code,1003),'already_approved');
+  const b=recovery.request('alice',undefined,1004);
+  assert.ok(keys.rotate(member,1));
+  assert.equal(approve(b.code,1005),'credential_changed');
+  const c=recovery.request('alice',undefined,1006);
+  assert.equal(approve(c.code,1007),'approved');
+  assert.equal(approve(c.code,1008),'attempt_limit_reached');
+  const d=recovery.request('alice',undefined,2_000_000);
+  assert.equal(approve(d.code,2_900_000),'request_expired');
+  assert.equal(approve(d.code,2_900_001),'no_matching_request');
+ }finally{db.close()}
+});

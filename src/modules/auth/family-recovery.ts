@@ -5,6 +5,7 @@ const REQUEST_TTL=15*60_000,APPROVED_TTL=5*60_000,MAX_PENDING=4096,MAX_ATTEMPTS=
 const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
 const validToken=(token:unknown):token is string=>typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token)&&Buffer.from(token,'base64url').toString('base64url')===token;
 type RequestRow={token:string;target:string;generation:number;expires:number;approved_by:string|null;approved_until:number|null};
+export type FamilyRecoveryApproval='approved'|'invalid_code_format'|'account_not_found_or_ineligible'|'recovery_not_enabled'|'self_approval_forbidden'|'manager_not_authorized'|'attempt_limit_reached'|'no_matching_request'|'request_expired'|'already_approved'|'credential_changed'|'request_unavailable';
 export type FamilyRecoveryPolicy={
  lookup(username:unknown):AccessKeyAccount|null;
  canManage(manager:string,target:string):boolean;
@@ -24,6 +25,28 @@ export function createFamilyRecovery(db:DatabaseSync,secret:string,policy:Family
  const clean=(now:number)=>{db.prepare('DELETE FROM family_recovery_requests WHERE expires<=? OR (approved_until IS NOT NULL AND approved_until<=?)').run(now,now);db.prepare('DELETE FROM family_recovery_attempts WHERE until<=?').run(now)};
  const atomic=<T>(fn:()=>T):T=>{if(db.isTransaction)return fn();db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}};
  const row=(token:string)=>db.prepare('SELECT token,target,generation,expires,approved_by,approved_until FROM family_recovery_requests WHERE token=?').get(digest(token)) as RequestRow|undefined;
+ function approveDetailed(manager:string,username:unknown,code:unknown,now=Date.now()):FamilyRecoveryApproval{
+  if(typeof code!=='string'||!/^\d{8}$/.test(code))return 'invalid_code_format';
+  return atomic(()=>{
+   const account=policy.lookup(username);
+   // Inspect only an eligible account's matching request before cleanup, so
+   // an expired row can be distinguished from an absent/previously purged row.
+   const rejection=!account?'account_not_found_or_ineligible':!opted(account.principalId)?'recovery_not_enabled':manager===account.principalId?'self_approval_forbidden':!policy.canManage(manager,account.principalId)?'manager_not_authorized':null;
+   const pending=account&&!rejection?db.prepare('SELECT generation,expires,approved_by,approved_until FROM family_recovery_requests WHERE target=? AND code=?').get(account.principalId,codeDigest(account.principalId,code)) as Pick<RequestRow,'generation'|'expires'|'approved_by'|'approved_until'>|undefined:undefined;
+   clean(now);
+   if(rejection||!account)return rejection??'account_not_found_or_ineligible';
+   const target=account.principalId;
+   const attempt=db.prepare('SELECT attempts FROM family_recovery_attempts WHERE manager=? AND target=?').get(manager,target);
+   if(Number(attempt?.attempts??0)>=MAX_ATTEMPTS)return 'attempt_limit_reached';
+   db.prepare('INSERT INTO family_recovery_attempts VALUES(?,?,?,1) ON CONFLICT(manager,target) DO UPDATE SET attempts=attempts+1').run(manager,target,now+REQUEST_TTL);
+   if(!pending)return 'no_matching_request';
+   if(pending.expires<=now||(pending.approved_until!==null&&pending.approved_until<=now))return 'request_expired';
+   if(pending.approved_by!==null)return 'already_approved';
+   if(pending.generation!==account.generation)return 'credential_changed';
+   const updated=db.prepare('UPDATE family_recovery_requests SET approved_by=?,approved_until=min(expires,?) WHERE target=? AND code=? AND generation=? AND approved_by IS NULL AND expires>?').run(manager,now+APPROVED_TTL,target,codeDigest(target,code),account.generation,now);
+   return updated.changes===1?'approved':'request_unavailable';
+  });
+ }
  return {
   enabled:opted,
   // Caller requires a fresh proof from the member, never from their manager.
@@ -42,19 +65,8 @@ export function createFamilyRecovery(db:DatabaseSync,secret:string,policy:Family
    });
    return {token,code,expires:now+REQUEST_TTL};
   },
-  approve(manager:string,username:unknown,code:unknown,now=Date.now()){
-   if(typeof code!=='string'||!/^\d{8}$/.test(code))return false;
-   return atomic(()=>{
-    clean(now);
-    const account=policy.lookup(username);
-    if(!account||!opted(account.principalId)||manager===account.principalId||!policy.canManage(manager,account.principalId))return false;
-    const target=account.principalId;
-    const attempt=db.prepare('SELECT attempts FROM family_recovery_attempts WHERE manager=? AND target=?').get(manager,target);
-    if(Number(attempt?.attempts??0)>=MAX_ATTEMPTS)return false;
-    db.prepare('INSERT INTO family_recovery_attempts VALUES(?,?,?,1) ON CONFLICT(manager,target) DO UPDATE SET attempts=attempts+1').run(manager,target,now+REQUEST_TTL);
-    return db.prepare('UPDATE family_recovery_requests SET approved_by=?,approved_until=min(expires,?) WHERE target=? AND code=? AND generation=? AND approved_by IS NULL AND expires>?').run(manager,now+APPROVED_TTL,target,codeDigest(target,code),account.generation,now).changes===1;
-   });
-  },
+  approveDetailed,
+  approve(manager:string,username:unknown,code:unknown,now=Date.now()){return approveDetailed(manager,username,code,now)==='approved'},
   status(token:unknown,now=Date.now()){
    if(!validToken(token))return 'waiting';
    const request=row(token);
