@@ -8,7 +8,7 @@ function multipart(fields:Record<string,string>,file?:{name:string;type:string;b
  const form=new FormData();
  for(const [key,value] of Object.entries(fields))form.set(key,value);
  if(file)form.set('file',new Blob([new Uint8Array(file.bytes)],{type:file.type}),file.name);
- return new Request('https://secondwatch.example/share-target',{method:'POST',body:form});
+ return new Request('https://ownsfera.example/share-target',{method:'POST',body:form});
 }
 async function asMessage(request:Request):Promise<IncomingMessage>{
  const body=Buffer.from(await request.arrayBuffer());

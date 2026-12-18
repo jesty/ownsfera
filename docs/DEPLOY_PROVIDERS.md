@@ -28,7 +28,7 @@ Import the public GitHub repository as a Docker Compose application. Use compose
 
 ## Fly.io
 
-Clone the repository and run fly launch --no-deploy. Choose a unique application name and review fly.toml. Set a stable secret using fly secrets set SESSION_SECRET="$(openssl rand -hex 32)". Verify a persistent volume named secondwatch_data exists in the configured region (create it if launch did not provision it), then fly deploy --ha=false. Verify exactly one Machine, attached volume and HTTPS. The default fly.dev origin is inferred automatically; set PUBLIC_URL explicitly for a custom domain. Automatic stopping is disabled to keep scans running.
+Clone the repository and run fly launch --no-deploy. Choose a unique application name and review fly.toml. Set a stable secret using fly secrets set SESSION_SECRET="$(openssl rand -hex 32)". Verify a persistent volume named ownsfera_data exists in the configured region (create it if launch did not provision it), then fly deploy --ha=false. Verify exactly one Machine, attached volume and HTTPS. The default fly.dev origin is inferred automatically; set PUBLIC_URL explicitly for a custom domain. Automatic stopping is disabled to keep scans running.
 
 ## Koyeb
 

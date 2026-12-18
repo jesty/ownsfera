@@ -70,9 +70,9 @@ ownsfera uses one personal feed with passkey (FIDO2/WebAuthn) sign-up and sign-i
    - Google: `${PUBLIC_URL}/auth/google/callback` (configure OAuth web application in Google Cloud Console).
    - Facebook: `${PUBLIC_URL}/auth/facebook/callback` (configure Facebook Login for Web and valid OAuth redirect URI in Meta Developers).
 5. Provide a strong stable `SESSION_SECRET` via a secret manager, not git.
-6. In production point `WATCH_DATA_DIR` to a mounted persistent directory. The previous name `VINTED_WATCH_DATA_DIR` continues to work for existing installations, but new installations should use `WATCH_DATA_DIR`. Never run multiple independent app instances sharing the same JSON files. This is a **single-process** scanner.
+6. In production point `WATCH_DATA_DIR` to a mounted persistent directory. Never run multiple independent app instances sharing the same JSON files. This is a **single-process** scanner.
 
-If neither OAuth nor a complete PUBLIC_URL/SESSION_SECRET pair is configured, login is entirely bypassed. Guest access is deliberately localhost-only by default: deploying it publicly without auth would expose everyone’s searches and administrative actions. For mobile/remote use, configure passkeys and HTTPS. An explicit `VINTED_WATCH_ALLOW_GUEST_REMOTE=1` override exists solely for a trusted private network (e.g. behind Tailscale). The app only enables configured identity providers otherwise. Accounts are identified by their provider-specific stable subject; different Google and Facebook identities are **not linked** automatically.
+If neither OAuth nor a complete PUBLIC_URL/SESSION_SECRET pair is configured, login is entirely bypassed. Guest access is deliberately localhost-only by default: deploying it publicly without auth would expose everyone’s searches and administrative actions. For mobile/remote use, configure passkeys and HTTPS. An explicit `OWNSFERA_ALLOW_GUEST_REMOTE=1` override exists solely for a trusted private network (e.g. behind Tailscale). The app only enables configured identity providers otherwise. Accounts are identified by their provider-specific stable subject; different Google and Facebook identities are **not linked** automatically.
 
 ## Access key and family-assisted recovery
 
@@ -160,7 +160,7 @@ All app files are tracked except those listed in `.gitignore`.
 After creating an empty **private** repository on GitHub, push it with:
 
 ```bash
-git remote add origin https://github.com/YOUR_USERNAME/vinted-watch.git
+git remote add origin https://github.com/YOUR_USERNAME/ownsfera.git
 git push -u origin main
 ```
 
@@ -184,7 +184,7 @@ Do not create a new volume expecting Railway to migrate data from an old contain
 
 ## Branding and install icons
 
-`web/icon.svg` is the canonical ownsfera logo (white magnifying glass with clock hands, no star). The header, favicon and sign-in page use it. `/secondwatch-192.png` and `/secondwatch-512.png` are rendered as PNG from the same SVG at server startup using `@resvg/resvg-js`. The PWA manifest and Apple touch icon point at the new endpoints. After updating the PWA, an already installed home-screen shortcut may need to be removed and reinstalled to refresh its OS-managed icon.
+`web/icon.svg` is the canonical ownsfera logo (white magnifying glass with clock hands, no star). The header, favicon and sign-in page use it. `/icon-192.png` and `/icon-512.png` are rendered as PNG from the same SVG at server startup using `@resvg/resvg-js`. The PWA manifest and Apple touch icon point at the new endpoints. After updating the PWA, an already installed home-screen shortcut may need to be removed and reinstalled to refresh its OS-managed icon.
 
 The repository and environment variable names remain unchanged intentionally, so existing saved searches, OAuth identities, volumes, localStorage and share targets continue to work after the rebrand.
 
@@ -217,16 +217,21 @@ Defaults for the 500 MB Railway volume and 1 GB RAM instance: `IMAGE_CACHE_MB=15
 
 ## ownsfera rebranding (2026-12-01)
 
-The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository is to be renamed to `jesty/ownsfera` after the rebrand is merged. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials, database filename, browser storage keys and federation protocol identifiers must remain compatible. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
+The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository is `jesty/ownsfera`. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials and federation signing identities must remain compatible; the database and browser preference identifiers use the ownsfera brand; the public instance discovery URL is now `/.well-known/ownsfera.json` without an alias. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
 
 ### Interactions
 
 See [Cross-server security and federation](docs/FEDERATION.md) for the signed interaction protocol, trust model, operational requirements and intentional absence of federated follows.
 
-Ownsfera publications (posts and stories) support one authenticated reaction per actor, including Like and five emoji. RSS and Atom advertise `secondwatch:reactions`, JSON Feed uses `_secondwatch_reactions`. Public reaction endpoints expose counts; writes require local authentication or a signed ownsfera instance envelope. The model exposes ActivityStreams Like/EmojiReact representations, not full ActivityPub. Interactions settings apply globally and per publication. Notifications are stored in SQLite and marked read per profile.
+Ownsfera publications (posts and stories) support one authenticated reaction per actor, including Like and five emoji. RSS and Atom advertise `ownsfera:reactions`, JSON Feed uses `_ownsfera_reactions`. Public reaction endpoints expose counts; writes require local authentication or a signed ownsfera instance envelope. The model exposes ActivityStreams Like/EmojiReact representations, not full ActivityPub. Interactions settings apply globally and per publication. Notifications are stored in SQLite and marked read per profile.
 
 ### Video preparation
 
 Video originals up to 60 MB are normalized to H.264/AAC MP4 before publication. Stories longer than 30 seconds require confirmation before physical trimming. Output stays within 15 MB; ordinary posts are not trimmed to story length, but have a bounded five-minute processing limit. FFmpeg and ffprobe must be installed for non-Docker installations. Conversion is serialized and temporary inputs are removed. Abandoned prepared uploads remain private and follow the existing orphan cleanup policy.
 
 Family and Profiles collapses the creation forms and edits the display name and birth date of owned additional profiles or administrator-managed family members with fresh proof. A pending member's enrollment method can change only before any credential is registered; stale QR grants are invalidated while holding the completion lock. Already active accounts keep their existing credentials and login username. The final Family Security Management card contains the new-family QR scanner first, followed by eligible recovery controls.
+
+### Upgrade to the ownsfera identifiers
+Existing installations must back up their storage and stop all application processes before changing the SQLite filename and deployment volume configuration. Use the existing data directory with `WATCH_DATA_DIR`; preserve the public URL, secrets and account identifiers. The revised federation discovery and feed extensions require peers to upgrade together. Browser preferences may need to be set again. Never create a new empty volume for an existing account.
+
+For an older self-hosted installation: stop every replica and back up the mounted volume, checkpoint the previous SQLite database with `PRAGMA wal_checkpoint(TRUNCATE)` and check `PRAGMA integrity_check` before renaming `secondwatch.db` to `ownsfera.db` in the same data directory. Do not copy or rename an active WAL database. Keep the existing volume mounted (or explicitly transfer its contents offline); do not allow Docker Compose to initialize a replacement empty volume. Reconfigure older environment variable names to the current names before starting. Keep the original backup until credentials and profile data have been verified.

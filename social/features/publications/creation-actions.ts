@@ -10,11 +10,11 @@ export function publicationCreationActions({draft,nav,setSharePost,setError,setA
   const post:SharePost={title:entry.title.trim()||t('Post'),url,image:entry.image&&!entry.image.startsWith('/api/images/')?shareUrl(entry.image,location.origin):null};
   setSharePost(post);
  };
- const shareOnSecondWatch=(post:SharePost,kind:'post'|'story')=>{setSharePost(null);setKind(kind);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle((/^\/social\/u\/[a-f0-9]{40}\/post\/[a-f0-9-]{36}$/.test(new URL(post.url).pathname)?'':post.title.slice(0,120)));setContent('');setFile(null);setLink(post.url);setAlreadyFollowingNotice(false);setError('');nav('/social/create')};
+ const shareOnOwnsfera=(post:SharePost,kind:'post'|'story')=>{setSharePost(null);setKind(kind);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle((/^\/social\/u\/[a-f0-9]{40}\/post\/[a-f0-9-]{36}$/.test(new URL(post.url).pathname)?'':post.title.slice(0,120)));setContent('');setFile(null);setLink(post.url);setAlreadyFollowingNotice(false);setError('');nav('/social/create')};
  const startPost=(type:'post'|'story')=>{setFile(null);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent('');setLink('');setKind(type);nav('/social/create')};
 
 
  const captureMedia=(type:'post'|'story',media:File)=>{setKind(type);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent('');setLink('');setFile(media);nav('/social/create')};
  const createFromChoice=(choice:{note:string;url:string},kind:'post'|'story'='post')=>{setKind(kind);setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent(choice.note);setFile(null);setLink(choice.url);clearFollowChoice();nav('/social/create')};
- return {openShare,shareOnSecondWatch,startPost,captureMedia,createFromChoice};
+ return {openShare,shareOnOwnsfera,startPost,captureMedia,createFromChoice};
 }

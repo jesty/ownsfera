@@ -5,7 +5,7 @@ import {api,watchApi} from '../social/api/client.js';
 test('frontend API preserves endpoint, selected profile, method and JSON body',async t=>{
  t.mock.method(globalThis,'fetch',async(input:unknown,init:RequestInit)=>{
   assert.equal(input,'/api/social/posts');assert.equal(init.method,'POST');
-  assert.deepEqual(init.headers,{'Content-Type':'application/json','X-SecondWatch-Profile':'selected-profile'});
+  assert.deepEqual(init.headers,{'Content-Type':'application/json','X-Ownsfera-Profile':'selected-profile'});
   assert.equal(init.body,'{"text":"Hello"}');return new Response('{"ok":true}');
  });
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'window');
@@ -16,7 +16,7 @@ test('frontend API preserves endpoint, selected profile, method and JSON body',a
 test('watch API defaults to GET and omits body without selected profile',async t=>{
  t.mock.method(globalThis,'fetch',async(input:unknown,init:RequestInit)=>{
   assert.equal(input,'/api/watches');assert.equal(init.method,'GET');assert.equal(init.body,undefined);
-  assert.deepEqual(init.headers,{'Content-Type':'application/json','X-SecondWatch-Profile':''});
+  assert.deepEqual(init.headers,{'Content-Type':'application/json','X-Ownsfera-Profile':''});
   return new Response('[]');
  });
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'window');

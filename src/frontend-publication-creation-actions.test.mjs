@@ -22,7 +22,7 @@ test('sharing actions preserve URL checks, private media protection and native p
  const {events,actions}=fixture();await actions.openShare({title:'Invalid',link:'javascript:alert(1)'});assert.deepEqual(events,[['error','No shareable link']]);
  events.length=0;await actions.openShare({title:'  ',link:'https://example.org/post',image:'/api/images/private.jpg'});assert.deepEqual(events,[['share',{title:'Post',url:'https://example.org/post',image:null}]]);
  events.length=0;await actions.openShare({title:'Example',link:'https://example.org/post',image:'https://example.org/photo.jpg'});assert.equal(events[0][1].image,'https://example.org/photo.jpg');
- events.length=0;const url='https://instance.example/social/u/'+'a'.repeat(40)+'/post/12345678-1234-1234-1234-123456789012';actions.shareOnSecondWatch({title:'Native',url},'story');assert.ok(events.some(e=>e[0]==='setTitle'&&e[1]===''));assert.deepEqual(events.slice(-3),[['notice',false],['error',''],['nav','/social/create']]);
- events.length=0;actions.shareOnSecondWatch({title:'x'.repeat(150),url:'https://example.org/post'},'post');assert.equal(events.find(e=>e[0]==='setTitle')[1].length,120);
+ events.length=0;const url='https://instance.example/social/u/'+'a'.repeat(40)+'/post/12345678-1234-1234-1234-123456789012';actions.shareOnOwnsfera({title:'Native',url},'story');assert.ok(events.some(e=>e[0]==='setTitle'&&e[1]===''));assert.deepEqual(events.slice(-3),[['notice',false],['error',''],['nav','/social/create']]);
+ events.length=0;actions.shareOnOwnsfera({title:'x'.repeat(150),url:'https://example.org/post'},'post');assert.equal(events.find(e=>e[0]==='setTitle')[1].length,120);
  }finally{if(previousWindow)Object.defineProperty(globalThis,'window',previousWindow);else Reflect.deleteProperty(globalThis,'window');if(previous)Object.defineProperty(globalThis,'location',previous);else Reflect.deleteProperty(globalThis,'location')}
 });

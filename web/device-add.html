@@ -12,11 +12,11 @@ button:disabled{opacity:.55;cursor:not-allowed}button.secondary{background:var(-
 #seconds{font-size:19px;font-weight:700;color:var(--accent)}#alert{border-radius:10px;background:#f3e7d4;border:1px solid #d5ac6c;padding:12px;margin:10px 0;color:#583b0e}
 #status{border-radius:10px;background:var(--back);padding:11px;margin:12px 0}#error{border-radius:10px;background:#ffe8eb;color:#8f1833;padding:11px;margin:10px 0}
 [hidden]{display:none!important}
-:root[data-secondwatch-theme="dark"]{color-scheme:dark;--surface:#241c31;--back:#15101d;--text:#f2ecfc;--secondary:#baaeca;--stroke:#453753;--accent:#b79aff}
-:root[data-secondwatch-theme="dark"] #alert{background:#46341b;color:#ffe4b2;border-color:#96733d}
-:root[data-secondwatch-theme="dark"] #error{background:#452632;color:#ffb6c4}
+:root[data-ownsfera-theme="dark"]{color-scheme:dark;--surface:#241c31;--back:#15101d;--text:#f2ecfc;--secondary:#baaeca;--stroke:#453753;--accent:#b79aff}
+:root[data-ownsfera-theme="dark"] #alert{background:#46341b;color:#ffe4b2;border-color:#96733d}
+:root[data-ownsfera-theme="dark"] #error{background:#452632;color:#ffb6c4}
 </style>
-<script>try{let theme=localStorage.getItem('secondwatch-theme')??localStorage.getItem('secondwatch-feed-theme');if(theme==='dark'||(theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.secondwatchTheme='dark'}catch{}</script>
+<script>try{let theme=localStorage.getItem('ownsfera-theme');if(theme==='dark'||(theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.ownsferaTheme='dark'}catch{}</script>
 <script src="/i18n.js"></script><script defer src="/device-link.js"></script>
 </head><body><main>
 <header><strong>ownsfera</strong><a href="/">← Back to login</a></header>

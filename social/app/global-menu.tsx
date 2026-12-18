@@ -16,7 +16,7 @@ export function GlobalMenu({globalMenuRef,ownProfiles,nav,openBookmarks,darkMode
      </label>
      {!window.__VW_DEMO__&&!window.__VW_RESTRICTED__&&<button onClick={()=>nav('/social/devices')}><svg className="sw-ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="5"/><path d="m12 11 8-8 2 2-3 3 2 2-3 3-2-2-3 3"/></svg> {t('Devices')}</button>}
      <label className="sw-menu-lang">{t('Language')}
-      <select value={window.SW_I18N?.lang||'en'} onChange={e=>{try{localStorage.setItem('secondwatch-language',e.target.value)}catch{}window.location.reload()}}>
+      <select value={window.SW_I18N?.lang||'en'} onChange={e=>{try{localStorage.setItem('ownsfera-language',e.target.value)}catch{}window.location.reload()}}>
        <option value="en">English</option><option value="it">Italiano</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option>
       </select>
      </label>

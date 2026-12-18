@@ -17,6 +17,7 @@ export type Author={profile:string;name:string;avatar?:string};
 export type Intent={issuer:string;audience:string;post:string;operation:'add'|'delete';author:Author;text:string;comment:string;issued:number;nonce:string;profileKeyId?:string};
 export type Envelope={intent:Intent;signature:string;profileSignature?:string};
 export const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
+export const INSTANCE_DISCOVERY_PATH='/.well-known/ownsfera.json';
 export const origin=()=>new URL(process.env.PUBLIC_URL||'http://localhost:3000').origin;
 const dir=()=>join(ROOT,'shared');
 const path=()=>join(dir(),'comment-federation-key.json');
@@ -30,7 +31,7 @@ export function instanceKeys(){
  const temp=path()+'.'+randomUUID()+'.tmp';try{writeFileSync(temp,JSON.stringify(keys),{mode:0o600,flag:'wx'});try{linkSync(temp,path());cached=keys}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;cached=JSON.parse(readFileSync(path(),'utf8'))}}finally{try{unlinkSync(temp)}catch{}}
  return cached!;
 }
-export function blocked(issuer:string){return (process.env.SECONDWATCH_BLOCKED_INSTANCES||'').split(',').some(s=>s.trim().toLowerCase()===issuer.toLowerCase()||s.trim().toLowerCase()===new URL(issuer).hostname.toLowerCase())}
+export function blocked(issuer:string){return (process.env.OWNSFERA_BLOCKED_INSTANCES||'').split(',').some(s=>s.trim().toLowerCase()===issuer.toLowerCase()||s.trim().toLowerCase()===new URL(issuer).hostname.toLowerCase())}
 export function canonicalPost(value:string){const u=new URL(value);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||!/^\/social\/u\/[a-f0-9]{40}\/post\/[a-f0-9-]{36}$/.test(u.pathname))throw Error('Invalid publication URL');return u.href}
 export function commentEndpoint(post:string){return canonicalPost(post)+'/comments'}
 export function authorValid(a:Author,issuer:string){if(!a||typeof a.profile!=='string'||typeof a.name!=='string'||!a.name.trim()||a.name.length>100)return false;try{const u=new URL(a.profile);return u.origin===issuer&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/social\/u\/[a-f0-9]{40}\/$/.test(u.pathname)}catch{return false}}
@@ -52,7 +53,7 @@ export async function remoteJson(url:string,body?:unknown):Promise<any>{
 async function issuerIdentity(issuer:string){
  if(issuer===origin())return {publicKey:instanceKeys().publicKey,profileKeys:true};
  const cached=remoteKeys.get(issuer);if(cached)return cached;
- const d=await remoteJson(issuer+'/.well-known/secondwatch.json');
+ const d=await remoteJson(issuer+INSTANCE_DISCOVERY_PATH);
  if(d?.origin!==issuer||d?.version!==1||typeof d.publicKey!=='string'||d.publicKey.length>512||createPublicKey(d.publicKey).asymmetricKeyType!=='ed25519')throw Error('Invalid instance identity');
  const value={publicKey:d.publicKey,profileKeys:d.profileKeys===true};remoteKeys.set(issuer,value);return value;
 }

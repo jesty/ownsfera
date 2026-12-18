@@ -2,9 +2,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const root = process.env.WATCH_DATA_DIR || process.env.VINTED_WATCH_DATA_DIR ||
+const root = process.env.WATCH_DATA_DIR ||
   process.env.RAILWAY_VOLUME_MOUNT_PATH || join(homedir(), '.vinted-ink-monitor');
-const path = process.argv[2] || join(root, 'secondwatch.db');
+const path = process.argv[2] || join(root, 'ownsfera.db');
 
 try {
   const db = new DatabaseSync(path, { readOnly: true });

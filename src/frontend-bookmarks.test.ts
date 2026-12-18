@@ -10,7 +10,7 @@ test('bookmark service saves, removes and reloads without confusing kinds',async
  const calls:{url:string;method:string;body:unknown}[]=[];
  let records=[saved];
  t.mock.method(globalThis,'fetch',async(input:unknown,init:RequestInit)=>{
-  assert.equal((init.headers as Record<string,string>)['X-SecondWatch-Profile'],'profile');
+  assert.equal((init.headers as Record<string,string>)['X-Ownsfera-Profile'],'profile');
   calls.push({url:String(input),method:init.method||'GET',body:init.body});
   if(init.method==='DELETE')records=[];
   if(init.method==='POST')records=[saved];

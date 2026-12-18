@@ -39,7 +39,7 @@ export async function handleSources(req:IncomingMessage,res:ServerResponse,url:U
     await assertPublicUrl(source.url);
     const fetchResult=await externalItems(source,false);if(fetchResult.error)throw Error(fetchResult.error);source.ownsfera=!!fetchResult.ownsfera;
    }
-   const requestedName=clean(input.name,100);const customName=requestedName&&!(source.type==='user'&&(['ownsfera author','SecondWatch author'].includes(requestedName)||requestedName===source.name));source.customName=Boolean(customName);source.name=customName?requestedName:source.name;source.handle=source.type==='user'?source.handle:source.name;source.bio=clean(input.bio,500)||source.bio;
+   const requestedName=clean(input.name,100);const customName=requestedName&&!(source.type==='user'&&(requestedName==='ownsfera author'||requestedName===source.name));source.customName=Boolean(customName);source.name=customName?requestedName:source.name;source.handle=source.type==='user'?source.handle:source.name;source.bio=clean(input.bio,500)||source.bio;
    Object.assign(source,normalizeRssSource(source));
    await mutate(id,identity,user=>{if(user.sources.some(s=>s.url===source.url))throw Error('Already following this feed');user.sources.push(source);if(user.sources.length>(DEMO?DEMO_MAX_SOURCES:100))throw Error('Too many followed sources')},false);
    enableNewPushSource(id,'source:'+source.slug);send(res,201,{source});return true;

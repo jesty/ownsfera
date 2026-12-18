@@ -5,8 +5,8 @@
  const android=/Android/i.test(ua);
  if(!apple&&!android)return;
  const display=matchMedia('(display-mode: standalone)');
- const installedKey='secondwatch-pwa-installed';
- const dismissKey='secondwatch-pwa-install-dismissed';
+ const installedKey='ownsfera-pwa-installed';
+ const dismissKey='ownsfera-pwa-install-dismissed';
  const read=key=>{try{return localStorage.getItem(key)}catch{return null}};
  const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
  const installed=()=>display.matches||navigator.standalone===true||read(installedKey)==='1';

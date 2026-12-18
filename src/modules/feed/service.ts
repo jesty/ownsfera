@@ -20,7 +20,7 @@ export async function feedsFor(user:SocialUser,id?:string):Promise<Feed[]>{
    const match=/\/social\/u\/([a-f0-9]{40})\//.exec(source.url);
    if(!match)return {...source,items:[],error:'Invalid profile'};
    const otherId='u_'+match[1];const other=await load(otherId);
-   return {...source,name:source.customName&&!['ownsfera author','SecondWatch author'].includes(source.name)?source.name:other.profile.nick,handle:other.profile.nick,bio:other.profile.bio,avatar:other.profile.avatar,authorProfile:{nick:other.profile.nick,displayName:other.profile.displayName,link:other.profile.link,avatar:other.profile.avatar,followers:followersOf(otherId)?.size||0,following:followingOf(otherId)?.size||0},items:postItems(otherId,other).slice(0,40),checkedAt:new Date().toISOString()};
+   return {...source,name:source.customName&&source.name!=='ownsfera author'?source.name:other.profile.nick,handle:other.profile.nick,bio:other.profile.bio,avatar:other.profile.avatar,authorProfile:{nick:other.profile.nick,displayName:other.profile.displayName,link:other.profile.link,avatar:other.profile.avatar,followers:followersOf(otherId)?.size||0,following:followingOf(otherId)?.size||0},items:postItems(otherId,other).slice(0,40),checkedAt:new Date().toISOString()};
   }
   const result=await externalItems(source);const ownsfera=result.ownsfera??source.ownsfera??false;return {...source,...result,ownsfera,items:withArticleImages(result.items.filter(i=>!id||!urlBlocked(id,i.link,i.externalUrl))),...(ownsfera||result.items.some(i=>i.commentsUrl)?{type:'user' as const}:{})};
  }catch(error){return {...source,items:[],error:error instanceof Error?error.message:'Source unavailable'};}}));

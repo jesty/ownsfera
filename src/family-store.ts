@@ -53,7 +53,7 @@ export function inviteMember(actor:string,value:unknown,role:unknown,birthDate:u
  save({...s,...next,names:{...s.names,[principal]:display},pending:[...s.pending,principal],enrollmentMethods:{...s.enrollmentMethods,[principal]:method},birthDates:{...s.birthDates,[principal]:dob}});return principal;
 }
 export function pairingPrincipal(actor:string,target:unknown):{id:string;name:string;enrollmentMethod?:EnrollmentMethod}{
- const s=load();if(target===undefined||target===actor)return {id:actor,name:s.names[actor]||'SecondWatch user'};
+ const s=load();if(target===undefined||target===actor)return {id:actor,name:s.names[actor]||'ownsfera user'};
  if(typeof target!=='string'||actor!==s.instanceAdmin||!s.pending.includes(target)||!s.families.some(f=>f.members.some(m=>m.principalId===actor&&m.role==='admin')&&f.members.some(m=>m.principalId===target)))throw Error('Account pairing not authorized');
  return {id:target,name:s.names[target]||'Family member',enrollmentMethod:s.enrollmentMethods?.[target]??'passkey'};
 }

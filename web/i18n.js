@@ -215,7 +215,7 @@ rows.push(["← Back to login","← Torna all’accesso","← Retour à la conne
 ["Authentication method cannot change after credential registration","Il metodo di autenticazione non può cambiare dopo la registrazione delle credenziali","La méthode d’authentification ne peut plus être modifiée après l’enregistrement des identifiants","El método de autenticación no puede cambiar tras registrar las credenciales","O método de autenticação não pode ser alterado após o registo das credenciais"],
 ["Profile change not authorized","Modifica del profilo non autorizzata","Modification du profil non autorisée","Modificación del perfil no autorizada","Alteração do perfil não autorizada"]);
 const catalogue=Object.fromEntries(languages.map((lang,i)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[i]??row[0]]))]));
-const key='secondwatch-language';
+const key='ownsfera-language';
 const valid=s=>languages.includes(s)?s:null;
 const browserLanguage=()=>valid((navigator.languages||[navigator.language||'en']).map(s=>s.toLowerCase().split('-')[0]).find(s=>valid(s)))||'en';
 let lang;try{lang=valid(localStorage.getItem(key))||browserLanguage()}catch{lang=browserLanguage()}

@@ -4,8 +4,8 @@ import type {SocialState} from '../../model/types';
 import type {PushSettings} from '../../push-settings';
 type Args={activeFeed:string|null;filter:{feed:boolean;auction:boolean};baseline:RefObject<Set<string>|null>;scrollingPages:RefObject<boolean>;setNewPosts:(n:number)=>void;setState:Dispatch<SetStateAction<SocialState|null>>;setNotificationUnread:(n:number|null)=>void;setNick:(v:string)=>void;setBio:(v:string)=>void;setHomepage:(v:string)=>void;setOffline:(v:boolean)=>void;setError:(v:string)=>void;setLoading:(v:boolean)=>void;setPushSettings:(v:PushSettings)=>void;page:string;working:boolean};
 export function useSocialSession({activeFeed,filter,baseline,scrollingPages,setNewPosts,setState,setNotificationUnread,setNick,setBio,setHomepage,setOffline,setError,setLoading,setPushSettings,page,working}:Args){
- const clearPrivateCache=()=>{try{for(const key of Object.keys(localStorage))if(key.startsWith('secondwatch-social-preview-'))localStorage.removeItem(key)}catch{}};
- const cacheKey='secondwatch-social-preview-'+(window.__VW_ACCOUNT_ID__||'anonymous');
+ const clearPrivateCache=()=>{try{for(const key of Object.keys(localStorage))if(key.startsWith('ownsfera-social-preview-'))localStorage.removeItem(key)}catch{}};
+ const cacheKey='ownsfera-social-preview-'+(window.__VW_ACCOUNT_ID__||'anonymous');
  useEffect(()=>{clearPrivateCache()},[]);
  const refreshVersion=useRef(0);const sessionSeen=useRef(new Set<string>());
  const reload=useCallback(async(background=false)=>{

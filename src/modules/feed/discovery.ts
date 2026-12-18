@@ -142,7 +142,7 @@ export function sourceFromUrl(input:unknown):Source{
   throw Error('This Amazon Music link does not expose a public podcast RSS feed. Paste the original podcast RSS instead.');
  }
  const own=publicBase();
- if(u.origin!==own.origin&&/^\/social\/u\/[a-f0-9]{40}(?:\/(?:rss\.xml|atom\.xml|index\.html)?)?\/?$/.test(path)){const profile=path.match(/^\/social\/u\/[a-f0-9]{40}/)![0];const url=new URL(profile+'/rss.xml',u.origin).href;return {slug:'rss-'+createHash('sha256').update(url).digest('hex').slice(0,14),name:u.hostname,handle:u.hostname,bio:'SecondWatch',url,type:'rss'}}
+ if(u.origin!==own.origin&&/^\/social\/u\/[a-f0-9]{40}(?:\/(?:rss\.xml|atom\.xml|index\.html)?)?\/?$/.test(path)){const profile=path.match(/^\/social\/u\/[a-f0-9]{40}/)![0];const url=new URL(profile+'/rss.xml',u.origin).href;return {slug:'rss-'+createHash('sha256').update(url).digest('hex').slice(0,14),name:u.hostname,handle:u.hostname,bio:'ownsfera',url,type:'rss'}}
  if(u.origin===own.origin){
   const match=/^\/social\/u\/([a-f0-9]{40})(?:\/(?:rss\.xml|atom\.xml|feed\.json|index\.html)?)?\/?$/.exec(path);
   if(match){

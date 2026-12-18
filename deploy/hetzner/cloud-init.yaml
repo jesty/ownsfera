@@ -7,5 +7,5 @@ packages:
   - openssl
   - curl
 runcmd:
-  - [bash, -ec, 'git clone --branch main https://github.com/jesty/ownsfera.git /opt/secondwatch']
-  - [bash, -ec, 'PUBLIC_URL=https://secondwatch.example.com bash /opt/secondwatch/deploy/hetzner/install.sh']
+  - [bash, -ec, 'git clone --branch main https://github.com/jesty/ownsfera.git /opt/ownsfera']
+  - [bash, -ec, 'PUBLIC_URL=https://ownsfera.example.com bash /opt/ownsfera/deploy/hetzner/install.sh']

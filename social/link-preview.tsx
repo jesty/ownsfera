@@ -14,7 +14,7 @@ export default function LinkPreview({url,t,compact=false,cardOnly=false,onOpen}:
   }catch{return}
   const controller=new AbortController();
   const delay=setTimeout(()=>{
-   void fetch('/api/social/preview',{method:'POST',headers:{'Content-Type':'application/json','X-SecondWatch-Profile':(window as Window & {__VW_ACCOUNT_ID__?:string}).__VW_ACCOUNT_ID__||''},body:JSON.stringify({url}),signal:controller.signal})
+   void fetch('/api/social/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Ownsfera-Profile':(window as Window & {__VW_ACCOUNT_ID__?:string}).__VW_ACCOUNT_ID__||''},body:JSON.stringify({url}),signal:controller.signal})
     .then(async r=>{if(!r.ok)throw Error('preview unavailable');return await r.json() as Preview})
     .then(data=>{if(active)setPreview(data)})
     .catch(()=>{if(active)setFailed(true)});

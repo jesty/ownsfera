@@ -5,9 +5,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {XMLParser} from 'fast-xml-parser';
 
-const tmp=await mkdtemp(join(tmpdir(),'secondwatch-social-'));
-process.env.VINTED_WATCH_DATA_DIR=tmp;
-process.env.PUBLIC_URL='https://secondwatch.example';
+const tmp=await mkdtemp(join(tmpdir(),'ownsfera-social-'));
+process.env.WATCH_DATA_DIR=tmp;
+process.env.PUBLIC_URL='https://ownsfera.example';
 const {generatePublicFiles,publicFile,parseFeed,sourceFromUrl,spotifyMatches,verifiedSpotifyAppleShow,youtubeChannelIdFromHtml}=await import('./social.ts');
 const id='u_'+'a'.repeat(40);
 const postId='b'.repeat(8)+'-'+('b'.repeat(4)+'-').repeat(3)+'b'.repeat(12);
@@ -29,7 +29,7 @@ test('public personal RSS, Atom and JSON feeds are static and parseable',async()
  assert.equal(parsed.rss.channel.item[0].title,'A new <post> & more');
  assert.equal(parsed.rss.channel.item[0].category,'post');
  assert.match(rssBody,/guid isPermaLink="false"/);
- assert.match(rssBody,/https:\/\/secondwatch.example\/social\/u\//);
+ assert.match(rssBody,/https:\/\/ownsfera.example\/social\/u\//);
  const atom=await publicFile('/'+publicRoot+'atom.xml');
  assert.equal(atom.type,'application/atom+xml');
  assert.equal(parser.parse(atom.content.toString()).feed.entry.length,2);
@@ -87,8 +87,8 @@ test('universal follow accepts Substack, Bluesky and Mastodon profile URLs',()=>
  assert.equal(sourceFromUrl('https://mastodon.social/@example.rss').url,'https://mastodon.social/@example.rss');
  assert.equal(sourceFromUrl('https://blog.example.org/').url,'https://blog.example.org/');
  assert.equal(sourceFromUrl('https://podcasts.apple.com/us/podcast/example/id12345678').url,'https://podcasts.apple.com/podcast/id12345678');
- assert.equal(sourceFromUrl('https://secondwatch.example/social/u/'+'a'.repeat(40)+'/').type,'user');
- assert.equal(sourceFromUrl('https://secondwatch.example/social/u/'+'a'.repeat(40)+'/rss.xml').type,'user');
+ assert.equal(sourceFromUrl('https://ownsfera.example/social/u/'+'a'.repeat(40)+'/').type,'user');
+ assert.equal(sourceFromUrl('https://ownsfera.example/social/u/'+'a'.repeat(40)+'/rss.xml').type,'user');
 });
 test('universal follow rejects unsafe or malformed profile URLs',()=>{
  assert.throws(()=>sourceFromUrl('javascript:alert(1)'),/public HTTPS/);
@@ -137,7 +137,7 @@ test('Spotify directory matching requires exact show titles and public podcast R
  assert.deepEqual(spotifyMatches('Altri Orienti',entries.slice(1)),[]);
 });
 test('public author page includes an uploaded profile photo when one is saved',async()=>{
- const avatar='https://secondwatch.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
+ const avatar='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
  await generatePublicFiles(id,{...user,profile:{...user.profile,avatar}});
  const html=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
  assert.ok(html.includes('class="profile-avatar"'));
@@ -145,7 +145,7 @@ test('public author page includes an uploaded profile photo when one is saved',a
 });
 test('a public profile QR encodes a readable, exact follower URL',async()=>{
  const [{default:QRCode},{default:decodeQR},{default:sharp}]=await Promise.all([import('qrcode'),import('jsqr'),import('sharp')]);
- const url='https://secondwatch.example/social/u/'+'a'.repeat(40)+'/';
+ const url='https://ownsfera.example/social/u/'+'a'.repeat(40)+'/';
  const png=await QRCode.toBuffer(url,{width:320,margin:3,errorCorrectionLevel:'M'});
  const {data,info}=await sharp(png).ensureAlpha().raw().toBuffer({resolveWithObject:true});
  const decoded=decodeQR(new Uint8ClampedArray(data),info.width,info.height);

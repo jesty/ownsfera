@@ -110,7 +110,7 @@ export function App(){
  const blacklistEditable=useBlacklistEditable(page);
  const algorithm=useMemo(()=>normalizeAlgorithm(state?.algorithm),[state?.algorithm]);
  const nav=useNavigation({setPage,setActiveFeed,setViewer,setMenu,setCreatePicker,setCameraPicker});
- const {openShare,shareOnSecondWatch,startPost,captureMedia,createFromChoice}=publicationCreationActions({draft:{setKind,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile},nav,setSharePost,setError,setAlreadyFollowingNotice,clearFollowChoice:()=>{setSharedChoice(null);setCandidates([])}});
+ const {openShare,shareOnOwnsfera,startPost,captureMedia,createFromChoice}=publicationCreationActions({draft:{setKind,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile},nav,setSharePost,setError,setAlreadyFollowingNotice,clearFollowChoice:()=>{setSharedChoice(null);setCandidates([])}});
 
  const {reload,sessionSeen,clearPrivateCache}=useSocialSession({activeFeed,filter,baseline,scrollingPages,setNewPosts,setState,setNotificationUnread,setNick,setBio,setHomepage,setOffline,setError,setLoading,setPushSettings,page,working});
  usePwaStartup(setError);
@@ -160,7 +160,7 @@ export function App(){
   {showProfileQr&&state&&<ProfileQr url={state.publicUrl} onClose={()=>setShowProfileQr(false)} t={t}/>}
   {showScanner&&<QrScanner onClose={()=>setShowScanner(false)} onFollow={link=>{setShowScanner(false);nav('/social/follow?add='+encodeURIComponent(link))}} t={t}/>}
   {createPicker&&<CreatePicker dialogRef={createDialog} close={()=>setCreatePicker(false)} startPost={startPost} follow={()=>nav('/social/follow')} scan={()=>{setCreatePicker(false);setShowScanner(true)}}/>}
-  <SharingOverlays sharePost={sharePost} chatShare={chatShare} messagingAvailable={!!messageStatus?.available} familyOnly={!!messageStatus?.familyOnly} closeShare={()=>setSharePost(null)} closeChat={()=>setChatShare(null)} create={shareOnSecondWatch} shareToChat={post=>{setChatShare(post);setSharePost(null)}} onSent={peer=>{setChatShare(null);openMessages(peer)}}/>
+  <SharingOverlays sharePost={sharePost} chatShare={chatShare} messagingAvailable={!!messageStatus?.available} familyOnly={!!messageStatus?.familyOnly} closeShare={()=>setSharePost(null)} closeChat={()=>setChatShare(null)} create={shareOnOwnsfera} shareToChat={post=>{setChatShare(post);setSharePost(null)}} onSent={peer=>{setChatShare(null);openMessages(peer)}}/>
   <PublicationOverlays openShare={openShare} sharingOpen={!!sharePost||!!chatShare} renderBookmark={postBookmark} viewer={viewer} commentTarget={commentTarget} publicUrl={state?.publicUrl} closeViewer={()=>setViewer(null)} markSeen={markSeen} switchFeed={switchFeed} nav={nav} reactionButton={reactionButton} commentButton={commentButton} ownMenu={ownMenu} closeComments={()=>setCommentTarget(null)} onCount={(key,count)=>setCommentCounts(old=>({...old,[key]:count}))}/>
   <footer className="sw-footer">{t('ownsfera is an independent service. Social content belongs to its authors. Not affiliated with third-party brands or websites')}</footer>
  </div>;

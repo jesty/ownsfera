@@ -11,7 +11,7 @@ test('browser lifecycle hooks expose consistent initial state during rendering',
  const old=new Map(['window','localStorage'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
  t.mock.method(Date,'now',()=>1000);
  Object.defineProperty(globalThis,'window',{configurable:true,value:{__VW_DEMO__:true,__VW_DEMO_EXPIRES__:61001}});
- Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>key==='secondwatch-theme'?'dark':null}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>key==='ownsfera-theme'?'dark':null}});
  function Probe(){
   const [dark]=useTheme();
   const remaining=useDemoSession();

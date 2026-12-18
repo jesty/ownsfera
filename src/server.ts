@@ -65,7 +65,7 @@ const actionLimits=new RateLimiter();
 const WEB_DIR=join(dirname(fileURLToPath(import.meta.url)),'..','web');
 const ON_RAILWAY=Boolean(process.env.RAILWAY_ENVIRONMENT||process.env.RAILWAY_SERVICE_ID);
 const PORT=Number(process.env.PORT||3000);
-const HOST=normalizeListenHost(process.env.HOST||process.env.VINTED_WATCH_HOST||(ON_RAILWAY?'0.0.0.0':'127.0.0.1'));
+const HOST=normalizeListenHost(process.env.HOST||(ON_RAILWAY?'0.0.0.0':'127.0.0.1'));
 const GUEST=guestMode();
 const AUTH_FEATURES=authFeatures(process.env,{guest:GUEST,demo:DEMO});
 let signupInProgress=false;
@@ -120,7 +120,7 @@ async function refreshWorker(){
  const entries=notices.get(uid)||[];for(const item of event.items)entries.unshift({id:randomUUID(),at:new Date(event.created).toISOString(),watchId:sub.id,watchName:sub.name,item});notices.set(uid,entries.slice(0,50))
  }eventCursor=event.seq}
 }
-function snapshot(id:string,user:UserData,identity:Identity){const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));return {watches:watches.map(({latest,seenIds,...watch})=>({...watch,cachedCount:latest.length,estimatedNextFetchMinutes:estimatedFetchMinutes(watch.url)})),scanning,status:message,nextCheck,betweenSearchMs:scanTiming().sameDomainSeconds*1000,notices:notices.get(id)||[],dataFile:join(ROOT,'secondwatch.db'),build:'pwa-share-target-v1',user:identity}}
+function snapshot(id:string,user:UserData,identity:Identity){const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));return {watches:watches.map(({latest,seenIds,...watch})=>({...watch,cachedCount:latest.length,estimatedNextFetchMinutes:estimatedFetchMinutes(watch.url)})),scanning,status:message,nextCheck,betweenSearchMs:scanTiming().sameDomainSeconds*1000,notices:notices.get(id)||[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity}}
 function helpPage(template:string,identity:Identity|null):string{
  const signedIn=Boolean(identity)||GUEST;
  const signin=[
@@ -159,8 +159,8 @@ async function importLegacyGuest(){
  console.log(`Imported ${guest.subscriptions.length} legacy searches into local guest account`);
 }
 async function main(){ensureAuthConfig();
- if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR&&!process.env.VINTED_WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
- if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.VINTED_WATCH_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
+ if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
+ if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
  await initializeSocialStats();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
@@ -355,7 +355,9 @@ async function main(){ensureAuthConfig();
   if(principal&&req.method!=='GET'&&url.pathname.startsWith('/api/')&&!actionLimits.allow('write:'+principal.id,120,60000)){res.setHeader('Retry-After','60');json(res,429,{error:'Too many requests'});return}
 
   // A profile is a request-scoped data identity, never an authentication identity.
-  const selected=req.headers['x-secondwatch-profile']||((url.pathname.startsWith('/api/images/')||url.pathname==='/api/social/messages/events')?url.searchParams.get('profile'):null);
+  // Old clients must refresh rather than silently selecting the wrong profile.
+  if(req.headers['x-secondwatch-profile']!==undefined){json(res,409,{error:'Refresh the application to use the current profile header'});return}
+  const selected=req.headers['x-ownsfera-profile']||((url.pathname.startsWith('/api/images/')||url.pathname==='/api/social/messages/events')?url.searchParams.get('profile'):null);
   let identity=principal;
   if(!GUEST&&principal&&url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/family')&&!url.pathname.startsWith('/api/devices')&&!url.pathname.startsWith('/api/passkeys')&&url.pathname!=='/api/logout'){
    const active=typeof selected==='string'&&selected?selected:defaultProfile(principal.id,principal.profileScope);
@@ -420,8 +422,8 @@ async function main(){ensureAuthConfig();
     const socialShare=getSharedWebLink(new URLSearchParams({url:url.searchParams.get('feedShare')||''}));
     const landing=helpPage(homeTemplate,null);
     const pendingScripts=[
-     search?`sessionStorage.setItem('vinted-watch-pending-share',${JSON.stringify(search).replaceAll('<','\\u003c')});`:'',
-     socialShare?`sessionStorage.setItem('secondwatch-pending-feed-share',${JSON.stringify(socialShare).replaceAll('<','\\u003c')});`:''
+     search?`sessionStorage.setItem('ownsfera-pending-share',${JSON.stringify(search).replaceAll('<','\\u003c')});`:'',
+     socialShare?`sessionStorage.setItem('ownsfera-pending-feed-share',${JSON.stringify(socialShare).replaceAll('<','\\u003c')});`:''
     ].join('');
     const login=pendingScripts?landing.replace('</body>',`<script>try{${pendingScripts}}catch(e){}</script></body>`):landing;
     html(res,login);return

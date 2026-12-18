@@ -1,5 +1,5 @@
 services:
-  secondwatch:
+  ownsfera:
     build: .
     restart: unless-stopped
     init: true
@@ -16,6 +16,6 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - secondwatch-data:/data
+      - ownsfera-data:/data
 volumes:
-  secondwatch-data:
+  ownsfera-data:

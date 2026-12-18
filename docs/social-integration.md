@@ -63,7 +63,7 @@ node scripts/smoke-social.mjs
 npm start
 ```
 
-The Dockerfile compiles `social/main.tsx` during build and `npm start` ensures the bundle exists for local launches. No extra service or port is required on Railway; retain the **existing persistent volume** (`WATCH_DATA_DIR=/data`, with `VINTED_WATCH_DATA_DIR` supported as a legacy fallback) and a single Node replica.
+The Dockerfile compiles `social/main.tsx` during build and `npm start` ensures the bundle exists for local launches. No extra service or port is required on Railway; retain the **existing persistent volume** (`WATCH_DATA_DIR=/data`) and a single Node replica.
 
 ## Before merging to production
 

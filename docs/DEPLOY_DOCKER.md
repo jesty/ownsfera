@@ -27,7 +27,7 @@ Every installation must use **its own** independent settings:
 | `SESSION_SECRET=<random-secret>` | Generate a unique stable random secret of at least 32 characters; do not copy any existing instance's secret |
 | `WATCH_DATA_DIR=/data` | All user data, passkeys, posts, media and scans on the persistent volume |
 
-The legacy environment variable `VINTED_WATCH_DATA_DIR` is still accepted for existing deployments; do not move the volume or rename the underlying data directory when changing the variable name.
+Preserve the existing mounted data directory when changing environment configuration.
 | `OPEN_BROWSER=0` | Do not launch an interactive browser on the server |
 
 Generate a secret locally, for example `openssl rand -hex 32`. Put it in a private environment file or your hosting provider's secret manager; never check it into git or paste it into public logs.
@@ -39,25 +39,25 @@ You **must** expose the service through an **HTTPS reverse proxy or a hosting pl
 ```bash
 docker pull ghcr.io/jesty/ownsfera:main
 
-docker volume create secondwatch_data
-docker run -d --name secondwatch --restart unless-stopped \
+docker volume create ownsfera_data
+docker run -d --name ownsfera --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
   -e HOST=0.0.0.0 \
   -e PORT=3000 \
-  -e PUBLIC_URL=https://secondwatch.example.com \
+  -e PUBLIC_URL=https://ownsfera.example.com \
   -e SESSION_SECRET="<replace-with-your-unique-64-character-hex-secret>" \
   -e WATCH_DATA_DIR=/data \
   -e OPEN_BROWSER=0 \
-  -v secondwatch_data:/data \
+  -v ownsfera_data:/data \
   ghcr.io/jesty/ownsfera:main
 ```
 
-Replace the example domain and secret. Route `https://secondwatch.example.com` to `http://127.0.0.1:3000` through Caddy, Traefik, Nginx or your hosting provider's HTTPS proxy. **Do not** expose port 3000 publicly without HTTPS. A persistent volume is required; application data inside a temporary container will be lost on redeploy.
+Replace the example domain and secret. Route `https://ownsfera.example.com` to `http://127.0.0.1:3000` through Caddy, Traefik, Nginx or your hosting provider's HTTPS proxy. **Do not** expose port 3000 publicly without HTTPS. A persistent volume is required; application data inside a temporary container will be lost on redeploy.
 
 ### Public package visibility on GitHub (owner action)
 
 1. Let [Publish ownsfera Docker image](../.github/workflows/publish-container.yml) finish successfully on `main` or a version tag.
-2. Open **GitHub → profile → Packages → secondwatch → Package settings**.
+2. Open **GitHub → profile → Packages → ownsfera → Package settings**.
 3. In **Danger Zone → Change package visibility**, choose **Public** and confirm. This changes **the container package**, not the GitHub repository visibility.
 4. Verify anonymously (in a terminal without a `docker login ghcr.io` session): `docker pull ghcr.io/jesty/ownsfera:main`.
 

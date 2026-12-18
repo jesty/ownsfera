@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 type Source={id:string;name:string;url:string;kind:'feed'|'search'};
 type Target={id:string;name:string;rules:string[];sources:Source[]};
 type T=(s:string)=>string;
-const headers=()=>({'Content-Type':'application/json','X-SecondWatch-Profile':window.__VW_ACCOUNT_ID__||''});
+const headers=()=>({'Content-Type':'application/json','X-Ownsfera-Profile':window.__VW_ACCOUNT_ID__||''});
 export async function blacklistRequest(path:string,method='GET',body?:unknown){
  if(method!=='GET'&&!window.__VW_GUEST_MODE__&&!window.__VW_DEMO__){const fn=(window as Window & {SW_confirmSensitive?:()=>Promise<void>}).SW_confirmSensitive;if(!fn)throw Error('Passkey confirmation unavailable');await fn()}
  const r=await fetch(path,{method,headers:headers(),body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d;

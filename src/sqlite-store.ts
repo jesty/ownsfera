@@ -7,7 +7,7 @@ export function storageReady(){return !!db}
 export async function openStorage(root:string){
  if(db)throw Error('Storage already initialized');
  await mkdir(root,{recursive:true,mode:0o700});
- const path=join(root,'secondwatch.db');
+ const path=join(root,'ownsfera.db');
  db=new DatabaseSync(path);
  await chmod(path,0o600);
  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;
@@ -38,7 +38,7 @@ export async function waitForWebStorage(root:string,{timeoutMs=60000,pollMs=250,
  while(!signal?.aborted){
   let probe:DatabaseSync|undefined;
   try{
-   probe=new DatabaseSync(join(root,'secondwatch.db'),{readOnly:true});
+   probe=new DatabaseSync(join(root,'ownsfera.db'),{readOnly:true});
    const row=probe.prepare("SELECT value FROM metadata WHERE key='json_import_v1'").get();
    if(row?.value==='complete')return true;
   }catch(e){

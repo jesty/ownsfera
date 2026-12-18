@@ -16,8 +16,8 @@
 .sw-passkey-info small{color:var(--sub)}
 .sw-passkey-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:7px;flex:none}
 .sw-passkey-actions button{min-height:36px;font-size:13px;padding:7px 10px}
-:root[data-secondwatch-theme="dark"] .sw-device-approval{background:#352646;border-color:#785c9c;color:#f2ecfc}
-:root[data-secondwatch-theme="dark"] .sw-device-success{background:#1d3828;border-color:#356a4c;color:#c8f3d7}
+:root[data-ownsfera-theme="dark"] .sw-device-approval{background:#352646;border-color:#785c9c;color:#f2ecfc}
+:root[data-ownsfera-theme="dark"] .sw-device-success{background:#1d3828;border-color:#356a4c;color:#c8f3d7}
 @media(max-width:480px){.sw-devices-page>.sw-card{padding:16px}.sw-devices-list>.sw-passkey-row{align-items:flex-start;flex-direction:column}.sw-passkey-actions{justify-content:flex-start}}
 
 /* Sessions are separately revocable; do not imply one passkey equals one device. */
@@ -25,7 +25,7 @@
 .sw-device-list .sw-row-between{align-items:center;margin-bottom:8px}
 .sw-device-list .sw-row-between>h2{margin-bottom:0}
 .sw-device-list .sw-row-between>button{min-height:36px;font-size:13px}
-:root[data-secondwatch-theme="dark"] .sw-session-current{color:#d8bfff}
+:root[data-ownsfera-theme="dark"] .sw-session-current{color:#d8bfff}
 
 /* A sole or currently used passkey cannot be removed. */
 .sw-passkey-actions button:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.45)}
@@ -38,9 +38,9 @@
 
 .sw-header-filters{display:flex;align-items:center;gap:8px}.sw-header-filter{position:relative;display:block;cursor:pointer}.sw-header-filter input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.sw-header-filter span{display:grid;place-items:center;width:45px;height:43px;border:1px solid var(--stroke);border-radius:11px;color:var(--sub);background:var(--paper);pointer-events:none}.sw-header-filter input:checked+span{background:#7446d9;border-color:#7446d9;color:#fff}.sw-header-filter input:focus-visible+span{outline:2px solid currentColor;outline-offset:3px}.sw-header-filter input:not(:checked)+span{opacity:.7}
 
-.sw-image.missing.sw-source-initials{background:linear-gradient(145deg,#eee5ff,#d6c1f5);color:#6236b8;font-size:23px;font-weight:840;letter-spacing:-.04em}.sw-story-view>.sw-image.missing.sw-source-initials{background:linear-gradient(150deg,#6236b8,#8c5bea 50%,#342056);color:#fff;font-size:clamp(72px,20vw,132px);text-shadow:0 3px 20px #0004;max-height:none}.sw-story-view>.sw-image.missing.sw-source-initials{height:100%;width:100%;aspect-ratio:auto}:root[data-secondwatch-theme="dark"] .sw-story-ring .sw-source-initials{background:#473164;color:#e3d3ff}
+.sw-image.missing.sw-source-initials{background:linear-gradient(145deg,#eee5ff,#d6c1f5);color:#6236b8;font-size:23px;font-weight:840;letter-spacing:-.04em}.sw-story-view>.sw-image.missing.sw-source-initials{background:linear-gradient(150deg,#6236b8,#8c5bea 50%,#342056);color:#fff;font-size:clamp(72px,20vw,132px);text-shadow:0 3px 20px #0004;max-height:none}.sw-story-view>.sw-image.missing.sw-source-initials{height:100%;width:100%;aspect-ratio:auto}:root[data-ownsfera-theme="dark"] .sw-story-ring .sw-source-initials{background:#473164;color:#e3d3ff}
 
-.sw-followed-error-filter{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin:10px 0;color:#a52d3a}.sw-followed-error-filter input{accent-color:#7446d9}.sw-followed-error{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff0f1;color:#a52d3a;overflow-wrap:anywhere}.sw-followed-error strong,.sw-followed-error small{display:block;color:inherit}.sw-followed-error small{margin-top:3px;white-space:normal}:root[data-secondwatch-theme="dark"] .sw-followed-error{background:#48252f;color:#ffb5bd}:root[data-secondwatch-theme="dark"] .sw-followed-error-filter{color:#ffb5bd}
+.sw-followed-error-filter{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin:10px 0;color:#a52d3a}.sw-followed-error-filter input{accent-color:#7446d9}.sw-followed-error{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff0f1;color:#a52d3a;overflow-wrap:anywhere}.sw-followed-error strong,.sw-followed-error small{display:block;color:inherit}.sw-followed-error small{margin-top:3px;white-space:normal}:root[data-ownsfera-theme="dark"] .sw-followed-error{background:#48252f;color:#ffb5bd}:root[data-ownsfera-theme="dark"] .sw-followed-error-filter{color:#ffb5bd}
 
 
 /* Family management actions use the same compact controls as Devices. */

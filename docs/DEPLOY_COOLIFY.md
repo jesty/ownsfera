@@ -5,8 +5,8 @@ Use an existing Coolify server or install Coolify on a dedicated Linux VPS follo
 ## Create the application
 
 1. Open a Coolify project, choose **New → Public Repository**, and select the target server. Enter `https://github.com/jesty/ownsfera.git` (or your fork).
-2. Select branch `main`, build pack **Docker Compose**, base directory `/` and Compose file `/compose.yaml`. The service is named `secondwatch` for historical compatibility. It builds the existing Dockerfile; keep its entrypoint and supervisor.
-3. Configure DNS for your chosen domain (A record, plus AAAA only if IPv6 is configured). In Domains, add an HTTPS domain for service `secondwatch`, internal port **8080**, and no path prefix. Enable HTTP-to-HTTPS redirection. The public URL must not include the internal port. The root Compose file binds the host port only to loopback; let the Coolify proxy route directly to the container on its managed network. If port 8080 conflicts with another host service, remove the host port mapping in a deployment-specific Compose file in your fork, retaining the container port and persistent volume. Do not publish the app directly over plain HTTP.
+2. Select branch `main`, build pack **Docker Compose**, base directory `/` and Compose file `/compose.yaml`. The service is named `ownsfera`. It builds the existing Dockerfile; keep its entrypoint and supervisor.
+3. Configure DNS for your chosen domain (A record, plus AAAA only if IPv6 is configured). In Domains, add an HTTPS domain for service `ownsfera`, internal port **8080**, and no path prefix. Enable HTTP-to-HTTPS redirection. The public URL must not include the internal port. The root Compose file binds the host port only to loopback; let the Coolify proxy route directly to the container on its managed network. If port 8080 conflicts with another host service, remove the host port mapping in a deployment-specific Compose file in your fork, retaining the container port and persistent volume. Do not publish the app directly over plain HTTP.
 4. Configure runtime environment variables before deploying. Generate two different random secrets with `openssl rand -hex 32`. Store them privately and never commit them to Git.
 
 | Variable | Value |
@@ -18,7 +18,7 @@ Use an existing Coolify server or install Coolify on a dedicated Linux VPS follo
 
 The existing Compose file already sets `HOST=0.0.0.0`, `PORT=8080`, `WATCH_DATA_DIR=/data`, `SERVICE_ROLE=all` and `OPEN_BROWSER=0`. Keep secrets runtime-only, not build arguments. Do not reuse the Railway or demo credentials.
 
-5. Under Persistent Storage verify that the Compose-managed named volume `secondwatch-data` is mounted at **/data**. Coolify may prefix the actual Docker volume name. Do not create a second mount or change the volume name. Keep one replica on one server; disable scaling to multiple instances. Do not enable preview deployments against the production data volume.
+5. Under Persistent Storage verify that the Compose-managed named volume `ownsfera-data` is mounted at **/data**. Coolify may prefix the actual Docker volume name. Do not create a second mount or change the volume name. Keep one replica on one server; disable scaling to multiple instances. Do not enable preview deployments against the production data volume.
 6. Deploy and inspect build/runtime logs. Check the HTTPS homepage before enrolling the first administrator. Keep the final hostname unchanged after enrollment.
 
 ## First use and verification

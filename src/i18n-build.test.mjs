@@ -10,7 +10,7 @@ test('shared i18n runtime preserves five languages, stored preference, date and 
  const source=await assembleI18n();
  function boot(stored,languages,unavailable=false){
   const window={};const listeners=[];
-  runInNewContext(source,{window,navigator:{languages},localStorage:{getItem(key){assert.equal(key,'secondwatch-language');if(unavailable)throw Error('disabled');return stored}},document:{readyState:'loading',addEventListener(...args){listeners.push(args)}}});
+  runInNewContext(source,{window,navigator:{languages},localStorage:{getItem(key){assert.equal(key,'ownsfera-language');if(unavailable)throw Error('disabled');return stored}},document:{readyState:'loading',addEventListener(...args){listeners.push(args)}}});
   assert.equal(listeners[0][0],'DOMContentLoaded');assert.equal(listeners[0][2].once,true);
   return window.SW_I18N;
  }

@@ -187,7 +187,7 @@ The authenticated React app and generated public profile pages use the same `/so
 
 ## Shared internationalization asset
 
-Maintain the ordered internationalization source fragments in `web/i18n/` and regenerate the checked-in `web/i18n.js` using `npm run build:i18n`. The social build and Docker build assemble the shared browser asset. Keep the existing public `/i18n.js` URL, SW_I18N API, stable English translation keys, five languages, duplicate-key precedence, stored `secondwatch-language` preference, browser fallback and DOM behavior for both application and public pages. Fragments are not standalone JavaScript modules; the assembled script is the executable code and retains existing coverage configuration. Do not edit the generated asset alone. Regression tests verify byte identity and language behavior.
+Maintain the ordered internationalization source fragments in `web/i18n/` and regenerate the checked-in `web/i18n.js` using `npm run build:i18n`. The social build and Docker build assemble the shared browser asset. Keep the existing public `/i18n.js` URL, SW_I18N API, stable English translation keys, five languages, duplicate-key precedence, stored `ownsfera-language` preference, browser fallback and DOM behavior for both application and public pages. Fragments are not standalone JavaScript modules; the assembled script is the executable code and retains existing coverage configuration. Do not edit the generated asset alone. Regression tests verify byte identity and language behavior.
 
 
 ## Transactional device session ledger (PR #82)

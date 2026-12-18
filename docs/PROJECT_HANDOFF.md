@@ -37,7 +37,7 @@ ownsfera is a cohesive PWA with one personal feed of followed publications, crea
 ### Shared identity, appearance and Devices
 
 - All follows and posts use **one** identity/account, session, and persisted passkeys.
-- Shared localStorage key: `secondwatch-theme`; one compact settings menu.
+- Shared localStorage key: `ownsfera-theme`; one compact settings menu.
 - A dedicated **Devices** menu item opens `/social/devices`, manages passkey list/name/removal and scans pairing QR.
 - Logged-out/new device: `/devices/add` (“Add this device” on login), immediately generates 120-second QR. Already authenticated existing device scans this code via Devices, reviews and approves. New device creates a separate WebAuthn credential tied to original account ID, then signs into that account.
 - Do not silently merge or delete account data. If new device was already on a different account, warn that data do not transfer and could become inaccessible if its old passkey is lost.
@@ -111,7 +111,7 @@ These are **not claims of completed deployment or full device test**:
 - OAuth callback `src/auth.ts:oauthFinish` accepts an asynchronous existing-account verifier that executes **before** creating a new signed session. `src/server.ts` checks existing search user folders, WebAuthn passkeys, and `ROOT/social/users/<id>.json` for Feed-only accounts. OAuth callbacks **may not create new accounts**. The algorithm generating OAuth account IDs remains unchanged (`sha256(provider:subject)`); do not change it.
 - `social/devices.tsx` detects an active legacy session and shows an explicit warning to add a passkey before sign-out. WebAuthn registration under the existing session writes a credential owned by the *same* account ID, so future passkey logins use original posts, follows and searches.
 - Keep the fallback recovery option until all old users have migrated. The user asked to *remove Google/Facebook authentication*; once an explicit migration/sunset plan exists and affected users have moved, remove OAuth credentials and recovery endpoints separately. Never silently strand users without a passkey.
-- Homepage and Help use separate HTML templates (`web/home.html` and `web/help.html`). They use `web/i18n.js` to choose browser language automatically (Italian, English, French, Spanish, Portuguese), with a flag picker at top right; user-selected language is saved in `secondwatch-language`. Also show language picker in legacy recovery.
+- Homepage and Help use separate HTML templates (`web/home.html` and `web/help.html`). They use `web/i18n.js` to choose browser language automatically (Italian, English, French, Spanish, Portuguese), with a flag picker at top right; user-selected language is saved in `ownsfera-language`. Also show language picker in legacy recovery.
 - Previously missing provider logos were loaded from `cdn.simpleicons.org`, which was blocked by the homepage CSP `img-src 'self' data:`. Feed provider icons are now **inline branded SVG** instead of remote images; do not reintroduce external images without proper security review.
 - Shared three-step onboarding with step 2 **Copy or Share the URL** lives after homepage claim in the unified overview. Browser bookmarklet uses `/share-target?url=` and supports source discovery and Vinted searches; ambiguous non-Vinted links ask the user.
 - `src/help-landing.test.ts` covers the unified homepage, provider icons, translations, bookmarklet and legacy recovery. Run all CI checks for the final commit.
@@ -119,7 +119,7 @@ These are **not claims of completed deployment or full device test**:
 ## Public GitHub repository / Railway one-click deployment preparation (2026-11-30)
 
 - User decided **use the future public GitHub repository as the Railway template source** rather than a separate prebuilt/private Docker image. Repository is still private until the user explicitly changes visibility. **Do not change its visibility, merge to `main`, change production Railway credentials, or publish a public template before the user makes the repository public.**
-- Created `docs/DEPLOY_RAILWAY.md` and linked it from `README.md`. This is the exact template blueprint for a single source-GitHub service using the existing root `Dockerfile`, public Railway HTTPS domain, attached persistent volume `/data`, `WATCH_DATA_DIR=/data` (preferred; old `VINTED_WATCH_DATA_DIR` still accepted), `PUBLIC_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}`, `SESSION_SECRET=${{secret(64)}}`, `OPEN_BROWSER=0`. Do not reuse the production volume or secret; avoid deploying as guest on a public host.
+- Created `docs/DEPLOY_RAILWAY.md` and linked it from `README.md`. This is the exact template blueprint for a single source-GitHub service using the existing root `Dockerfile`, public Railway HTTPS domain, attached persistent volume `/data`, `WATCH_DATA_DIR=/data`, `PUBLIC_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}`, `SESSION_SECRET=${{secret(64)}}`, `OPEN_BROWSER=0`. Do not reuse the production volume or secret; avoid deploying as guest on a public host.
 - Previous integration was merged to `main`; the unified feed work is on `feature/family-accounts`, currently the Railway source. Future public templates use `main` after approved merge. No fake/unverified deploy button URL should be published; Railway generates it once the official template is published.
 - **Do not add `railway.json` or `railway.toml` just for the public template:** Railway's Config as Code is deprecated for newly created services. The existing root Dockerfile is detected automatically. Configure the volume/domain/variables in the template editor.
 - Only implement production-facing UI button once a working template URL and clean-install test exist.
@@ -127,7 +127,7 @@ These are **not claims of completed deployment or full device test**:
 ## GHCR public Docker image preparation and alternative hosts (2026-11-30)
 
 - User requested an image **anyone can download** through GitHub (GHCR) and, previously, deployment alternatives to Railway. Added `.github/workflows/publish-container.yml` to build/push the existing Playwright-based Docker image to `ghcr.io/jesty/ownsfera`, from `main` and `v*` tags. The mutable development tag is `:main`; release tags are semantic versions plus `:latest`, not produced by feature commits. Workflow uses `GITHUB_TOKEN` with `packages: write` and uses the root Dockerfile.
-- **Critical caveat:** GitHub Container Registry packages are created **private by default**. The user/account owner must change the package visibility through **GitHub profile → Packages → secondwatch → Package settings → Change visibility → Public**. Only after that can external users pull anonymously. The current connected GitHub tools cannot change package visibility, so do **not** claim anonymous download works unless externally verified. This is separate from changing the repository visibility; DO NOT change the repository visibility without user action.
+- **Critical caveat:** GitHub Container Registry packages are created **private by default**. The user/account owner must change the package visibility through **GitHub profile → Packages → ownsfera → Package settings → Change visibility → Public**. Only after that can external users pull anonymously. The current connected GitHub tools cannot change package visibility, so do **not** claim anonymous download works unless externally verified. This is separate from changing the repository visibility; DO NOT change the repository visibility without user action.
 - Documented `ghcr.io/jesty/ownsfera:main` and `docker pull` in README. Detailed `docs/DEPLOY_DOCKER.md` includes Docker run with TLS reverse proxy, persistent `/data`, server-only secret, and alternatives **Railway, Render, Fly.io, Coolify**. The existing `docs/DEPLOY_RAILWAY.md` remains the separate public-GitHub-source template guide (user also wants source installs).
 - Only `linux/amd64` is published currently. The image includes Playwright Chromium and is large. If adding arm64, verify the upstream Playwright image supports it and configure multi-architecture builds.
 - **No LICENSE file is currently present.** Public container distribution is not an explicit open-source license. Ask user to choose a license before publicly claiming the project is OSS. Do not silently add an arbitrary license.
@@ -146,7 +146,7 @@ These are **not claims of completed deployment or full device test**:
 - After integration PR #1 and sync PR #3 were merged, **`main` remains the release branch** and Railway currently builds from `feature/family-accounts`, keeping its original `/data` persistent volume, hostname, and environment variables.
 - The previous integration branch is retired. Public installation guides and rolling image tags continue to reference `main`; development remains on the active feature branch.
 - The GitHub Container Registry workflow should publish the rolling `:main` image and version tags on releases; public package visibility still needs owner verification.
-- `WATCH_DATA_DIR` is the preferred persistent data-root variable; `VINTED_WATCH_DATA_DIR` remains a compatibility fallback so deployed data do not move.
+- `WATCH_DATA_DIR` sets the persistent data root. Preserve the existing mounted directory when upgrading.
 
 ## Architecture / file lookup
 
@@ -230,7 +230,7 @@ User approved automatic read after 5 continuous seconds at 50% visibility (half 
 
 ## ownsfera rebranding (2026-12-01)
 
-The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository was renamed to `jesty/ownsfera` on 2026-12-02. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials, database filename, browser storage keys and federation protocol identifiers must remain compatible. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
+The official brand is `ownsfera` and the public GitHub Pages site is https://ownsfera.com. The repository was renamed to `jesty/ownsfera` on 2026-12-02. The existing Railway application hostname (`https://secondwatch.up.railway.app`), persistent volume, credentials and federation signing identities must remain compatible; the database and browser preference identifiers use the ownsfera brand; the public instance discovery URL is now `/.well-known/ownsfera.json` without an alias. GitHub Pages hosts only the static website, not the authenticated backend. Do not change the production `PUBLIC_URL` without an explicit passkey migration plan. The new GHCR package may need to be made public separately. Verify CI, Pages deployment and existing instance sign-in before declaring the migration complete.
 
 ## Public demo landing (2026-12-03)
 
@@ -414,7 +414,7 @@ The authenticated React app and generated public profile pages use the same `/so
 
 ## Shared internationalization asset
 
-Maintain the ordered internationalization source fragments in `web/i18n/` and regenerate the checked-in `web/i18n.js` using `npm run build:i18n`. The social build and Docker build assemble the shared browser asset. Keep the existing public `/i18n.js` URL, SW_I18N API, stable English translation keys, five languages, duplicate-key precedence, stored `secondwatch-language` preference, browser fallback and DOM behavior for both application and public pages. Fragments are not standalone JavaScript modules; the assembled script is the executable code and retains existing coverage configuration. Do not edit the generated asset alone. Regression tests verify byte identity and language behavior.
+Maintain the ordered internationalization source fragments in `web/i18n/` and regenerate the checked-in `web/i18n.js` using `npm run build:i18n`. The social build and Docker build assemble the shared browser asset. Keep the existing public `/i18n.js` URL, SW_I18N API, stable English translation keys, five languages, duplicate-key precedence, stored `ownsfera-language` preference, browser fallback and DOM behavior for both application and public pages. Fragments are not standalone JavaScript modules; the assembled script is the executable code and retains existing coverage configuration. Do not edit the generated asset alone. Regression tests verify byte identity and language behavior.
 
 ## Northflank hosting option
 
@@ -439,7 +439,7 @@ WHERE kind='demo-account' AND json_extract(data,'$.expires')>unixepoch()*1000;
 SELECT * FROM demo_registration_daily ORDER BY day DESC;
 ```
 
-Operators can run `npm run demo:stats` inside the demo container (Railway SSH, `/app`) or locally with Node 22+. Use `npm run demo:stats -- /path/to/secondwatch.db` to select a database explicitly. The CLI respects the existing data-root environment variables, opens SQLite read-only and prints lifetime totals, current active accounts, lifetime peak and daily UTC rows. It needs no database password, exposes no HTTP endpoint, and fails if the database or statistics schema is missing. Docker includes the script. No historical backfill is performed.
+Operators can run `npm run demo:stats` inside the demo container (Railway SSH, `/app`) or locally with Node 22+. Use `npm run demo:stats -- /path/to/ownsfera.db` to select a database explicitly. The CLI respects the existing data-root environment variables, opens SQLite read-only and prints lifetime totals, current active accounts, lifetime peak and daily UTC rows. It needs no database password, exposes no HTTP endpoint, and fails if the database or statistics schema is missing. Docker includes the script. No historical backfill is performed.
 
 ## Frequency-aware timeline ranking
 
@@ -472,7 +472,7 @@ Access key authentication and family-assisted recovery are available by default 
 
 ### Shared credential page appearance
 
-Access-key login, enrollment, management and family recovery use the shared `src/server/auth-page-shell.ts` and existing `/social.css` design tokens, header, card and button styles. The shell reads only the stored theme preference (`secondwatch-theme`, then legacy `secondwatch-feed-theme`); when absent it follows device appearance just like the public login page. It sets the root theme and browser theme color before paint, and styles the existing language picker and fresh-authentication dialog. No credential persistence, API, authorization, consent, session or recovery behavior changes. Telegram remains a separate draft and must adopt the shared shell when integrated.
+Access-key login, enrollment, management and family recovery use the shared `src/server/auth-page-shell.ts` and existing `/social.css` design tokens, header, card and button styles. The shell reads only the stored theme preference (`ownsfera-theme`); when absent it follows device appearance just like the public login page. It sets the root theme and browser theme color before paint, and styles the existing language picker and fresh-authentication dialog. No credential persistence, API, authorization, consent, session or recovery behavior changes. Telegram remains a separate draft and must adopt the shared shell when integrated.
 
 ### Devices credential and recovery controls
 

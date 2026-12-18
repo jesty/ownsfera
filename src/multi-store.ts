@@ -6,9 +6,8 @@ import type {Item,Watch,ScanSettings} from './model.js';
 import {DEFAULT_SETTINGS,MAX_LATEST,MAX_SEEN} from './model.js';
 import {canonicalSearchUrl,queryLabel} from './urls.js';
 import {compareByPublication} from './publication.js';
-// WATCH_DATA_DIR is the preferred name. The legacy name stays as a fallback so
-// existing installations keep using exactly the same files after an upgrade.
-export const ROOT=process.env.WATCH_DATA_DIR||process.env.VINTED_WATCH_DATA_DIR||process.env.RAILWAY_VOLUME_MOUNT_PATH||DATA_DIR;
+// WATCH_DATA_DIR overrides the provider's mounted persistent storage.
+export const ROOT=process.env.WATCH_DATA_DIR||process.env.RAILWAY_VOLUME_MOUNT_PATH||DATA_DIR;
 export const SHARED_DIR=join(ROOT,'shared');
 const USERS_DIR=join(ROOT,'users');
 export type Shared={version:2;watches:Watch[];settings:ScanSettings};
