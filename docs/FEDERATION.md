@@ -199,10 +199,10 @@ Federation uses the shared `safeHttp` transport with additional restrictions:
 
 These controls reduce server-side request forgery (SSRF) and resource-exhaustion risks. They do not replace network egress controls, reverse-proxy protection, patching or security testing.
 
-Administrators can block remote instances using the comma-separated environment variable `SECONDWATCH_BLOCKED_INSTANCES`, matching an origin or hostname. It is consulted on signed incoming requests and federation outbound requests. Example:
+Administrators can block remote instances using the comma-separated environment variable `OWNSFERA_BLOCKED_INSTANCES`, matching an origin or hostname. It is consulted on signed incoming requests and federation outbound requests. Example:
 
 ```sh
-SECONDWATCH_BLOCKED_INSTANCES=https://abusive.example,spam.example
+OWNSFERA_BLOCKED_INSTANCES=https://abusive.example,spam.example
 ```
 
 This is not a claim that every ordinary RSS read is blocked by that variable, or that a block automatically deletes historical interactions.

@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 
 const dir=mkdtempSync(join(tmpdir(),'ownsfera-sessions-test-'));
-process.env.VINTED_WATCH_DATA_DIR=dir;
+process.env.WATCH_DATA_DIR=dir;
 process.env.PUBLIC_URL='http://localhost:3000';
 process.env.SESSION_SECRET='test-session-secret-please-never-use-for-production-1234567';
 const sessions=await import('./device-sessions.js');

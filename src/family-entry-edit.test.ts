@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Identity} from './auth.js';
 const dir=mkdtempSync(join(tmpdir(),'sw-family-edit-'));
-process.env.WATCH_DATA_DIR=dir;process.env.VINTED_WATCH_DATA_DIR=dir;
+process.env.WATCH_DATA_DIR=dir;
 process.env.PUBLIC_URL='https://example.test';
 process.env.SESSION_SECRET='test-session-secret-please-never-use-in-production';
 const store=await import('./family-store.js');

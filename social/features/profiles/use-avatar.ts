@@ -13,7 +13,7 @@ export function useAvatar({profile,nick,setPhotoToEdit,reload,setError}:Props){
   setAvatarSaving(true);setError('');
   try{
    const prepared=await preparePhoto(photo);
-   const response=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-SecondWatch-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared});
+   const response=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-Ownsfera-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared});
    const data=await response.json();
    if(!response.ok||data.kind!=='image')throw Error(uploadError(data.error||'Profile photo upload failed'));
    await api('profile','PUT',{nick:profile?.nick||nick,bio:profile?.bio||'',link:profile?.link||'',displayName:profile?.displayName||nick,avatar:data.url});

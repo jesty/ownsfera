@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ownsfera · Auction</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#7446d9"><script>
 try{
- const theme=localStorage.getItem('secondwatch-theme')??localStorage.getItem('secondwatch-feed-theme');
+ const theme=localStorage.getItem('ownsfera-theme');
  if(theme==='dark'){
   document.documentElement.dataset.ownsferaTheme='dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#201729');
@@ -175,7 +175,7 @@ const mobileSearchMedia=window.matchMedia('(max-width:720px)');
 function syncSearchAccordion(){searchAccordion.open=!mobileSearchMedia.matches}
 syncSearchAccordion();
 mobileSearchMedia.addEventListener('change',syncSearchAccordion);
-if(window.__VW_GUEST_MODE__){el('logout').hidden=true;el('logout').style.display='none'}let state={watches:[],scanning:false,status:''};let chosen=null;let hadFirstResponse=false;let lastNoticeIds=new Set();let toastTimer;const openedAt=Date.now();let audioCtx=null;let soundEnabled=false;const ACCOUNT_KEY=window.__VW_ACCOUNT_ID__;const scopedKey=key=>`vinted-watch-${ACCOUNT_KEY}-${key}`;const LS_KEY=scopedKey("cache-v4");const PAGE_SIZE=40;let feedItems=[];let feedTotal=0;let feedHasMore=false;let feedLoading=false;let feedGeneration=0;let feedSignature="";let feedReady=false;let serverReady=false;
+if(window.__VW_GUEST_MODE__){el('logout').hidden=true;el('logout').style.display='none'}let state={watches:[],scanning:false,status:''};let chosen=null;let hadFirstResponse=false;let lastNoticeIds=new Set();let toastTimer;const openedAt=Date.now();let audioCtx=null;let soundEnabled=false;const ACCOUNT_KEY=window.__VW_ACCOUNT_ID__;const scopedKey=key=>`ownsfera-${ACCOUNT_KEY}-${key}`;const LS_KEY=scopedKey("cache-v4");const PAGE_SIZE=40;let feedItems=[];let feedTotal=0;let feedHasMore=false;let feedLoading=false;let feedGeneration=0;let feedSignature="";let feedReady=false;let serverReady=false;
 function updateSoundButton(){const b=el('sound');b.textContent=t(soundEnabled?'🔔 Sound on':'🔇 Enable sound');b.classList.toggle('enabled',soundEnabled);b.setAttribute('aria-pressed',String(soundEnabled));b.title=t(soundEnabled?'Disable sound notifications':'Enable sound (requires a click due to browser policy)')}
 async function toggleSound(){if(soundEnabled){soundEnabled=false;localStorage.setItem(scopedKey('sound'),'off');updateSoundButton();return;}try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)throw Error(t('Audio unsupported'));audioCtx??=new AudioContext();await audioCtx.resume();soundEnabled=audioCtx.state==='running';localStorage.setItem(scopedKey('sound'),soundEnabled?'on':'off');updateSoundButton();if(soundEnabled)beep();else notify(t('Audio blocked by the browser'))}catch(e){notify(t('Cannot enable audio:')+' '+e.message)}}
 function beep(){if(!soundEnabled||!audioCtx||audioCtx.state!=='running')return;try{const start=audioCtx.currentTime;for(const [delay,freq] of [[0,740],[0.14,990]]){const oscillator=audioCtx.createOscillator();const gain=audioCtx.createGain();oscillator.type='sine';oscillator.frequency.value=freq;gain.gain.setValueAtTime(0,start+delay);gain.gain.linearRampToValueAtTime(0.13,start+delay+0.012);gain.gain.exponentialRampToValueAtTime(0.001,start+delay+0.115);oscillator.connect(gain);gain.connect(audioCtx.destination);oscillator.start(start+delay);oscillator.stop(start+delay+0.12)}}catch(e){console.warn('Audio notification:',e)}}
@@ -255,10 +255,10 @@ if(themeSwitch){
   const dark=themeSwitch.checked;
   document.documentElement.dataset.ownsferaTheme=dark?'dark':'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#201729':'#7446d9');
-  try{localStorage.setItem('secondwatch-theme',dark?'dark':'light')}catch{}
+  try{localStorage.setItem('ownsfera-theme',dark?'dark':'light')}catch{}
  });
  window.addEventListener('storage',e=>{
-  if(e.key==='secondwatch-theme'){
+  if(e.key==='ownsfera-theme'){
    themeSwitch.checked=e.newValue==='dark';
    document.documentElement.dataset.ownsferaTheme=themeSwitch.checked?'dark':'light';
   }
@@ -269,19 +269,19 @@ async function addIncomingLink(){
  const params=new URLSearchParams(location.search);
  const feedShare=params.get('feedShare');
  let pendingFeed=feedShare;
- if(!pendingFeed){try{pendingFeed=sessionStorage.getItem('secondwatch-pending-feed-share')}catch{}}
+ if(!pendingFeed){try{pendingFeed=sessionStorage.getItem('ownsfera-pending-feed-share')}catch{}}
  if(pendingFeed){
-  try{sessionStorage.removeItem('secondwatch-pending-feed-share')}catch{}
+  try{sessionStorage.removeItem('ownsfera-pending-feed-share')}catch{}
   location.replace('/social/follow?add='+encodeURIComponent(pendingFeed));
   return;
  }
  const error=params.get('shareError');
  let incoming=params.get('add');
- if(!incoming){try{incoming=sessionStorage.getItem('vinted-watch-pending-share')}catch{}}
+ if(!incoming){try{incoming=sessionStorage.getItem('ownsfera-pending-share')}catch{}}
  if(error||incoming)history.replaceState(null,'',location.pathname);
  if(error){notify(t(error));return}
  if(!incoming)return;
- try{sessionStorage.removeItem('vinted-watch-pending-share')}catch{}
+ try{sessionStorage.removeItem('ownsfera-pending-share')}catch{}
  try{await request('/api/watches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:incoming})});notify(t('Vinted search added'));reset();await sync()}
  catch(e){notify(e.message||t('Could not add search'))}
 }

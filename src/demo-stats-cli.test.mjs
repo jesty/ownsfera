@@ -14,7 +14,7 @@ const run = (root) => spawnSync(process.execPath, [script.pathname], {
 test('demo stats CLI reports lifetime and daily counts, and only unexpired demo accounts', () => {
   const root = mkdtempSync(join(tmpdir(), 'demo-stats-cli-'));
   try {
-    const db = new DatabaseSync(join(root, 'secondwatch.db'));
+    const db = new DatabaseSync(join(root, 'ownsfera.db'));
     db.exec(`CREATE TABLE demo_registration_daily(day TEXT PRIMARY KEY, anonymous INTEGER, passkey INTEGER, peak_active INTEGER);
       CREATE TABLE records(kind TEXT, data TEXT);
       INSERT INTO demo_registration_daily VALUES ('2026-12-12', 2, 1, 2), ('2026-12-13', 3, 4, 5);`);
@@ -39,7 +39,7 @@ test('demo stats CLI fails without creating a missing database', () => {
     const result = run(root);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Cannot read demo statistics/);
-    assert.equal(existsSync(join(root, 'secondwatch.db')), false);
+    assert.equal(existsSync(join(root, 'ownsfera.db')), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

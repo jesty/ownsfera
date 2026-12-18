@@ -31,7 +31,7 @@ export function instanceKeys(){
  const temp=path()+'.'+randomUUID()+'.tmp';try{writeFileSync(temp,JSON.stringify(keys),{mode:0o600,flag:'wx'});try{linkSync(temp,path());cached=keys}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;cached=JSON.parse(readFileSync(path(),'utf8'))}}finally{try{unlinkSync(temp)}catch{}}
  return cached!;
 }
-export function blocked(issuer:string){return (process.env.SECONDWATCH_BLOCKED_INSTANCES||'').split(',').some(s=>s.trim().toLowerCase()===issuer.toLowerCase()||s.trim().toLowerCase()===new URL(issuer).hostname.toLowerCase())}
+export function blocked(issuer:string){return (process.env.OWNSFERA_BLOCKED_INSTANCES||'').split(',').some(s=>s.trim().toLowerCase()===issuer.toLowerCase()||s.trim().toLowerCase()===new URL(issuer).hostname.toLowerCase())}
 export function canonicalPost(value:string){const u=new URL(value);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||!/^\/social\/u\/[a-f0-9]{40}\/post\/[a-f0-9-]{36}$/.test(u.pathname))throw Error('Invalid publication URL');return u.href}
 export function commentEndpoint(post:string){return canonicalPost(post)+'/comments'}
 export function authorValid(a:Author,issuer:string){if(!a||typeof a.profile!=='string'||typeof a.name!=='string'||!a.name.trim()||a.name.length>100)return false;try{const u=new URL(a.profile);return u.origin===issuer&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/social\/u\/[a-f0-9]{40}\/$/.test(u.pathname)}catch{return false}}

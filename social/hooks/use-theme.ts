@@ -1,10 +1,9 @@
 import {useEffect,useState} from 'react';
 
-const THEME_KEY='secondwatch-theme';
-const LEGACY_THEME_KEY='secondwatch-feed-theme';
+const THEME_KEY='ownsfera-theme';
 export function readTheme(){
  try{
-  return (localStorage.getItem(THEME_KEY)??localStorage.getItem(LEGACY_THEME_KEY))==='dark';
+  return (localStorage.getItem(THEME_KEY))==='dark';
  }catch{return false}
 }
 export function applyTheme(dark:boolean){

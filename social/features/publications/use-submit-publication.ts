@@ -19,7 +19,7 @@ export function useSubmitPublication({kind,extraPhotos,file,storyDesign,previewB
    const prepared=preparedFile;
    if(prepared.size>15_000_000)throw Error(t('Photo or video exceeds 15 MB. Choose a smaller file.'));
    let res:Response;
-   try{res=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-SecondWatch-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared})}
+   try{res=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-Ownsfera-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared})}
    catch{throw Error(t('Upload failed. Check your connection and try again.'))}
    const data=await res.json().catch(()=>({error:t('Upload failed. Check your connection and try again.')}));
    if(!res.ok)throw Error(uploadError(data.error||t('Upload failed. Check your connection and try again.')));
@@ -27,7 +27,7 @@ export function useSubmitPublication({kind,extraPhotos,file,storyDesign,previewB
    if(mediaKind==='image'&&media)images.push(media);
    }
   }
-  for(const photo of extraPhotos){const prepared=await preparePhoto(photo);if(prepared.size>15_000_000)throw Error(t('Photo or video exceeds 15 MB. Choose a smaller file.'));const res=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-SecondWatch-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared});const data=await res.json();if(!res.ok||data.kind!=='image')throw Error(uploadError(data.error||'Upload failed'));images.push(data.url)}
+  for(const photo of extraPhotos){const prepared=await preparePhoto(photo);if(prepared.size>15_000_000)throw Error(t('Photo or video exceeds 15 MB. Choose a smaller file.'));const res=await fetch('/api/social/media',{method:'POST',headers:{'Content-Type':prepared.type,'X-Ownsfera-Profile':window.__VW_ACCOUNT_ID__||''},body:prepared});const data=await res.json();if(!res.ok||data.kind!=='image')throw Error(uploadError(data.error||'Upload failed'));images.push(data.url)}
   await api('posts','POST',{adv:adv||!!adProviderId,aiGenerated,ageRating:ageRating??null,adProviderId:adProviderId||null,type:kind,title,text:content,image:media,mediaKind,link:link||null,...(images.length>1?{images}:{}),...(kind==='story'?{storyDesign:design}:{})});
   setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent('');setLink('');setFile(null);setAlreadyFollowingNotice(false);setPublicationTab(kind);nav('/social/me','replace');
  })};

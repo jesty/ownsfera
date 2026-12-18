@@ -12,7 +12,7 @@ const port=await new Promise((resolve,reject)=>{
 });
 const origin='http://127.0.0.1:'+port;
 const child=spawn(process.execPath,['--import','tsx','src/server.ts'],{
- env:{...process.env,PORT:String(port),HOST:'127.0.0.1',OPEN_BROWSER:'0',SCAN_PAUSED:'true',VINTED_WATCH_DATA_DIR:temp,PUBLIC_URL:'',SESSION_SECRET:''},
+ env:{...process.env,PORT:String(port),HOST:'127.0.0.1',OPEN_BROWSER:'0',SCAN_PAUSED:'true',WATCH_DATA_DIR:temp,PUBLIC_URL:'',SESSION_SECRET:''},
  stdio:['ignore','pipe','pipe']
 });
 let logs='';child.stdout.on('data',d=>{logs+=d.toString()});child.stderr.on('data',d=>{logs+=d.toString()});
@@ -40,6 +40,7 @@ try{
  assert.equal(css.status,200);
  assert.equal(state.status,200,'ownsfera auth is shared with Social routes');
  assert.equal(missing.status,404,'Nonexistent public feeds must not be invented');
+ const stale=await fetch(origin+'/api/me',{headers:{'X-SecondWatch-Profile':'old'}});assert.equal(stale.status,409);
  const discovery=await get('/.well-known/ownsfera.json');assert.equal(discovery.status,200);assert.match(JSON.parse(discovery.text).publicKey,/BEGIN PUBLIC KEY/);
  assert.equal((await get('/.well-known/secondwatch.json')).status,404);
  console.log('ownsfera smoke passed: unified Feed, legacy redirects, Social React, assets, shared session, public RSS routing');

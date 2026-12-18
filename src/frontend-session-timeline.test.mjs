@@ -14,7 +14,7 @@ async function fixture(fn){
  let handler=()=>initial;
  const document=Object.assign(new EventTarget(),{hidden:false});
  const window={__VW_ACCOUNT_ID__:'profile',__VW_GUEST_MODE__:true};
- const storage={'secondwatch-social-preview-profile':'old',other:'keep',removeItem(key){delete this[key]}};
+ const storage={'ownsfera-social-preview-profile':'old',other:'keep',removeItem(key){delete this[key]}};
  for(const [k,v] of Object.entries({window,document,localStorage:storage,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);try{return new Response(JSON.stringify(handler(url,init)),{status:200})}catch(e){return new Response(JSON.stringify({error:e.message}),{status:400})}}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
  const mount=async(Probe)=>{let r;await act(async()=>{r=create(React.createElement(Probe))});roots.push(r);return r};
  try{await fn({mount,requests,document,storage,respond:f=>{handler=f}})}
@@ -24,7 +24,7 @@ test('session reload preserves in-memory timeline during background updates and 
  let session,state,error,offline,updates,nick;
  const baseline={current:null},scrollingPages={current:false},filter={feed:true,auction:true};
  await mount(()=>{const [current,setState]=React.useState(null);state=current;session=useSocialSession({activeFeed:null,filter,baseline,scrollingPages,setNewPosts:v=>updates=v,setState,setNotificationUnread(){},setNick:v=>nick=v,setBio(){},setHomepage(){},setOffline:v=>offline=v,setError:v=>error=v,setLoading(){},setPushSettings(){},page:'/social',working:false});return null});
- assert.equal(nick,'Name');assert.equal(state.timeline.length,1);assert.equal(storage['secondwatch-social-preview-profile'],undefined);
+ assert.equal(nick,'Name');assert.equal(state.timeline.length,1);assert.equal(storage['ownsfera-social-preview-profile'],undefined);
  respond(()=>({...initial,updateKeys:[{key:'source:a'},{key:'source:b'}],timeline:[]}));
  await act(async()=>session.reload(true));assert.equal(updates,1);assert.equal(state.timeline.length,1);
  respond(()=>{throw Error('Network failed')});await act(async()=>session.reload());assert.equal(offline,true);assert.match(error,/Network failed/);

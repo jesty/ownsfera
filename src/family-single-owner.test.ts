@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-const dir=mkdtempSync(join(tmpdir(),'sw-single-owner-'));process.env.VINTED_WATCH_DATA_DIR=dir;process.env.WATCH_DATA_DIR=dir;
+const dir=mkdtempSync(join(tmpdir(),'sw-single-owner-'));process.env.WATCH_DATA_DIR=dir;
 const store=await import('./family-store.js');
 const a='u_'+'a'.repeat(40),b='u_'+'b'.repeat(40);
 test('sole existing principal becomes persistent instance administrator without token, family remains opt-in',()=>{

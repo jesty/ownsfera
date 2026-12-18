@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-data="${WATCH_DATA_DIR:-${VINTED_WATCH_DATA_DIR:-${RAILWAY_VOLUME_MOUNT_PATH:-/data}}}"
+data="${WATCH_DATA_DIR:-${RAILWAY_VOLUME_MOUNT_PATH:-/data}}"
 export WATCH_DATA_DIR="$data"
 if [ "$(id -u)" = 0 ]; then
   # Only the dedicated data mount is eligible for automatic ownership repair.

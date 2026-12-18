@@ -7,7 +7,7 @@ export function authPageStart(title:AuthPageTitle,homeHref:'/'|'/social/devices'
  <meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light dark">
  <title>ownsfera · ${title}</title><link rel="icon" href="/icon.svg" type="image/svg+xml">
  <script id="auth-theme">
- (()=>{let preference=null;try{preference=localStorage.getItem('secondwatch-theme')??localStorage.getItem('secondwatch-feed-theme')}catch{}
+ (()=>{let preference=null;try{preference=localStorage.getItem('ownsfera-theme')}catch{}
  const dark=preference==='dark'||(preference!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
  document.documentElement.dataset.ownsferaTheme=dark?'dark':'light';
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#201729':'#ffffff');

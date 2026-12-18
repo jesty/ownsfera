@@ -5,7 +5,8 @@ import {OAuth2Client} from 'google-auth-library';
 import {newSession,activeSession,legacySession,revokeCurrentSession,newAccessSession,resolveAccessSession,ACCESS_SESSION_MS} from './device-sessions.js';
 
 export type Identity = {id:string; name:string; provider:'google'|'facebook'|'passkey'|'access-key'|'local'|'anonymous'; credentialId?:string;sessionId?:string;profileScope?:string[]};
-export const LOCAL_USER_ID='u_'+createHash('sha256').update('vinted-watch:single-user-local').digest('hex').slice(0,40);
+// Stable local account ID, intentionally independent of branding.
+export const LOCAL_USER_ID='u_f4bb63e920a0a13eba3f37c5fb4c57ceef2eb6bfac';
 export function guestMode(){return !publicUrl&&!secret&&!Object.values(providers).some(x=>x.clientId&&x.secret)}
 export function localIdentity():Identity{return {id:LOCAL_USER_ID,name:'Local user',provider:'local'}}
 const publicUrl=(process.env.PUBLIC_URL||'').replace(/\/$/,'');

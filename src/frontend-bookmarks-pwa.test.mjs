@@ -26,7 +26,7 @@ test('bookmarks preserve empty state, local post and search navigation, removal'
  await act(async()=>r.root.findAllByType('button')[0].props.onClick());assert.deepEqual(events.at(-1),['changeBookmark','post',post.url,{}]);
 }));
 test('PWA startup registers worker and consumes pending shares and errors',async()=>fixture(async({mount,loc,storage,events,callbacks})=>{
- loc.search='?shareError=Expired';storage.set('secondwatch-pending-feed-share','https://example.org/rss');const {setError}=callbacks('setError');
+ loc.search='?shareError=Expired';storage.set('ownsfera-pending-feed-share','https://example.org/rss');const {setError}=callbacks('setError');
  function Probe(){usePwaStartup(setError);return null}await mount(h(Probe));
  assert.ok(events.some(e=>e[0]==='register'&&e[1]==='/sw.js'));assert.ok(events.some(e=>e[0]==='setError'&&e[1]==='Expired'));assert.ok(events.some(e=>e[0]==='replace'&&e[1].startsWith('/social/follow?add=')));assert.equal(storage.size,0);
 }));

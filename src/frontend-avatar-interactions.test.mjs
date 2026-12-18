@@ -22,7 +22,7 @@ test('avatar controller validates selection, uploads image and updates profile',
  await act(async()=>{value.selectAvatar(null);value.selectAvatar(new File(['a'],'file.pdf',{type:'application/pdf'}));value.selectAvatar(photo)});
  assert.deepEqual(events[0],['error','Choose an image']);assert.deepEqual(events[1],['photo',{file:photo,target:'avatar'}]);
  await act(async()=>value.saveAvatar(photo));assert.equal(value.avatarSaving,false);
- assert.equal(requests[0][0],'/api/social/media');assert.equal(requests[0][1].headers['X-SecondWatch-Profile'],'profile');assert.deepEqual(JSON.parse(requests[1][1].body),{nick:'Alice',bio:'Bio',link:'https://example.org',displayName:'Alice A',avatar:'/api/images/avatar.jpg'});assert.deepEqual(events.slice(-2),[['photo',null],['reload']]);
+ assert.equal(requests[0][0],'/api/social/media');assert.equal(requests[0][1].headers['X-Ownsfera-Profile'],'profile');assert.deepEqual(JSON.parse(requests[1][1].body),{nick:'Alice',bio:'Bio',link:'https://example.org',displayName:'Alice A',avatar:'/api/images/avatar.jpg'});assert.deepEqual(events.slice(-2),[['photo',null],['reload']]);
 }));
 test('publication interactions preserve comment permissions, reactions and mutations',async()=>fixture(async({mount,events,requests,win})=>{
  let value,current;

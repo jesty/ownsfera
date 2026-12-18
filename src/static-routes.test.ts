@@ -15,8 +15,8 @@ test('PWA manifest and service worker preserve content type and cache policy',as
  const manifest=await call('/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal(manifest.headers['Content-Type'],'application/manifest+json');assert.equal(manifest.headers['Cache-Control'],'public, max-age=3600');
  const sw=await call('/sw.js');assert.equal(sw.headers['Service-Worker-Allowed'],'/');assert.equal(sw.headers['Cache-Control'],'no-store');
 });
-test('legacy icon aliases render the same PNG and unrelated requests fall through',async()=>{
- const current=await call('/icon-192.png'),legacy=await call('/secondwatch-192.png');assert.equal(current.headers['Content-Type'],'image/png');assert.deepEqual(current.payload,legacy.payload);
+test('canonical PWA icons render PNG and unrelated requests fall through',async()=>{
+ const current=await call('/icon-192.png'),large=await call('/icon-512.png');assert.equal(current.headers['Content-Type'],'image/png');assert.equal(large.headers['Content-Type'],'image/png');assert.notDeepEqual(current.payload,large.payload);
  for(const [path,method] of [['/api/state','GET'],['/icon.svg','POST'],['/secret.txt','GET']])assert.equal((await call(path,method)).handled,false);
 });
 test('device enrollment HTML keeps CSP and private cache policy',async()=>{

@@ -29,23 +29,22 @@ test('credential pages share app header, stylesheet and accessible controls; sec
  }
 });
 
-test('theme bootstrap prefers stored application choice, legacy preference, then device appearance',()=>{
+test('theme bootstrap prefers stored application choice, then device appearance',()=>{
  for(const html of pages){
   const script=html.match(/<script id="auth-theme">([\s\S]*?)<\/script>/)?.[1];assert.ok(script);
-  for(const [current,legacy,systemDark,expected,blocked] of [
-   ['dark','light',false,'dark',false],['light','dark',true,'light',false],
-   [null,'dark',false,'dark',false],[null,null,true,'dark',false],
-   [null,null,false,'light',false],[null,null,true,'dark',true]
+  for(const [current,systemDark,expected,blocked] of [
+   ['dark',false,'dark',false],['light',true,'light',false],
+   [null,true,'dark',false],[null,false,'light',false],[null,true,'dark',true]
   ] as const){
    const dataset:Record<string,string>={},reads:string[]=[];let color='';
    runInNewContext(script,{
-    localStorage:{getItem:(key:string)=>{reads.push(key);if(blocked)throw Error('Storage blocked');assert.ok(key==='secondwatch-theme'||key==='secondwatch-feed-theme');return key==='secondwatch-theme'?current:legacy}},
+    localStorage:{getItem:(key:string)=>{reads.push(key);if(blocked)throw Error('Storage blocked');assert.equal(key,'ownsfera-theme');return current}},
     window:{matchMedia:(query:string)=>{assert.equal(query,'(prefers-color-scheme: dark)');return {matches:systemDark}}},
     document:{documentElement:{dataset},querySelector:(selector:string)=>{assert.equal(selector,'meta[name="theme-color"]');return {setAttribute:(name:string,value:string)=>{assert.equal(name,'content');color=value}}}}
    });
    assert.equal(dataset.ownsferaTheme,expected);
    assert.equal(color,expected==='dark'?'#201729':'#ffffff');
-   assert.equal(reads[0],'secondwatch-theme');
+   assert.equal(reads[0],'ownsfera-theme');
   }
  }
 });

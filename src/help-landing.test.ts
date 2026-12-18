@@ -18,7 +18,7 @@ test('public Help and homepage auto-detect language and show local source logos'
  const lang=await readFile(new URL('../web/i18n.js',import.meta.url),'utf8');
  assert.match(html,/src="\/i18n\.js"/);
  assert.match(lang,/navigator\.languages/);
- assert.match(lang,/secondwatch-language/);
+ assert.match(lang,/ownsfera-language/);
  assert.match(lang,/sw-language-header/);
  assert.match(lang,/flags\[lang\]/);
  assert.match(html,/class="feed-source-grid"/);
@@ -38,14 +38,14 @@ test('homepage quick start presents real self-hosting guides without fake live d
  assert.ok(section.includes('github.com/jesty/ownsfera/blob/main/docs/DEPLOY_RAILWAY.md'));
  assert.ok(html.includes('href="#self-host"'));
 });
-test('WATCH_DATA_DIR is the preferred storage variable with a safe legacy fallback',async()=>{
+test('WATCH_DATA_DIR uses the mounted volume fallback',async()=>{
  const source=await readFile(new URL('./multi-store.ts',import.meta.url),'utf8');
  const server=await readFile(new URL('./server.ts',import.meta.url),'utf8');
  const example=await readFile(new URL('../.env.example',import.meta.url),'utf8');
- assert.match(source,/process\.env\.WATCH_DATA_DIR\|\|process\.env\.VINTED_WATCH_DATA_DIR\|\|process\.env\.RAILWAY_VOLUME_MOUNT_PATH/);
- assert.match(server,/!process\.env\.WATCH_DATA_DIR&&!process\.env\.VINTED_WATCH_DATA_DIR/);
+ assert.match(source,/process\.env\.WATCH_DATA_DIR\|\|process\.env\.RAILWAY_VOLUME_MOUNT_PATH/);
+ assert.match(server,/!process\.env\.WATCH_DATA_DIR/);
  assert.match(example,/WATCH_DATA_DIR=\.\/data/);
- assert.doesNotMatch(example,/^VINTED_WATCH_DATA_DIR=/m);
+ assert.match(example,/^WATCH_DATA_DIR=/m);
 });
 
 const home=()=>readFile(new URL('../web/home.html',import.meta.url),'utf8');
@@ -112,7 +112,7 @@ test('benefit-led preview preserves feature and tutorial sections',async()=>{con
 test('standalone login and help pages initialize the theme in the head',async()=>{
  for(const path of ['../web/home.html','../web/help.html','../site/index.html','../site/help.html']){
   const html=await readFile(new URL(path,import.meta.url),'utf8');
-  assert.match(html,/localStorage.getItem\('secondwatch-theme'\)/);
+  assert.match(html,/localStorage.getItem\('ownsfera-theme'\)/);
   assert.match(html,/prefers-color-scheme: dark/);
   assert.match(html,/data-ownsfera-theme="dark"/);
   assert.ok(html.indexOf('dataset.ownsferaTheme')<html.indexOf('</head>'));
@@ -137,8 +137,8 @@ test('Coolify guided deployment uses the existing Compose service and volume',as
  }
  const guide=await readFile(new URL('../docs/DEPLOY_COOLIFY.md',import.meta.url),'utf8');
  const compose=await readFile(new URL('../compose.yaml',import.meta.url),'utf8');
- for(const setting of ['secondwatch','/compose.yaml','8080','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
- assert.ok(compose.includes('secondwatch-data:/data'));
+ for(const setting of ['ownsfera','/compose.yaml','8080','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
+ assert.ok(compose.includes('ownsfera-data:/data'));
  assert.ok(compose.includes('127.0.0.1:8080:8080'));
 });
 

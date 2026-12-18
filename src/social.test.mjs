@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {XMLParser} from 'fast-xml-parser';
 
 const tmp=await mkdtemp(join(tmpdir(),'ownsfera-social-'));
-process.env.VINTED_WATCH_DATA_DIR=tmp;
+process.env.WATCH_DATA_DIR=tmp;
 process.env.PUBLIC_URL='https://ownsfera.example';
 const {generatePublicFiles,publicFile,parseFeed,sourceFromUrl,spotifyMatches,verifiedSpotifyAppleShow,youtubeChannelIdFromHtml}=await import('./social.ts');
 const id='u_'+'a'.repeat(40);
