@@ -3,10 +3,13 @@ import {correctOrigin,type Identity} from '../auth.js';
 import {consumeSensitiveAction} from '../device-sessions.js';
 import {loadUser,type UserData} from '../multi-store.js';
 import {managedSources,removeManagedSource} from '../social.js';
-import {familyView,addOwnProfile,makeFamily,departFamily,inviteMember,profileAge,setProfileBirthDate,blacklistFor,managedMinors,canManageBlacklist,setBlacklist} from '../family-store.js';
+import {familyView,addOwnProfile,makeFamily,departFamily,inviteMember,profileAge,setProfileBirthDate,editFamilyEntry,pairingPrincipal,blacklistFor,managedMinors,canManageBlacklist,setBlacklist} from '../family-store.js';
 import {json,body} from './http.js';
+import {lockFamilyCompletion,invalidateFamilyDeviceLinks} from '../device-link.js';
+import {listPasskeyPrincipals} from '../passkeys.js';
+import {credentials} from './access-key-routes.js';
 
-type FamilyContext={principal:Identity|null;identity:Identity|null;instanceAdmin:boolean;GUEST:boolean;DEMO:boolean;users:Map<string,UserData>;saveUserOrdered:(id:string)=>Promise<void>};
+type FamilyContext={principal:Identity|null;identity:Identity|null;instanceAdmin:boolean;GUEST:boolean;DEMO:boolean;accessKeyEnabled?:boolean;users:Map<string,UserData>;saveUserOrdered:(id:string)=>Promise<void>};
 // Caller must resolve the principal, authorize the selected profile and enforce upstream sensitive-action guards first.
 export async function handleFamilyRoutes(req:IncomingMessage,res:ServerResponse,url:URL,context:FamilyContext):Promise<boolean>{
  const {principal,identity,instanceAdmin,GUEST,DEMO,users,saveUserOrdered}=context;
@@ -39,7 +42,28 @@ export async function handleFamilyRoutes(req:IncomingMessage,res:ServerResponse,
     const input=await body(req);
     if(url.pathname==='/api/family/create')makeFamily(principal.id,input.name);
     else if(url.pathname==='/api/family/profile')addOwnProfile(principal.id,input.name,input.birthDate);
-    else if(url.pathname==='/api/family/invite')inviteMember(principal.id,input.name,input.role,input.birthDate);
+    else if(url.pathname==='/api/family/invite'){
+     if(input.enrollmentMethod==='access-key'&&!context.accessKeyEnabled){json(res,403,{error:'Access key registration unavailable'});return true;}
+     inviteMember(principal.id,input.name,input.role,input.birthDate,input.enrollmentMethod);
+    }
+    else if(url.pathname==='/api/family/edit'){
+     const method=input.enrollmentMethod;
+     if(method==='access-key'&&!context.accessKeyEnabled){json(res,403,{error:'Access key registration unavailable'});return true;}
+     if(method===undefined)editFamilyEntry(principal.id,input.id,input.name,input.birthDate);
+     else{
+      const target=pairingPrincipal(principal.id,input.id);
+      if(!target.enrollmentMethod||target.id===principal.id)throw Error('Authentication method can only be changed before activation');
+      if(method!==target.enrollmentMethod){
+       const release=lockFamilyCompletion(target.id);
+       try{
+        if(credentials().find(target.id)||(await listPasskeyPrincipals()).includes(target.id))throw Error('Authentication method cannot change after credential registration');
+        // A pending invite with a changed method must use a new QR approval.
+        editFamilyEntry(principal.id,target.id,input.name,input.birthDate,method);
+        invalidateFamilyDeviceLinks(target.id);
+       }finally{release()}
+      }else editFamilyEntry(principal.id,target.id,input.name,input.birthDate,method);
+     }
+    }
     else if(url.pathname==='/api/family/birth-date')setProfileBirthDate(principal.id,input.id,input.birthDate);
     else if(url.pathname==='/api/family/leave')departFamily(principal.id);
     else{json(res,404,{error:'Family endpoint not found'});return true;}

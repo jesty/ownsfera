@@ -1,5 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {QrScanner} from './qr-tools';
+import {devicePairingId} from './features/devices/pairing-qr';
+import {DeviceCredentialSettings} from './features/devices/credential-settings';
 
 type LoginSession={id:string;name:string;client:string;provider:string;createdAt:string;lastSeenAt:string;current:boolean;usesPasskey:boolean};
 type T=(value:string)=>string;
@@ -57,10 +59,7 @@ export default function Devices({t}:{t:T}){
  const acceptQr=(url:string)=>{
   setScanner(false);setError('');setSuccess(false);
   try{
-   const candidate=new URL(url);
-   if(candidate.origin!==window.location.origin||candidate.pathname!=='/social/devices')throw Error('This QR code is not a ownsfera device pairing code.');
-   const id=candidate.searchParams.get('approve');
-   if(!id||!/^[a-zA-Z0-9_-]{32}$/.test(id))throw Error('Invalid pairing QR code.');
+   const id=devicePairingId(url,window.location.origin);
    setPendingId(id);
   }catch(e){setError((e as Error).message)}
  };
@@ -85,11 +84,10 @@ export default function Devices({t}:{t:T}){
  return <div className="sw-devices-page">
   <section className="sw-card">
    <h2>{t('Devices')}</h2>
-   {(window as Window & {__VW_ACCESS_KEY_AUTH__?:boolean}).__VW_ACCESS_KEY_AUTH__&&<a className="sw-secondary sw-devices-link" href="/access-key">{t('Manage access key')}</a>}
    <p>{t('Your devices use the same ownsfera account. The primary account keeps all Auction searches, Feed follows and posts.')}</p>
    {sessions.some(s=>s.current&&(s.provider==='google'||s.provider==='facebook'))&&<p className="sw-device-approval" role="status">{t('Your current session uses a legacy sign-in method. Before signing out, register a passkey below. Your existing searches, posts and followed sources stay on this account. Next time, sign in with that passkey.')}</p>}
    {error&&<p role="alert" className="sw-error">{error}</p>}
-   {success&&<p role="status" className="sw-device-success">{t('Device approved. On the new device, authenticate with its passkey or biometrics to finish.')}</p>}
+   {success&&<p role="status" className="sw-device-success">{t('Device approved. Complete registration on the new device.')}</p>}
    {pendingId&&<div className="sw-device-approval" role="group" aria-label={t('Approve new device')}>
      <h3>{t('Approve new device?')}</h3>
      <p>{t('A new device is requesting access to your existing account. Approve only if you recognize its QR code. This QR expires 120 seconds after generation.')}</p>
@@ -130,6 +128,7 @@ export default function Devices({t}:{t:T}){
    <button id="registerPasskey" type="button" className="sw-secondary">{t('Add passkey on this device')}</button>
    <div id="passkeyList" aria-live="polite" className="sw-devices-list"/>
   </section>
+  {(window as Window & {__VW_ACCESS_KEY_AUTH__?:boolean}).__VW_ACCESS_KEY_AUTH__&&<DeviceCredentialSettings t={t}/>}
   {scanner&&<QrScanner onClose={()=>setScanner(false)} onFollow={acceptQr} t={t} description={t('Scan the QR code displayed on the new device.')} resultHelp={t('Review the device request before approving it.')} actionLabel={t('Review device request')}/>}
  </div>;
 }

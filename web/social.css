@@ -216,6 +216,15 @@
 .sw-globalmenu .sw-passkey-row button{width:auto;min-width:0;flex:none;min-height:32px;padding:5px 9px;border:1px solid var(--stroke);border-radius:8px;background:var(--paper);color:var(--purple-deep);font-size:12px;text-align:center}
 :root[data-secondwatch-theme="dark"] .sw-globalmenu .sw-passkey-row button{background:#31263e;color:#e3d2ff;border-color:#615077}
 
+
+/* Native modal for fresh Access Key proof, shared by Feed and credential pages. */
+.sw-sensitive-dialog{width:min(calc(100% - 32px),420px);max-height:90dvh;overflow:auto;margin:auto;padding:24px;border:1px solid var(--stroke);border-radius:17px;background:var(--paper);color:var(--ink);box-shadow:0 14px 48px #0005}
+.sw-sensitive-dialog::backdrop{background:#15101d99}
+.sw-sensitive-dialog .sw-form{padding:0;margin:0;gap:14px}
+.sw-sensitive-dialog .sw-form label{color:var(--ink);font-size:15px}
+.sw-sensitive-dialog .sw-form input{min-height:44px;background:var(--bg);border-color:var(--stroke);color:var(--ink)}
+.sw-sensitive-actions{display:flex;flex-wrap:wrap;gap:10px}
+.sw-sensitive-actions button{flex:1;min-width:0;min-height:44px}
 /* URL shares and embedded link cards in both editor and timeline. */
 .sw-link-preview{display:grid;gap:8px;min-width:0;margin:10px 0 12px}
 .sw-link-embed{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#1a1025}
@@ -283,6 +292,16 @@
 
 .sw-followed-error-filter{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin:10px 0;color:#a52d3a}.sw-followed-error-filter input{accent-color:#7446d9}.sw-followed-error{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff0f1;color:#a52d3a;overflow-wrap:anywhere}.sw-followed-error strong,.sw-followed-error small{display:block;color:inherit}.sw-followed-error small{margin-top:3px;white-space:normal}:root[data-secondwatch-theme="dark"] .sw-followed-error{background:#48252f;color:#ffb5bd}:root[data-secondwatch-theme="dark"] .sw-followed-error-filter{color:#ffb5bd}
 
+
+/* Family management actions use the same compact controls as Devices. */
+.sw-family-toggle{margin-top:14px;min-height:44px}
+.sw-family-security{display:grid;gap:14px;justify-items:stretch}
+.sw-family-security>h2,.sw-family-security p{margin:0}
+.sw-family-security>button,.sw-family-security>div>button{min-height:44px;width:100%}
+.sw-family-security>div>p{margin:0 0 10px}
+.sw-family-security>.sw-form{margin:0;padding:12px 0 0}
+
+.sw-family-row>.sw-family-icon{width:44px;min-height:44px;padding:0}
 /* Explicit story navigation above the text; only the buttons intercept taps. */
 .sw-story-content{z-index:4;user-select:text;max-height:48%;overflow:auto;overflow-wrap:anywhere}.sw-story-navigation{position:absolute;inset:0;pointer-events:none;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:0 10px 24%}.sw-story-navigation .sw-story-left,.sw-story-navigation .sw-story-right{position:static;width:42px;height:42px;flex:none;border:1px solid #ffffff65;border-radius:50%;background:#0007;color:#fff;font-size:30px;line-height:1;pointer-events:auto}.sw-story-navigation button:focus-visible{outline:2px solid #fff;outline-offset:3px}.sw-story-top{z-index:5}
 

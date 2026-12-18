@@ -2,6 +2,7 @@ import {authFeatures} from './server/auth-features.js';
 import {familyRecoveryPage} from './server/family-recovery-page.js';
 import {handleFamilyRecoveryRoutes} from './server/family-recovery-routes.js';
 import {accessKeyPage} from './server/access-key-page.js';
+import {handleFamilyAccessKeyEnrollment} from './server/family-access-key-enrollment.js';
 import {handleAccessKeyRoutes} from './server/access-key-routes.js';
 import {handleFamilyRoutes} from './server/family-routes.js';
 import {handlePushRoutes} from './server/push-routes.js';
@@ -45,7 +46,7 @@ import {loadStaticAssets,handleStaticRoute} from './server/static-routes.js';
 import {session,logout,passkeySignIn,ensureAuthConfig,correctOrigin,guestMode,localIdentity,LOCAL_USER_ID,type Identity} from './auth.js';
 import {confirmSensitiveAction,consumeSensitiveAction,initializeSessionStorage} from './device-sessions.js';
 import {listPasskeyPrincipals,registrationOptions,verifyRegistration,standaloneRegistrationOptions,finishStandaloneRegistration,authenticationOptions,verifyAuthentication} from './passkeys.js';
-import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink} from './device-link.js';
+import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink,familyDeviceGrant,lockFamilyCompletion} from './device-link.js';
 import type {RegistrationResponseJSON,AuthenticationResponseJSON} from '@simplewebauthn/server';
 import {loadShared,saveShared,loadUser,saveUser,listUserIds,userFolder,userWatches,entriesFor,SHARED_DIR,ROOT,type Shared,type UserData} from './multi-store.js';
 import {enqueueScan,ensureWatch,status as scannerStatus,lastEvent,eventsAfter} from './scan-queue.js';
@@ -124,11 +125,11 @@ function helpPage(template:string,identity:Identity|null):string{
  const signedIn=Boolean(identity)||GUEST;
  const signin=[
   DEMO?'<p class="muted">Demo account expires after '+Math.round(DEMO_TTL/60000)+' minutes.</p><button class="button" type="button" data-demo-anonymous>Continue anonymously</button>':'',
-  (GUEST||signupAllowed())?'<button class="button" type="button" data-passkey-signup>🔑 Create account with a passkey</button>':'',
-  '<button class="button secondary" type="button" data-passkey-login>🔑 Sign in with a passkey</button>',
+  (GUEST||signupAllowed())?'<button class="button" type="button" data-passkey-signup>Create account with a passkey</button>':'',
+  '<button class="button secondary" type="button" data-passkey-login>Sign in with a passkey</button>',
   (AUTH_FEATURES.accessKey)?'<a class="button secondary" href="/access-key">Sign in with access key</a>':'',
   (AUTH_FEATURES.accessKey&&signupAllowed())?'<a class="button secondary" href="/access-key?mode=signup">Create account with access key</a>':'',
-  DEMO?'':'<a class="button secondary" href="/devices/add">📱 Add this device</a>'
+  DEMO?'':'<a class="button secondary" href="/devices/add">Add this device</a>'
  ].filter(Boolean).join('');
  const feedButton='<a class="button" href="/">Open my feed</a>';
  const action=signedIn?feedButton:(signin||'<p class="muted">Sign-in is not configured.</p>');
@@ -212,10 +213,13 @@ async function main(){ensureAuthConfig();
    }catch(error){json(res,410,{error:(error as Error).message})}
    return;
   }
+  if(await handleFamilyAccessKeyEnrollment(req,res,url,!GUEST&&!DEMO&&AUTH_FEATURES.accessKey))return;
   if(!GUEST&&req.method==='POST'&&url.pathname==='/api/devices/link/options'){
    if(!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
    const input=await body(req);
    const pairId=String(input.id||''),secret=String(input.secret||'');
+   const grant=familyDeviceGrant(pairId,secret);
+   if(grant)pairingPrincipal(grant.managerId,grant.principalId);
    const owner=linkRegistrationOwner(pairId,secret,true);
    try{json(res,200,await registrationOptions(owner,res))}
    catch(error){resetDeviceLink(pairId,secret);throw error}
@@ -226,6 +230,9 @@ async function main(){ensureAuthConfig();
    const input=await body(req,256*1024);
    const pairId=String(input.id||''),secret=String(input.secret||'');
    const owner=linkRegistrationOwner(pairId,secret,false);
+   const grant=familyDeviceGrant(pairId,secret);
+   if(grant)pairingPrincipal(grant.managerId,grant.principalId);
+   const release=grant?lockFamilyCompletion(owner.id):()=>{};
    // Pending independent members may only enroll their first credential once.
    try{
     const credentialId=await verifyRegistration(owner,req,res,input.credential as RegistrationResponseJSON,typeof input.name==='string'?input.name:undefined);
@@ -233,7 +240,7 @@ async function main(){ensureAuthConfig();
     finishFamilyPairing(owner.id);
     passkeySignIn(res,{...owner,credentialId},req);
     json(res,201,{ok:true});return;
-   }catch(error){resetDeviceLink(pairId,secret);throw error}
+   }catch(error){resetDeviceLink(pairId,secret);throw error}finally{release()}
   }
   // If the new device already has a synced credential for the approved account,
   // authenticate that existing credential instead of cloning/registering it.
@@ -242,6 +249,8 @@ async function main(){ensureAuthConfig();
    if(!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
    const input=await body(req);
    const pairId=String(input.id||''),secret=String(input.secret||'');
+   const grant=familyDeviceGrant(pairId,secret);
+   if(grant)pairingPrincipal(grant.managerId,grant.principalId);
    const owner=linkExistingCredentialOwner(pairId,secret);
    json(res,200,await authenticationOptions(res,owner.id));return;
   }
@@ -250,6 +259,10 @@ async function main(){ensureAuthConfig();
    const input=await body(req,256*1024);
    const pairId=String(input.id||''),secret=String(input.secret||'');
    const owner=linkRegistrationOwner(pairId,secret,false);
+   const grant=familyDeviceGrant(pairId,secret);
+   if(grant)pairingPrincipal(grant.managerId,grant.principalId);
+   const release=grant?lockFamilyCompletion(owner.id):()=>{};
+   try{
    const verified=await verifyAuthentication(req,res,input.credential as AuthenticationResponseJSON,owner.id);
    if(owner.profileScope&&(!verified.profileScope||verified.profileScope.some(p=>!owner.profileScope!.includes(p))))throw Error('Existing passkey has broader access than approved');
    if(verified.id!==owner.id)throw Error('The passkey belongs to another account. No accounts or data were changed.');
@@ -257,6 +270,7 @@ async function main(){ensureAuthConfig();
    finishFamilyPairing(owner.id);
    passkeySignIn(res,verified,req);
    json(res,200,{ok:true,alreadyRegistered:true});return;
+   }finally{release()}
   }
   // Standalone FIDO2 registration creates an account without Google, Facebook or email.
   if(!GUEST&&req.method==='POST'&&url.pathname==='/api/passkeys/signup/options'){
@@ -289,6 +303,7 @@ async function main(){ensureAuthConfig();
    if(!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
    const credential=await body(req,256*1024) as AuthenticationResponseJSON;
    const verified=await verifyAuthentication(req,res,credential);
+   if(!DEMO&&isPendingPrincipal(verified.id)){json(res,403,{error:'Complete approved family enrollment first'});return}
    if(!demoActive(verified.id)){json(res,401,{error:'Demo account expired'});return}
    passkeySignIn(res,verified,req);
    json(res,200,{ok:true});return;
@@ -299,12 +314,14 @@ async function main(){ensureAuthConfig();
   if(await handleAccessKeyRoutes(req,res,url,{principal,guest:GUEST,demo:DEMO,enabled:AUTH_FEATURES.accessKey,bootstrapAvailable:()=>!signupInProgress}))return;
   if(req.method==='GET'&&url.pathname==='/family-recovery'){
    if(!AUTH_FEATURES.familyRecovery||principal?.profileScope){redirect(res,'/');return}
-   html(res,familyRecoveryPage(Boolean(principal)));return;
+   if(principal){redirect(res,'/social/family');return}
+   html(res,familyRecoveryPage());return;
   }
   if(req.method==='GET'&&url.pathname==='/access-key'){
    if(!AUTH_FEATURES.accessKey){redirect(res,'/');return}
    const mode=principal?'manage':url.searchParams.get('mode')==='signup'&&signupAllowed()?'signup':'login';
    if(principal?.profileScope){redirect(res,'/social');return}
+   if(principal&&principal.provider!=='access-key'){redirect(res,'/social/devices');return}
    html(res,accessKeyPage(mode,AUTH_FEATURES.familyRecovery));return;
   }
   if(!GUEST&&req.method==='POST'&&['/api/passkeys/confirm/options','/api/passkeys/confirm/verify'].includes(url.pathname)){
@@ -345,7 +362,7 @@ async function main(){ensureAuthConfig();
    if(!profileAllowed(principal.id,active,principal.profileScope)){json(res,403,{error:'Profile access denied'});return}
    identity={...principal,id:active,name:profileName(principal.id,active,principal.name)};
   }
-  if(await handleFamilyRoutes(req,res,url,{principal,identity,instanceAdmin,GUEST,DEMO,users,saveUserOrdered}))return;
+  if(await handleFamilyRoutes(req,res,url,{principal,identity,instanceAdmin,GUEST,DEMO,accessKeyEnabled:AUTH_FEATURES.accessKey,users,saveUserOrdered}))return;
   if(!GUEST&&req.method==='POST'&&url.pathname==='/api/devices/approve'){
    if(!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
    if(!identity){json(res,401,{error:'Sign in on your original device before approving the QR'});return}
@@ -354,7 +371,9 @@ async function main(){ensureAuthConfig();
    const target=pairingPrincipal(identity.id,input.target);
    const scope=allowedProfileScope(target.id,input.profiles);
    if(target.id!==identity.id&&scope)throw Error('New family members require an unrestricted personal credential');
-   json(res,200,{ok:true,...approveDeviceLink(String(input.id||''),{...identity,...target,profileScope:scope})});return;
+   const method=target.enrollmentMethod??'passkey';
+   if(method==='access-key'&&!AUTH_FEATURES.accessKey)throw Error('Access key registration unavailable');
+   json(res,200,{ok:true,...approveDeviceLink(String(input.id||''),{...identity,...target,profileScope:scope},target.id!==identity.id?{managerId:identity.id,method}:undefined)});return;
   }
   if(['/social/settings/health','/social/settings/system'].includes(url.pathname)&&!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
   if(req.method==='GET'&&(url.pathname==='/social'||url.pathname==='/social/'||/^\/social\/(me|create|follow|settings(?:\/(?:algorithm|advertising|health|system|blacklist|notifications|federation))?|devices|family|bookmarks|preferences|notifications|messages)$/.test(url.pathname)||/^\/social\/f\/[a-z0-9-]{1,100}$/.test(url.pathname)||/^\/social\/post\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(url.pathname))){

@@ -22,3 +22,15 @@ Registry persists in shared/families.json. Existing identities are preserved; pu
 
 ## Credential scope and routing
 New paired credentials can be restricted to selected profiles of the same principal; the scope is bound into WebAuthn registration and signed sessions. Restricted sessions cannot manage devices/family or escalate permissions. Existing keys retain full access to their own profiles. Private image URLs include validated profile selection. New family member credentials remain independent. Native share target defaults to the primary (or first allowed) profile; shares are drafts, not automatic publications. A sole existing principal becomes instance administrator automatically; family creation remains explicit.
+
+## Initial credential choice
+When creating a new independent family member, the instance/family administrator chooses Passkey (default, including existing pending invitations) or Access Key when enabled. The choice can be edited only while the invitation is pending and no credential is persisted. Changing it invalidates previous QR grants and requires a new approval. The choice is bound to the pending principal and QR approval; the new member completes enrollment on their own device within five minutes. Access Key registration generates a digest-only draft, shows the key only to the new member, and requires them to confirm saving it. The administrator never receives the key. An already activated principal cannot use an invitation to add an Access Key. Access Key accounts may later add passkeys through Devices.
+
+If persistence is interrupted after the key is stored but before the member is activated, the pending account cannot sign in. A new approved QR can resume only by proving the original saved key; the administrator cannot retrieve or replace it.
+
+## Family Security Management
+The recovery controls appear as the final card in Family and Profiles (only for eligible unrestricted accounts). Personal access-key replacement and new device QR approvals remain in Devices. Family recovery defaults on for Access Key accounts; members can disable or re-enable it with fresh proof. The server enforces the persisted preference and manager authorization eligibility.
+
+Family and Profiles provides its own `Scan new family member QR Code` action. It accepts a QR from the same instance and only targets pending family members; authorization requires the same fresh proof as Devices. Devices continues to support personal pairing. The new device page uses the selected locale for both static and dynamic messages.
+
+Family and Profiles collapses the creation forms and edits the display name and birth date of owned additional profiles or administrator-managed family members with fresh proof. A pending member's enrollment method can change only before any credential is registered; stale QR grants are invalidated while holding the completion lock. Already active accounts keep their existing credentials and login username. The final Family Security Management card contains the new-family QR scanner first, followed by eligible recovery controls.

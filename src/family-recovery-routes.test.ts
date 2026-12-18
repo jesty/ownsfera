@@ -37,7 +37,7 @@ const families=await import('./family-store.js');
 const {createAccessKeyRepository}=await import('./modules/auth/access-key-repository.js');
 const {familyRecoveryPage}=await import('./server/family-recovery-page.js');
 const {Script}=await import('node:vm');
-test('family recovery HTTP authorization and one-use browser delivery',async()=>{
+test('family recovery HTTP authorization and one-use browser delivery',async(t)=>{
  families.claimFirstAccount(uid);families.makeFamily(uid,'Example');
  const member=families.inviteMember(uid,'Alice','adult','1990-01-01');families.finishFamilyPairing(member);
  const keys=createAccessKeyRepository(storage.database()),original=keys.enroll(member,'alice');assert.ok(original);
@@ -50,12 +50,19 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  assert.equal((await call('request','POST',{},'',{demo:true})).status,404);
  assert.equal((await call('settings','GET')).status,403);
  assert.equal((await call('settings','GET',{},memberCookie,{},true,{...user,profileScope:[member]})).status,403);
- assert.equal((await call('settings','GET',{},memberCookie)).payload.enabled,false);
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:true,canEnable:true,canApprove:false});
+ assert.deepEqual((await call('settings','GET',{},managerCookie)).payload,{enabled:false,canEnable:false,canApprove:true});
+ sessions.confirmSensitiveAction(uid,manager.sessionId);
+ assert.equal((await call('settings','POST',{enabled:true},managerCookie)).status,403);
  assert.equal((await call('settings','POST',{enabled:true},memberCookie)).status,403);
  sessions.confirmSensitiveAction(member,user.sessionId);
  assert.equal((await call('settings','POST',{enabled:'true'},memberCookie)).status,400);
  sessions.confirmSensitiveAction(member,user.sessionId);
+ assert.equal((await call('settings','POST',{enabled:false},memberCookie)).status,200);
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:false,canEnable:true,canApprove:false});
+ sessions.confirmSensitiveAction(member,user.sessionId);
  assert.equal((await call('settings','POST',{enabled:true},memberCookie)).status,200);
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:true,canEnable:true,canApprove:false});
  assert.equal((await call('request','POST',{},'',{},false)).status,403);
  assert.equal((await call('request','PUT')).status,405);
  assert.equal((await call('unknown')).status,404);
@@ -65,6 +72,16 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  const browser=pending.cookies.map(h=>h.split(';')[0]).join('; ');
  assert.equal((await call('status','GET',{},browser)).payload.status,'waiting');
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},managerCookie)).status,403);
+ sessions.confirmSensitiveAction(member,user.sessionId);
+ assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},memberCookie)).status,403);
+ const warnings=t.mock.method(console,'warn',()=>{});
+ sessions.confirmSensitiveAction(uid,manager.sessionId);
+ const bad=String((Number(pending.payload.code)+1)%100_000_000).padStart(8,'0');
+ const rejected=await call('approve','POST',{username:'alice',code:bad},managerCookie);
+ assert.equal(rejected.status,403);
+ assert.deepEqual(rejected.payload,{error:'Invalid or expired recovery code'});
+ assert.deepEqual(warnings.mock.calls.map(c=>c.arguments),[['[family-recovery] approval rejected:','no_matching_request']]);
+ warnings.mock.restore();
  sessions.confirmSensitiveAction(uid,manager.sessionId);
  assert.equal((await call('approve','POST',{username:'alice',code:pending.payload.code},managerCookie)).status,200);
  assert.equal((await call('redeem','POST')).status,403);
@@ -78,10 +95,9 @@ test('family recovery HTTP authorization and one-use browser delivery',async()=>
  assert.equal((await call('cancel','POST',{},browser)).status,200);
 });
 test('recovery page scripts parse and key is not stored by the page',()=>{
- for(const signedIn of [true,false]){
- const page=familyRecoveryPage(signedIn);assert.ok(page.includes('No notification will be sent'));
+ const page=familyRecoveryPage();assert.ok(page.includes('No notification will be sent'));assert.doesNotMatch(page,/<nav class="nav">/);assert.match(page,/<script src="\/i18n.js">/);
  for(const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(match[1]);
- assert.doesNotMatch(page,/localStorage|sessionStorage/);
- }
+ assert.doesNotMatch(page.replace(/<script id="auth-theme">[\s\S]*?<\/script>/,''),/localStorage|sessionStorage/);
+ assert.doesNotMatch(page,/manager-panel|approve-form|id="optin"/);
 });
 test.after(()=>{storage.closeStorage();rmSync(dir,{recursive:true,force:true})});

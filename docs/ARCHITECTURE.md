@@ -200,3 +200,11 @@ The `ACCESS_KEY_AUTH=1` server flag enables `/api/access-key/{status,enroll,logi
 ## Authentication feature availability
 
 The HTTP server resolves instance access key and family-assisted recovery availability at startup using `src/server/auth-features.ts`. Both default on in authenticated non-demo mode; an explicit value other than `1` (apart from empty/unset) disables the feature. Family recovery depends on access keys. All HTTP dispatch and UI visibility use this same policy; account enrollment, recovery opt-in and authorization remain in their existing domains. No persistence or dependency changes.
+
+## Device credential controls
+
+Devices presents access key replacement through `social/features/devices/credential-settings.tsx`; Family and Profiles presents family-recovery functions through `social/features/family/family-access-key.tsx` using server-reported session method and permissions. Account creation remains in the registration domain; the previous post-signup enrollment endpoint is denied. Family recovery settings reports eligibility and current manager role, while all sensitive writes retain fresh proof and same-family authorization. Existing passkey creation remains available on the same principal.
+
+Family recovery preference is owned by `src/modules/auth/family-recovery.ts`. Access Key accounts default enabled unless a persistent opt-out exists; the additive SQLite table preserves future disables and the legacy opt-in table stays compatible with older code. Sensitive preference changes and approval still require fresh proof; disabling atomically cancels outstanding grants.
+
+Family and Profiles collapses the creation forms and edits the display name and birth date of owned additional profiles or administrator-managed family members with fresh proof. A pending member's enrollment method can change only before any credential is registered; stale QR grants are invalidated while holding the completion lock. Already active accounts keep their existing credentials and login username. The final Family Security Management card contains the new-family QR scanner first, followed by eligible recovery controls.
