@@ -10,11 +10,8 @@ if(process.env.RENDER_EXTERNAL_URL||process.env.RAILWAY_PUBLIC_DOMAIN||process.e
  process.env.HOST||='0.0.0.0';
  if(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)throw Error('Cloud deployment requires a stable SESSION_SECRET of at least 32 characters');
 }
-import {renameStorage} from './infrastructure/rename-storage.js';
 const role=process.env.SERVICE_ROLE||'all';
 if(!['all','web','scraper','messaging'].includes(role))throw Error('SERVICE_ROLE must be all, web, scraper or messaging');
-// The volume is exclusively mounted to this single replica; no worker has started.
-if(role==='all'||role==='web'){const {ROOT}=await import('./multi-store.js');renameStorage(ROOT,!!process.env.RAILWAY_ENVIRONMENT)}
 type Role='web'|'scraper'|'messaging';
 const children=new Map<Role,ChildProcess>(),restarts=new Map<Role,ReturnType<typeof setTimeout>>();
 let stopping=false,exitCode=0;

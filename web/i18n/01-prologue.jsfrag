@@ -1,10 +1,2 @@
 /* ownsfera internationalization: English source strings are stable translation keys. */
 (()=>{'use strict';
-/* Temporary one-time preference and cache-name migration. */
-try {
- const move=(storage,oldKey,newKey)=>{const value=storage.getItem(oldKey);if(value===null)return;if(storage.getItem(newKey)===null)storage.setItem(newKey,value);storage.removeItem(oldKey)};
- for(const [oldKey,newKey] of [['secondwatch-theme','ownsfera-theme'],['secondwatch-feed-theme','ownsfera-theme'],['secondwatch-language','ownsfera-language'],['secondwatch-pwa-installed','ownsfera-pwa-installed'],['secondwatch-pwa-install-dismissed','ownsfera-pwa-install-dismissed']])move(localStorage,oldKey,newKey);
- for(const key of Object.keys(localStorage))if(key.startsWith('secondwatch-social-preview-'))move(localStorage,key,key.replace('secondwatch-social-preview-','ownsfera-social-preview-'));else if(key.startsWith('vinted-watch-'))move(localStorage,key,key.replace('vinted-watch-','ownsfera-'));
- const theme=localStorage.getItem('ownsfera-theme');if(theme==='dark'||theme==='light')document.documentElement.dataset.ownsferaTheme=theme;
- try{move(sessionStorage,'secondwatch-pending-feed-share','ownsfera-pending-feed-share');move(sessionStorage,'vinted-watch-pending-share','ownsfera-pending-share')}catch{}
-}catch{}
