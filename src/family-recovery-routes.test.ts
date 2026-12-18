@@ -50,7 +50,7 @@ test('family recovery HTTP authorization and one-use browser delivery',async(t)=
  assert.equal((await call('request','POST',{},'',{demo:true})).status,404);
  assert.equal((await call('settings','GET')).status,403);
  assert.equal((await call('settings','GET',{},memberCookie,{},true,{...user,profileScope:[member]})).status,403);
- assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:false,canEnable:true,canApprove:false});
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:true,canEnable:true,canApprove:false});
  assert.deepEqual((await call('settings','GET',{},managerCookie)).payload,{enabled:false,canEnable:false,canApprove:true});
  sessions.confirmSensitiveAction(uid,manager.sessionId);
  assert.equal((await call('settings','POST',{enabled:true},managerCookie)).status,403);
@@ -58,7 +58,11 @@ test('family recovery HTTP authorization and one-use browser delivery',async(t)=
  sessions.confirmSensitiveAction(member,user.sessionId);
  assert.equal((await call('settings','POST',{enabled:'true'},memberCookie)).status,400);
  sessions.confirmSensitiveAction(member,user.sessionId);
+ assert.equal((await call('settings','POST',{enabled:false},memberCookie)).status,200);
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:false,canEnable:true,canApprove:false});
+ sessions.confirmSensitiveAction(member,user.sessionId);
  assert.equal((await call('settings','POST',{enabled:true},memberCookie)).status,200);
+ assert.deepEqual((await call('settings','GET',{},memberCookie)).payload,{enabled:true,canEnable:true,canApprove:false});
  assert.equal((await call('request','POST',{},'',{},false)).status,403);
  assert.equal((await call('request','PUT')).status,405);
  assert.equal((await call('unknown')).status,404);
@@ -91,7 +95,7 @@ test('family recovery HTTP authorization and one-use browser delivery',async(t)=
  assert.equal((await call('cancel','POST',{},browser)).status,200);
 });
 test('recovery page scripts parse and key is not stored by the page',()=>{
- const page=familyRecoveryPage();assert.ok(page.includes('No notification will be sent'));
+ const page=familyRecoveryPage();assert.ok(page.includes('No notification will be sent'));assert.doesNotMatch(page,/<nav class="nav">/);assert.match(page,/<script src="\/i18n.js">/);
  for(const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(match[1]);
  assert.doesNotMatch(page.replace(/<script id="auth-theme">[\s\S]*?<\/script>/,''),/localStorage|sessionStorage/);
  assert.doesNotMatch(page,/manager-panel|approve-form|id="optin"/);

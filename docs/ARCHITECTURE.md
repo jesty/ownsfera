@@ -204,3 +204,5 @@ The HTTP server resolves instance access key and family-assisted recovery availa
 ## Device credential controls
 
 Devices presents access key replacement through `social/features/devices/credential-settings.tsx`; Family and Profiles presents family-recovery functions through `social/features/family/family-access-key.tsx` using server-reported session method and permissions. Account creation remains in the registration domain; the previous post-signup enrollment endpoint is denied. Family recovery settings reports eligibility and current manager role, while all sensitive writes retain fresh proof and same-family authorization. Existing passkey creation remains available on the same principal.
+
+Family recovery preference is owned by `src/modules/auth/family-recovery.ts`. Access Key accounts default enabled unless a persistent opt-out exists; the additive SQLite table preserves future disables and the legacy opt-in table stays compatible with older code. Sensitive preference changes and approval still require fresh proof; disabling atomically cancels outstanding grants.

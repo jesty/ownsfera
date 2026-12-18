@@ -36,13 +36,13 @@ export function FamilyAccessKey({t,confirmSensitive}:Props){
   {settings&&(settings.canEnable||settings.canApprove)&&<section className="sw-card sw-device-list">
    <h2>{t('Family Access Key')}</h2>
    {settings.canEnable&&<>
-    <p>{t('Only enable family recovery if you trust your family manager to verify your identity.')}</p>
+    <p>{t('Family recovery is enabled by default for Access Key accounts. A dishonest manager could simulate a recovery request. Disable it if you do not trust your family manager.')}</p>
     <button className="sw-secondary" type="button" disabled={busy} onClick={toggle}>{t(settings.enabled?'Disable family recovery':'Enable family recovery')}</button>
    </>}
    {settings.canApprove&&<>
     <button className="sw-secondary" type="button" aria-expanded={expanded} disabled={busy} onClick={()=>{setExpanded(!expanded);setError('');setNotice('');setCode('');setUsername('')}}>{t('Authorize family recovery')}</button>
     {expanded&&<form className="sw-form" onSubmit={approve}>
-     <p>{t("Verify the member's identity directly before entering the code they communicated.")} {t("Use the member's Access Key username, not their profile name. The member must have enabled family recovery before requesting a code.")}</p>
+     <p>{t("Verify the member's identity directly before entering the code they communicated.")} {t("Use the member's Access Key username, not their profile name. Family recovery must be enabled for the member.")}</p>
      <label>{t('Username')}<input value={username} onChange={e=>setUsername(e.target.value)} maxLength={32} required/></label>
      <label>{t('Recovery code')}<input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" pattern="[0-9]{8}" maxLength={8} required/></label>
      <button className="sw-primary" type="submit" disabled={busy||!username.trim()||!/^\d{8}$/.test(code)}>{t('Approve recovery')}</button>

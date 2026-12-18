@@ -40,12 +40,8 @@ export function authPageStart(title:AuthPageTitle,homeHref:'/'|'/social/devices'
  .sw-auth-page #error{color:#a12746}
  :root[data-secondwatch-theme="dark"] .sw-auth-page #error{color:#ffb6c4}
  .sw-auth-page #error:empty,.sw-auth-page #status:empty{display:none}
- .sw-auth-page dialog{width:min(calc(100% - 32px),420px);border:1px solid var(--stroke);border-radius:17px;background:var(--paper);color:var(--ink);padding:24px;box-shadow:0 14px 48px #0005}
- .sw-auth-page dialog::backdrop{background:#15101d99}
- .sw-auth-page dialog button{min-height:44px;background:var(--purple);color:white;border:1px solid var(--purple);border-radius:10px;padding:10px 15px;font-weight:750}
- .sw-auth-page dialog button[type=button]{background:var(--bg);color:var(--ink);border-color:var(--stroke)}
  .sw-auth-page [hidden]{display:none!important}
  </style></head>
- <body class="sw-auth-page"><header class="sw-globalbar"><a class="sw-logo" href="${homeHref}"><img src="/icon.svg" alt="">ownsfera</a><nav class="nav"></nav></header>
+ <body class="sw-auth-page"><header class="sw-globalbar"><a class="sw-logo" href="${homeHref}"><img src="/icon.svg" alt="">ownsfera</a>${title==='Family recovery'?'':'<nav class="nav"></nav>'}</header>
  <main class="sw-card sw-auth-card"><h1>${title}</h1>`;
 }

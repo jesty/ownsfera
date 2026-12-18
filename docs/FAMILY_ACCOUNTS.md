@@ -29,6 +29,6 @@ When creating a new independent family member, the instance/family administrator
 If persistence is interrupted after the key is stored but before the member is activated, the pending account cannot sign in. A new approved QR can resume only by proving the original saved key; the administrator cannot retrieve or replace it.
 
 ## Family Access Key
-The recovery controls appear as the final card in Family and Profiles (only for eligible unrestricted accounts). Personal access-key replacement and new device QR approvals remain in Devices. The server still determines consent and manager authorization eligibility.
+The recovery controls appear as the final card in Family and Profiles (only for eligible unrestricted accounts). Personal access-key replacement and new device QR approvals remain in Devices. Family recovery defaults on for Access Key accounts; members can disable or re-enable it with fresh proof. The server enforces the persisted preference and manager authorization eligibility.
 
 Family and Profiles provides its own `Scan new family member QR Code` action. It accepts a QR from the same instance and only targets pending family members; authorization requires the same fresh proof as Devices. Devices continues to support personal pairing. The new device page uses the selected locale for both static and dynamic messages.

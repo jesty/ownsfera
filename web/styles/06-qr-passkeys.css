@@ -24,3 +24,12 @@
 .sw-globalmenu .sw-passkey-row button{width:auto;min-width:0;flex:none;min-height:32px;padding:5px 9px;border:1px solid var(--stroke);border-radius:8px;background:var(--paper);color:var(--purple-deep);font-size:12px;text-align:center}
 :root[data-secondwatch-theme="dark"] .sw-globalmenu .sw-passkey-row button{background:#31263e;color:#e3d2ff;border-color:#615077}
 
+
+/* Native modal for fresh Access Key proof, shared by Feed and credential pages. */
+.sw-sensitive-dialog{width:min(calc(100% - 32px),420px);max-height:90dvh;overflow:auto;margin:auto;padding:24px;border:1px solid var(--stroke);border-radius:17px;background:var(--paper);color:var(--ink);box-shadow:0 14px 48px #0005}
+.sw-sensitive-dialog::backdrop{background:#15101d99}
+.sw-sensitive-dialog .sw-form{padding:0;margin:0;gap:14px}
+.sw-sensitive-dialog .sw-form label{color:var(--ink);font-size:15px}
+.sw-sensitive-dialog .sw-form input{min-height:44px;background:var(--bg);border-color:var(--stroke);color:var(--ink)}
+.sw-sensitive-actions{display:flex;flex-wrap:wrap;gap:10px}
+.sw-sensitive-actions button{flex:1;min-width:0;min-height:44px}
