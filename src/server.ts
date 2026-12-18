@@ -125,11 +125,11 @@ function helpPage(template:string,identity:Identity|null):string{
  const signedIn=Boolean(identity)||GUEST;
  const signin=[
   DEMO?'<p class="muted">Demo account expires after '+Math.round(DEMO_TTL/60000)+' minutes.</p><button class="button" type="button" data-demo-anonymous>Continue anonymously</button>':'',
-  (GUEST||signupAllowed())?'<button class="button" type="button" data-passkey-signup>🔑 Create account with a passkey</button>':'',
-  '<button class="button secondary" type="button" data-passkey-login>🔑 Sign in with a passkey</button>',
+  (GUEST||signupAllowed())?'<button class="button" type="button" data-passkey-signup>Create account with a passkey</button>':'',
+  '<button class="button secondary" type="button" data-passkey-login>Sign in with a passkey</button>',
   (AUTH_FEATURES.accessKey)?'<a class="button secondary" href="/access-key">Sign in with access key</a>':'',
   (AUTH_FEATURES.accessKey&&signupAllowed())?'<a class="button secondary" href="/access-key?mode=signup">Create account with access key</a>':'',
-  DEMO?'':'<a class="button secondary" href="/devices/add">📱 Add this device</a>'
+  DEMO?'':'<a class="button secondary" href="/devices/add">Add this device</a>'
  ].filter(Boolean).join('');
  const feedButton='<a class="button" href="/">Open my feed</a>';
  const action=signedIn?feedButton:(signin||'<p class="muted">Sign-in is not configured.</p>');
