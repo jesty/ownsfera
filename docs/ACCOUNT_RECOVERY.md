@@ -10,3 +10,6 @@ Each self-hosted instance may configure its own bot via TELEGRAM_BOT_TOKEN, TELE
 
 ## Delivery gates
 Inspect actual account and session implementation before coding. Add persistent transactional state, CSRF defenses, expiry/replay/concurrency tests, cross-family authorization tests, enumeration and spam tests, restart tests, webhook authentication tests, existing passkey/local-mode regression tests, five UI translations and deployment documentation. No production deployment until reviewed. Bot creation requires operator Telegram account and is not yet completed.
+
+### Troubleshooting
+The feature being available by default does not enable recovery for each account: the member must explicitly opt in before requesting a code. Enter the Access Key username (not the profile display name) and the most recent eight-digit code. An unknown, ineligible or opted-out account receives a decoy code with the same response shape, so manager approval will fail generically. Self-approval is not permitted; after five unsuccessful manager/account attempts within 15 minutes, wait for the attempt window to expire. Keep the original requesting browser open and redeem there after approval.

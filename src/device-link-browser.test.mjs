@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as tick} from 'node:timers/promises';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 
 test('approved family key invitation completes on a browser without WebAuthn and clears the displayed key',async()=>{
  const nodes=new Map();
@@ -54,5 +56,43 @@ test('approved family key invitation completes on a browser without WebAuthn and
   windowEvents.pagehide();
  }finally{
   for(const [name,descriptor] of before)if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];
+ }
+});
+
+test('pairing page uses the selected language for static copy, status, buttons and errors',async()=>{
+ const dictionary=await readFile(new URL('../web/i18n.js',import.meta.url),'utf8');
+ const page=await readFile(new URL('../web/device-add.html',import.meta.url),'utf8');
+ const script=await readFile(new URL('../web/device-link.js',import.meta.url),'utf8');
+ const staticCopy=[...page.replace(/<style>[\s\S]*?<\/style>|<script[^>]*>[\s\S]*?<\/script>/g,'').matchAll(/>([^<]+)</g)].map(m=>m[1].trim()).filter(v=>v&&!['ownsfera','ownsfera · Add this device','120','s'].includes(v));
+ for(const language of ['en','it','fr','es','pt']){
+  const window={isSecureContext:true,PublicKeyCredential:function(){},addEventListener(){}};
+  const document={readyState:'loading',addEventListener(){},title:'',getElementById(id){
+   if(!nodes.has(id))nodes.set(id,{hidden:false,disabled:false,checked:false,value:'',textContent:'',handlers:{},addEventListener(type,fn){this.handlers[type]=fn}});
+   return nodes.get(id);
+  }};
+  const nodes=new Map();
+  const navigator={languages:[language],credentials:{create:async()=>{throw Object.assign(Error('Native browser error'),{name:'NotAllowedError'})}}};
+  runInNewContext(dictionary,{window,document,navigator,localStorage:{getItem:()=>language}});
+  const t=window.SW_I18N.t;
+  for(const copy of [...staticCopy,'e.g. Pixel, iPad, laptop','120-second device linking QR']){
+   if(language==='en')assert.equal(t(copy),copy);
+   else assert.notEqual(t(copy),copy,'Missing '+language+' translation: '+copy);
+  }
+  let confirmation='';
+  runInNewContext(script,{window,document,navigator,setInterval:()=>1,clearInterval(){},atob,btoa,location:{assign(){}},confirm:message=>{confirmation=message;return true},
+   fetch:async(path)=>{
+    const data=path.endsWith('/start')?{id:'public',secret:'private',expiresAt:Date.now()+120000,qr:'data:image/png;base64,abc'}:
+     path.endsWith('/status')?{status:'approved',expiresAt:Date.now()+300000,existingAccount:false}: {challenge:'AA',user:{id:'AA'}};
+    return {ok:true,json:async()=>data};
+   }});
+  await tick();
+  assert.equal(document.title,'ownsfera · '+t('Add this device'));
+  assert.equal(nodes.get('status').textContent,t('Device approved. You have 5 minutes to create a passkey on this device.'));
+  assert.equal(nodes.get('continue').textContent,t('Verify and create passkey'));
+  assert.equal(nodes.get('code').alt,t('120-second device linking QR'));
+  nodes.get('continue').handlers.click();await tick();
+  assert.equal(confirmation,t("Important: linking this device does NOT merge data from another account previously used here. That other account is not deleted, but its data may become permanently inaccessible if you lose its original passkey. This device will show the approved account's data after linking. Do you want to continue?"));
+  assert.equal(nodes.get('error').textContent,t('The browser or passkey manager interrupted registration. Check your screen lock and passkey manager. Try an up-to-date Chrome browser outside private browsing. If you switch browsers, generate a new QR code.'));
+  assert.equal(nodes.get('status').textContent,t('Registration incomplete. Retry within 5 minutes using the same approval, or generate a new QR code.'));
  }
 });

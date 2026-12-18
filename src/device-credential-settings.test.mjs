@@ -6,6 +6,8 @@ import {DeviceCredentialSettings} from '../social/features/devices/credential-se
 import {FamilyAccessKey} from '../social/features/family/family-access-key.tsx';
 import FamilySettings from '../social/family-settings.tsx';
 import Devices from '../social/devices.tsx';
+import {FamilyMemberPairing} from '../social/features/family/member-pairing.tsx';
+import {QrScanner} from '../social/qr-tools.tsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -88,6 +90,8 @@ test('Family Access Key is the last card in Family and Profiles, never in Device
   await act(async()=>{renderer=create(React.createElement(FamilySettings,{t:v=>v}));await tick();await tick()});
   const headings=renderer.root.findAllByType('h2').map(n=>n.props.children);
   assert.equal(headings.at(-1),'Family Access Key');
+  assert.ok(buttonLabels(renderer.root).includes('Scan new family member QR Code'));
+  assert.ok(!renderer.root.findAllByType('a').some(a=>a.props.href==='/social/devices'));
   assert.ok(buttonLabels(renderer.root).includes('Disable family recovery'));
   assert.ok(buttonLabels(renderer.root).includes('Authorize family recovery'));
   assert.ok(!requests.includes('/api/access-key/status'));
@@ -104,5 +108,59 @@ test('Family Access Key is the last card in Family and Profiles, never in Device
  }finally{
   if(renderer)await act(async()=>renderer.unmount());
   globalThis.fetch=previousFetch;globalThis.window=previousWindow;
+ }
+});
+
+test('family scanner validates the QR, requires a pending member and fresh proof, and never approves the administrator account',async()=>{
+ const previousFetch=globalThis.fetch,previousWindow=globalThis.window,previousCancel=globalThis.cancelAnimationFrame;
+ const requests=[];let proofs=0,allow=false,fail=false,renderer;
+ globalThis.window={location:{origin:'https://example.test'},confirm:()=>allow,addEventListener(){},removeEventListener(){}};
+ globalThis.cancelAnimationFrame=()=>{};
+ globalThis.fetch=async(url,options)=>{
+  requests.push({url,body:JSON.parse(options.body)});
+  return fail?Response.json({error:'QR code expired. Start a new request on the new device.'},{status:400}):Response.json({ok:true});
+ };
+ const members=[{id:'owner',name:'Owner',pending:false},{id:'a',name:'Alice',pending:true},{id:'b',name:'Bob',pending:true}];
+ const props={t:v=>v,confirmSensitive:async()=>{proofs++},members};
+ const click=async label=>{await act(async()=>{renderer.root.findAllByType('button').find(b=>b.props.children===label).props.onClick();await tick()})};
+ const qr='https://example.test/social/devices?approve='+'a'.repeat(32);
+ const scan=async url=>{
+  await click('Scan new family member QR Code');
+  await act(async()=>{renderer.root.findByType(QrScanner).props.onFollow(url);await tick()});
+ };
+ try{
+  await act(async()=>{renderer=create(React.createElement(FamilyMemberPairing,props))});
+  await scan('https://other.test/social/devices?approve='+'a'.repeat(32));
+  assert.equal(renderer.root.findByProps({role:'alert'}).props.children,'This QR code is not a ownsfera device pairing code.');
+  await scan('https://example.test/social/devices?approve=wrong');
+  assert.equal(renderer.root.findByProps({role:'alert'}).props.children,'Invalid pairing QR code.');
+  await scan(qr);
+  const select=renderer.root.findByType('select');
+  assert.deepEqual(select.findAllByType('option').map(o=>o.props.value),['','a','b']);
+  const approve=()=>renderer.root.findAllByType('button').find(b=>b.props.children==='Approve new family member');
+  assert.equal(approve().props.disabled,true);
+  await act(async()=>select.props.onChange({target:{value:'owner'}}));
+  await click('Approve new family member');
+  assert.equal(proofs,0);
+  await act(async()=>select.props.onChange({target:{value:'b'}}));
+  assert.equal(approve().props.disabled,false);
+  await click('Approve new family member');
+  assert.equal(proofs,0);
+  allow=true;fail=true;
+  await click('Approve new family member');
+  assert.equal(proofs,1);assert.equal(renderer.root.findByProps({role:'alert'}).props.children,'QR code expired. Start a new request on the new device.');
+  fail=false;
+  await click('Approve new family member');
+  assert.equal(proofs,2);
+  assert.deepEqual(requests,[{url:'/api/devices/approve',body:{id:'a'.repeat(32),target:'b'}},{url:'/api/devices/approve',body:{id:'a'.repeat(32),target:'b'}}]);
+  assert.equal(renderer.root.findByProps({role:'status'}).props.children,'Device approved. Complete registration on the new device.');
+  await act(async()=>renderer.update(React.createElement(FamilyMemberPairing,{...props,members:[members[0],members[1]]})));
+  await scan(qr);assert.equal(renderer.root.findByType('select').props.value,'a');
+  await click('Cancel');assert.equal(renderer.root.findAllByType('select').length,0);
+  await act(async()=>renderer.update(React.createElement(FamilyMemberPairing,{...props,members:[members[0]]})));
+  assert.equal(renderer.root.findAllByType('button').find(b=>b.props.children==='Scan new family member QR Code').props.disabled,true);
+ }finally{
+  if(renderer)await act(async()=>renderer.unmount());
+  globalThis.fetch=previousFetch;globalThis.window=previousWindow;globalThis.cancelAnimationFrame=previousCancel;
  }
 });

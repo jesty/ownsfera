@@ -42,7 +42,7 @@ export function FamilyAccessKey({t,confirmSensitive}:Props){
    {settings.canApprove&&<>
     <button className="sw-secondary" type="button" aria-expanded={expanded} disabled={busy} onClick={()=>{setExpanded(!expanded);setError('');setNotice('');setCode('');setUsername('')}}>{t('Authorize family recovery')}</button>
     {expanded&&<form className="sw-form" onSubmit={approve}>
-     <p>{t("Verify the member's identity directly before entering the code they communicated.")}</p>
+     <p>{t("Verify the member's identity directly before entering the code they communicated.")} {t("Use the member's Access Key username, not their profile name. The member must have enabled family recovery before requesting a code.")}</p>
      <label>{t('Username')}<input value={username} onChange={e=>setUsername(e.target.value)} maxLength={32} required/></label>
      <label>{t('Recovery code')}<input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" pattern="[0-9]{8}" maxLength={8} required/></label>
      <button className="sw-primary" type="submit" disabled={busy||!username.trim()||!/^\d{8}$/.test(code)}>{t('Approve recovery')}</button>

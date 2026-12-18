@@ -21,17 +21,17 @@ button:disabled{opacity:.55;cursor:not-allowed}button.secondary{background:var(-
 </head><body><main>
 <header><strong>ownsfera</strong><a href="/">← Back to login</a></header>
 <h1>Add this device</h1>
-<p>On the new device, display this QR code. On your <strong>already signed-in device</strong>, open <strong>Settings → Devices → Scan QR</strong> and approve the request.</p>
+<p>Display this QR code on the new device. On a signed-in device, scan it from Devices or, for a new family member, from Family and profiles.</p>
 <label for="deviceName" id="device-name-label">Device name (optional)<input id="deviceName" type="text" maxlength="60" placeholder="e.g. Pixel, iPad, laptop" autocomplete="off"></label>
 <img id="code" alt="120-second device linking QR" hidden>
 <p id="timer" class="muted" hidden>QR expires in <strong id="seconds">120</strong> s</p>
 <p id="status" role="status">Ready to generate a 120-second code.</p>
 <p id="error" role="alert" hidden></p>
-<div id="alert" hidden><strong>Warning: existing account on this device.</strong><p>Pairing switches this device to the approved account. Existing Auction and Feed data from its old account are <strong>not transferred</strong> and may become permanently inaccessible if you lose the old passkey. The old account is not deleted automatically. Continue?</p></div>
+<div id="alert" hidden><strong>Warning: existing account on this device.</strong><p>Pairing switches this device to the approved account. Existing Auction and Feed data from its old account are not transferred and may become permanently inaccessible if you lose the old passkey. The old account is not deleted automatically. Continue?</p></div>
 <div class="actions">
 <button type="button" id="start">Generate 120-second QR</button>
 <button type="button" id="continue" hidden>Continue and create passkey</button>
-<button type="button" id="existing" class="secondary" hidden>Accedi con una passkey già disponibile</button>
+<button type="button" id="existing" class="secondary" hidden>Sign in with an existing passkey</button>
 <button type="button" class="secondary" id="cancel" hidden>Keep existing account</button>
 </div>
 <section id="family-key" hidden>
@@ -47,6 +47,6 @@ button:disabled{opacity:.55;cursor:not-allowed}button.secondary{background:var(-
 <button type="button" id="family-finish" disabled>Complete registration</button>
 </div>
 </section>
-<p class="muted" id="passkey-help">Se il dispositivo ha già una passkey ownsfera sincronizzata dell’account principale, usala per accedere: non è necessario registrarla di nuovo. Una passkey di un altro account non verrà collegata automaticamente.</p>
+<p class="muted" id="passkey-help">If this device already has a synced ownsfera passkey for the approved account, use it to sign in without registering it again. A passkey from another account will not be linked automatically.</p>
 <p class="muted">Approval alone never creates a credential. Complete registration on this device.</p>
 </main></body></html>

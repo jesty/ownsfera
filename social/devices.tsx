@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {QrScanner} from './qr-tools';
+import {devicePairingId} from './features/devices/pairing-qr';
 import {DeviceCredentialSettings} from './features/devices/credential-settings';
 
 type LoginSession={id:string;name:string;client:string;provider:string;createdAt:string;lastSeenAt:string;current:boolean;usesPasskey:boolean};
@@ -58,10 +59,7 @@ export default function Devices({t}:{t:T}){
  const acceptQr=(url:string)=>{
   setScanner(false);setError('');setSuccess(false);
   try{
-   const candidate=new URL(url);
-   if(candidate.origin!==window.location.origin||candidate.pathname!=='/social/devices')throw Error('This QR code is not a ownsfera device pairing code.');
-   const id=candidate.searchParams.get('approve');
-   if(!id||!/^[a-zA-Z0-9_-]{32}$/.test(id))throw Error('Invalid pairing QR code.');
+   const id=devicePairingId(url,window.location.origin);
    setPendingId(id);
   }catch(e){setError((e as Error).message)}
  };

@@ -480,3 +480,6 @@ Access keys are chosen at authorized initial account creation, not added by alre
 
 ### Family member initial sign-in choice (PR #87)
 Family creation now records the initial authentication method (passkey by default, Access Key when enabled). Existing member IDs and credentials are preserved. QR approval retains fresh confirmation and binds the pending principal, manager and method; the family member creates and saves the key on their own device. Access key and passkey routes are mutually exclusive for that invitation. Test the actual mobile QR, key saving and subsequent login before production rollout; no Telegram configuration or deployment changes.
+
+### Family UI follow-up (PR #87)
+Family and Profiles includes a direct QR scanner for new pending family members, requiring fresh proof and same-instance QR validation. The add-device page localizes static copy, status, controls and errors in all supported languages. Family recovery UI clarifies prior opt-in and Access Key username; generic error behavior and the backend consent/security policy are unchanged.
