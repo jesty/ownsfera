@@ -50,3 +50,5 @@
 .sw-family-security>button,.sw-family-security>div>button{min-height:44px;width:100%}
 .sw-family-security>div>p{margin:0 0 10px}
 .sw-family-security>.sw-form{margin:0;padding:12px 0 0}
+
+.sw-family-row>.sw-family-icon{width:44px;min-height:44px;padding:0}

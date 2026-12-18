@@ -189,10 +189,16 @@ test('Family & Profiles collapses creation forms, edits names and dates, and cha
   assert.equal(root.findAllByType('form').length,0);
   await click('New profile');await fill('Home','1990-01-01');await submit();assert.equal(root.findAllByType('form').length,0);
   await click('Authorize new member');await fill('Invite','1992-01-01');await act(async()=>form().findByType('select').props.onChange({target:{value:'access-key'}}));await submit();assert.equal(root.findAllByType('form').length,0);
-  await click('Edit Work');await fill('Renamed','1993-01-01');await submit();
+  const editControl=root.findByProps({'aria-label':'Edit Work'});
+  assert.equal(editControl.findByType('svg').props['aria-hidden'],'true');assert.equal(editControl.props.title,'Edit Work');
+  const switchControl=root.findByProps({'aria-label':'Switch profile Work'});
+  assert.equal(switchControl.props.href,'/social?profile=profile');assert.equal(switchControl.props.title,'Switch profile Work');assert.equal(switchControl.findByType('svg').props['aria-hidden'],'true');
+  await click('New profile');await click('Authorize new member');assert.equal(root.findAllByType('form').length,2);
+  await click('Edit Work');assert.equal(root.findAllByType('form').length,1);assert.equal(root.findAllByType('button').find(b=>b.props.children==='New profile').props['aria-expanded'],false);assert.equal(root.findAllByType('button').find(b=>b.props.children==='Authorize new member').props['aria-expanded'],false);
+  await fill('Renamed','1993-01-01');await submit();
   await click('Edit Pending');assert.equal(form().findByType('select').props.value,'passkey');await fill('Changed','1994-01-01');await act(async()=>form().findByType('select').props.onChange({target:{value:'access-key'}}));await submit();
   await click('Edit Active');assert.equal(form().findAllByType('select').length,0);await fill('Active edited','1995-01-01');await submit();
-  await click('Edit Pending');await click('Cancel');assert.equal(root.findAllByType('form').length,0);
+  await click('New profile');await fill('Unsaved','1990-01-01');await click('Edit Pending');assert.equal(root.findAllByType('form').length,1);await click('Cancel');assert.equal(root.findAllByType('form').length,0);await click('New profile');assert.equal(form().findAllByType('input')[0].props.value,'Unsaved');await click('New profile');assert.equal(root.findAllByType('form').length,0);
   assert.equal(proofs,5);
   assert.deepEqual(requests,[{url:'/api/family/profile',body:{name:'Home',birthDate:'1990-01-01'}},{url:'/api/family/invite',body:{name:'Invite',birthDate:'1992-01-01',enrollmentMethod:'access-key'}},{url:'/api/family/edit',body:{id:'profile',name:'Renamed',birthDate:'1993-01-01'}},{url:'/api/family/edit',body:{id:'pending',name:'Changed',birthDate:'1994-01-01',enrollmentMethod:'access-key'}},{url:'/api/family/edit',body:{id:'active',name:'Active edited',birthDate:'1995-01-01'}}]);
  }finally{if(renderer)await act(async()=>renderer.unmount());globalThis.fetch=previousFetch;globalThis.window=previousWindow}

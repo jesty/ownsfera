@@ -300,6 +300,8 @@
 .sw-family-security>button,.sw-family-security>div>button{min-height:44px;width:100%}
 .sw-family-security>div>p{margin:0 0 10px}
 .sw-family-security>.sw-form{margin:0;padding:12px 0 0}
+
+.sw-family-row>.sw-family-icon{width:44px;min-height:44px;padding:0}
 /* Explicit story navigation above the text; only the buttons intercept taps. */
 .sw-story-content{z-index:4;user-select:text;max-height:48%;overflow:auto;overflow-wrap:anywhere}.sw-story-navigation{position:absolute;inset:0;pointer-events:none;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:0 10px 24%}.sw-story-navigation .sw-story-left,.sw-story-navigation .sw-story-right{position:static;width:42px;height:42px;flex:none;border:1px solid #ffffff65;border-radius:50%;background:#0007;color:#fff;font-size:30px;line-height:1;pointer-events:auto}.sw-story-navigation button:focus-visible{outline:2px solid #fff;outline-offset:3px}.sw-story-top{z-index:5}
 
