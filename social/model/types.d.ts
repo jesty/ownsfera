@@ -8,7 +8,7 @@ export type Feed={ownsfera?:boolean;authorProfile?:{nick:string;displayName:stri
 export type Post={ageRating?:AgeRating;aiGenerated?:boolean;adProviderId?:string;adv?:boolean;commentPolicy?:CommentPolicy;images?:string[];storyDesign?:StoryDesign;id:string;type:'post'|'story';title:string;text:string;image:string|null;link:string|null;mediaKind?:'image'|'video'|'file';createdAt:string};
 export type Profile={nick:string;bio:string;link:string;displayName:string;avatar?:string};
 export type Source={ownsfera?:boolean;slug:string;name:string;url:string;bio:string;handle:string;type:'rss'|'user'|'bluesky'};
-export type FollowedWatch={id:string;name:string;url:string;lastChecked?:string;estimatedNextFetchMinutes:number|null;error?:string};
+export type FollowedWatch={id:string;name:string;url:string;lastChecked?:string;initialized?:boolean;retryAt?:number;estimatedNextFetchMinutes:number|null;error?:string};
 
 export type AdSenseSettings={enabled:boolean;hostPublisherId:string;privacyUrl:string;googleCmpPublished:boolean;platformApproved:boolean};
 export type TimelinePage={cursor:string|null;token:string;total:number};

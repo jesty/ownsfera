@@ -3,6 +3,7 @@ import {chromium, type Browser, type APIRequestContext} from 'playwright';
 import type {Item} from './model.js';
 import {itemIdFromUrl, catalogUrlForScan} from './urls.js';
 import {publicationFromText} from './publication.js';
+import {MarketplaceHttpError,throttledStatus} from './modules/searches/marketplace-backoff.js';
 import type {Page, BrowserContext} from 'playwright';
 
 type ScrapedAnchor = {url:string; title:string; imageUrl?:string; price?:string};
@@ -111,7 +112,8 @@ export class VintedBrowser {
   const page = await context.newPage();
   try {
    const response = await page.goto(catalogUrlForScan(url),{waitUntil:'domcontentloaded',timeout:45_000});
-   if (!response || !response.ok()) throw new Error(`HTTP ${response?.status() ?? '?'} from Vinted`);
+   if(!response)throw Error('HTTP ? from Vinted');
+   if(!response.ok())throw new MarketplaceHttpError(response.status(),response.headers()['retry-after']);
    await page.waitForFunction(`(() => Boolean(document.querySelector('[data-testid^="product-item-id-"] a[href*="/items/"]')) || ${EMPTY_CATALOG_SCRIPT})()`,undefined,{timeout:18_000}).catch(()=>{});
    // Le foto possono essere lazy-loaded e il tag img puo' avere un src placeholder.
    // Passiamo il sorgente come stringa: tsx/esbuild può introdurre helper Node
@@ -158,6 +160,7 @@ export class VintedBrowser {
    if(!/^(?:www\.)?vinted\.(it|fr|com|co\.uk|de|es|nl|be|pt|pl|at|cz|lt|se|dk|fi|ro|hu|sk)$/.test(url.hostname)||!/^\/items\/\d+/.test(url.pathname))return null;
    page=await entry.pageContext.newPage();
    const response=await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:15000});
+   if(response&&(response.status()===403||response.status()===429))throw new MarketplaceHttpError(response.status(),response.headers()['retry-after']);
    if(!response?.ok())return null;
    const data=await page.evaluate(`(() => {
     let exact = null;
@@ -180,7 +183,7 @@ export class VintedBrowser {
    if(data.exact){const parsed=Date.parse(data.exact);if(Number.isFinite(parsed)&&parsed<=Date.now()+60_000&&parsed>=Date.UTC(2010,0,1))return {publishedAt:new Date(parsed).toISOString(),publicationPrecision:'exact'};}
    const estimated=publicationFromText(data.text);
    return estimated?{publishedAt:estimated,publicationPrecision:'approximate'}:null;
-  }catch{return null}finally{await page?.close().catch(()=>{})}
+  }catch(error){if(throttledStatus(error))throw error;return null}finally{await page?.close().catch(()=>{})}
  }
 
  /** Image CDN requests sometimes return 403. Capture the actual loaded image as PNG from the browser. */

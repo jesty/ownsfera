@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer} from 'node:net';
 import {openStorage,closeStorage,putRecord,getRecord,setMetadata,waitForWebStorage} from './sqlite-store.js';
-import {enqueueScan,takeRequests,acknowledgeRequest,acquireLease,releaseLease,ensureWatch,commitScan} from './scan-queue.js';
+import {enqueueScan,takeRequests,acknowledgeRequest,acquireLease,releaseLease,ensureWatch,commitScan,readScanCooldown,writeScanCooldown} from './scan-queue.js';
 import type {Shared} from './multi-store.js';
 import type {Watch} from './model.js';
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
@@ -21,6 +21,9 @@ test('durable scan commands and fenced commits',async()=>{
  await sleep(2);enqueueScan(url);acknowledgeRequest(url,request.requested);assert.equal(takeRequests().length,1);
  assert.equal(acquireLease('one'),true);assert.equal(acquireLease('two'),false);
  ensureWatch(watch);assert.throws(()=>commitScan('two',watch,[]),/lease/);
+ const cooldown={failures:2,retryAt:Date.now()+900000};
+ assert.throws(()=>writeScanCooldown('two','vinted.it',cooldown),/lease/);
+ writeScanCooldown('one','vinted.it',cooldown);assert.deepEqual(readScanCooldown('vinted.it'),cooldown);assert.equal(readScanCooldown('vinted.de'),undefined);
  commitScan('one',{...watch,initialized:true},[]);
  assert.equal(getRecord<Shared>('shared','searches')!.watches[0].initialized,true);
  const next=takeRequests()[0];acknowledgeRequest(url,next.requested);assert.equal(takeRequests().length,0);
