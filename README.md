@@ -115,7 +115,9 @@ Changes require restarting the server. Users still have their own **display name
 
 Canonicalization retains new and unknown filters by default, excluding only explicitly known tracking/navigation parameters and empty values, and forces newest-first ordering. The original subscription URL remains unchanged. If a previously discarded filter changes the canonical scan key, a fresh cache is created for the corrected search; the old cache is retained separately to avoid mixing potentially different results.
 
-**Important difference:** `Clear cache & refetch` in multiuser mode requests a fresh scan for the requesting account but **does not delete shared images, first-seen IDs, or listing cache**. This protects other users. A shared-cache purge should only be available to a trusted server administrator. This remains a compatibility API, not a user-facing cache control.
+Manual scan/cache-clearing routes are unavailable. A newly followed uninitialized or stale shared search receives a priority request; existing cached results are reused. The sequential worker saves catalog results before optional metadata and image enrichment, preserving scan batches and notifications. Followed searches show the first-scan/cooldown status and estimated retry time.
+
+If Vinted returns HTTP 403 or 429 on a catalog or item-detail request, the worker pauses that canonical marketplace domain for 5, 15, 30 or 60 minutes as failures accumulate; a valid Retry-After can extend the pause up to 24 hours. Other eligible domains continue, queued searches are retained and successful scans gradually restore the ordinary policy. Cooldowns persist across restarts. The worker does not attempt to circumvent access restrictions.
 
 Existing legacy single-user data at `~/.vinted-ink-monitor/state.json` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
 

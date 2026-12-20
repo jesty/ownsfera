@@ -30,7 +30,7 @@ import {rm as removeDemoFolder} from 'node:fs/promises';
 import {enableNewPushSource,pollPush} from './web-push.js';
 import {pushSourceFeeds} from './social.js';
 import {imageQuality,saveImageQuality} from './image-quality.js';
-import {scanTiming,saveScanTiming} from './scan-settings.js';
+import {scanTiming,saveScanTiming,scanDomain} from './scan-settings.js';
 import {RateLimiter,setupTokenValid,authRequestAllowed} from './security.js';
 import {openStorage,hasSocial,socialIds} from './sqlite-store.js';
 import {migrateJson} from './migrate-json.js';
@@ -49,7 +49,8 @@ import {listPasskeyPrincipals,registrationOptions,verifyRegistration,standaloneR
 import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink,familyDeviceGrant,lockFamilyCompletion} from './device-link.js';
 import type {RegistrationResponseJSON,AuthenticationResponseJSON} from '@simplewebauthn/server';
 import {loadShared,saveShared,loadUser,saveUser,listUserIds,userFolder,userWatches,entriesFor,SHARED_DIR,ROOT,type Shared,type UserData} from './multi-store.js';
-import {enqueueScan,ensureWatch,status as scannerStatus,lastEvent,eventsAfter} from './scan-queue.js';
+import {enqueueScan,ensureWatch,status as scannerStatus,lastEvent,eventsAfter,readScanCooldown} from './scan-queue.js';
+import {needsPriorityScan} from './modules/searches/scan-scheduling.js';
 import {auctionFeeds} from './auction-feed.js';
 import {normalizeSearchUrl,canonicalSearchUrl,queryLabel} from './urls.js';
 import {getSharedVintedSearch,getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
@@ -105,9 +106,11 @@ async function seedDemoAccount(identity:Identity){
 }
 function watchedUrls(){const set=new Set<string>();for(const user of users.values())for(const sub of user.subscriptions)set.add(canonicalSearchUrl(sub.url));return set}
 function schedule(){/* worker owns scheduling */}
-function estimatedFetchMinutes(url:string):number|null{
+function estimatedFetchMinutes(url:string,retryAt:number):number|null{
  if(SCAN_PAUSED||!nextCheck&&!scanning)return null;
- if(scanCurrentUrl===canonicalSearchUrl(url))return 0;
+ const key=canonicalSearchUrl(url);
+ if(retryAt>Date.now())return Math.ceil((Math.max(retryAt,nextCheck?Date.parse(nextCheck):0)-Date.now())/60000);
+ if(scanCurrentUrl===key)return 0;
  return nextCheck?Math.max(0,Math.ceil((Date.parse(nextCheck)-Date.now())/60000)):null;
 }
 function queueNewSearch(){if(SCAN_PAUSED||stopped)return;for(const url of priorityScans)enqueueScan(url);priorityScans.clear()}
@@ -120,7 +123,7 @@ async function refreshWorker(){
  const entries=notices.get(uid)||[];for(const item of event.items)entries.unshift({id:randomUUID(),at:new Date(event.created).toISOString(),watchId:sub.id,watchName:sub.name,item});notices.set(uid,entries.slice(0,50))
  }eventCursor=event.seq}
 }
-function snapshot(id:string,user:UserData,identity:Identity){const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));return {watches:watches.map(({latest,seenIds,...watch})=>({...watch,cachedCount:latest.length,estimatedNextFetchMinutes:estimatedFetchMinutes(watch.url)})),scanning,status:message,nextCheck,betweenSearchMs:scanTiming().sameDomainSeconds*1000,notices:notices.get(id)||[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity}}
+function snapshot(id:string,user:UserData,identity:Identity){const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));const cooldowns=new Map<string,number>();return {watches:watches.map(({latest,seenIds,...watch})=>{const domain=scanDomain(canonicalSearchUrl(watch.url));if(!cooldowns.has(domain))cooldowns.set(domain,readScanCooldown(domain)?.retryAt||0);const retryAt=cooldowns.get(domain)!;return {...watch,cachedCount:latest.length,retryAt,estimatedNextFetchMinutes:estimatedFetchMinutes(watch.url,retryAt)}}),scanning,status:message,nextCheck,betweenSearchMs:scanTiming().sameDomainSeconds*1000,notices:notices.get(id)||[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity}}
 function helpPage(template:string,identity:Identity|null):string{
  const signedIn=Boolean(identity)||GUEST;
  const signin=[
@@ -447,9 +450,9 @@ async function main(){ensureAuthConfig();
    if(urlBlocked(id,input.url,normalized,key)){json(res,403,{error:'URL blocked by blacklist'});return}
    if(user.subscriptions.some(s=>canonicalSearchUrl(s.url)===key)){json(res,409,{error:'Search already saved'});return}
    const subscription={id:randomUUID(),url:normalized,name:queryLabel(normalized)};user.subscriptions.push(subscription);await saveUserOrdered(id);if(!GUEST)enableNewPushSource(id,'watch:'+subscription.id);
-   const alreadyKnown=shared.watches.some(w=>w.url===key);
+   const needsScan=needsPriorityScan(shared.watches.find(w=>w.url===key),scanTiming().intervalSeconds*1000);
    ensureWatch({id:randomUUID(),url:key,name:queryLabel(key),initialized:false,latest:[],seenIds:[]});shared=await loadShared();
-   json(res,201,{watch:subscription});if(!alreadyKnown){priorityScans.add(key);queueNewSearch()}return;
+   json(res,201,{watch:subscription});if(needsScan){priorityScans.add(key);queueNewSearch()}return;
   }
   if(req.method==='PATCH'&&/^\/api\/watches\/[^/]+$/.test(url.pathname)){
    const input=await body(req);if(typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>80){json(res,400,{error:'Name must be 1–80 characters'});return}
