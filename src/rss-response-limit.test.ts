@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {rssMaxResponseBytes} from './modules/feed/http-client.js';
+import {readHttp,rssMaxResponseBytes} from './modules/feed/http-client.js';
 
 test('RSS response limit accepts large feeds and bounds configuration',()=>{
  const key='RSS_MAX_RESPONSE_BYTES';
@@ -19,4 +19,8 @@ test('RSS response limit accepts large feeds and bounds configuration',()=>{
   if(previous===undefined)delete process.env[key];
   else process.env[key]=previous;
  }
+});
+
+test('feed HTTP reader rejects private destinations',async()=>{
+ await assert.rejects(readHttp('http://127.0.0.1/feed'),/Private network address/);
 });
