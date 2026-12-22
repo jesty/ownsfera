@@ -119,6 +119,8 @@ Manual scan/cache-clearing routes are unavailable. A newly followed uninitialize
 
 If Vinted returns HTTP 403 or 429 on a catalog or item-detail request, the worker pauses that canonical marketplace domain for 5, 15, 30 or 60 minutes as failures accumulate; a valid Retry-After can extend the pause up to 24 hours. Other eligible domains continue, queued searches are retained and successful scans gradually restore the ordinary policy. Cooldowns persist across restarts. The worker does not attempt to circumvent access restrictions.
 
+On HTTP 403/429, the existing `Vinted scan` / `scan_failed` log also includes a `diagnostic` object: recognized server and protection header names, challenge/Retry-After presence, hashed request IDs, and fixed title/body signals (for example `captcha`, `access_denied`, `rate_limited`, `ip_restriction`, `blacklist`). It samples the already-loaded page only, without an extra request. No raw page text, title, cookies, URLs, request IDs or header values are logged. Signals are hints, not proof of an IP ban; unknown or unavailable samples are reported without changing cooldown behavior.
+
 Existing legacy single-user data at `~/.vinted-ink-monitor/state.json` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
 
 ## Known limitations

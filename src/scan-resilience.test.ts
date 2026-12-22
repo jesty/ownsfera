@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MarketplaceBackoff,MarketplaceHttpError,throttledStatus,retryAfterTime,type Cooldown} from './modules/searches/marketplace-backoff.js';
+import {marketplaceHttpError} from './modules/searches/marketplace-http-error.js';
 import {eligibleSearches,nextScanTime,needsPriorityScan} from './modules/searches/scan-scheduling.js';
 import {executeSearch,executeScheduledSearch,scanIdentity,type ScanLog} from './modules/searches/scan-execution.js';
 import {enrichSearch} from './modules/searches/enrich-search.js';
@@ -170,4 +171,24 @@ test('scheduled failures apply a shared cooldown and respect a valid retry-after
  assert.equal(retryAfterTime(new Date(now+7200000).toUTCString(),now),now+7200000);
  assert.equal(retryAfterTime('999999999',now),now+86400000);
  assert.equal(retryAfterTime('not-a-date',now),0);assert.equal(retryAfterTime('0',now),0);
+});
+
+test('refusal diagnostics remain log-only for catalog and enrichment without changing cooldown or stored errors',async()=>{
+ const disk=new Map<string,Cooldown>();
+ const backoff=new MarketplaceBackoff({read:d=>disk.get(d),write:(d,state)=>{disk.set(d,state)}},()=>now);
+ for(const [phase,status] of [['catalog',403],['enrichment',429]] as const){
+  const h=executionHarness([listing('3')]);
+  const error=await marketplaceHttpError({status:()=>status,headers:()=>({'retry-after':'3600','cf-mitigated':'challenge'})},
+   {evaluate:async()=>({title:'Access denied',text:'private HTML text'})});
+  if(phase==='catalog')h.deps.fetch=async()=>{throw error};
+  else h.deps.enrich=async()=>{throw error};
+  const outcome=await executeScheduledSearch(watch(),'vinted.it',h.deps,backoff,()=>{});
+  assert.equal(outcome.phase,phase);assert.equal(outcome.blocked,status);
+  assert.equal(backoff.retryAt('vinted.it'),now+3600000);
+  assert.equal(h.logs.at(-1)?.event,'scan_failed');assert.deepEqual(h.logs.at(-1)?.diagnostic,error.diagnostic);
+  assert.equal(h.commits.at(-1)?.watch.error,'HTTP '+status+' from Vinted');
+  assert.ok(!JSON.stringify(h.commits).includes('diagnostic'));assert.ok(!JSON.stringify(outcome).includes('diagnostic'));
+  assert.ok(!JSON.stringify(h.logs).includes('private HTML text'));
+  assert.ok(h.logs.filter(log=>log.event!=='scan_failed').every(log=>!('diagnostic' in log)));
+ }
 });

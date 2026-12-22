@@ -1,10 +1,10 @@
+import {MarketplaceHttpError} from './marketplace-http-error.js';
+export {MarketplaceHttpError} from './marketplace-http-error.js';
+
 /** Marketplace cooldown, independent of browser, storage and scheduler. */
 export type Cooldown = {failures:number;retryAt:number};
 const delays = [5,15,30,60].map(minutes=>minutes*60_000);
 
-export class MarketplaceHttpError extends Error {
- constructor(readonly status:number,readonly retryAfter?:string){super(`HTTP ${status} from Vinted`)}
-}
 export function throttledStatus(error:unknown):number|undefined{
  return error instanceof MarketplaceHttpError&&(error.status===403||error.status===429)?error.status:undefined;
 }
