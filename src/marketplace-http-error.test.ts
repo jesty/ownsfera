@@ -2,11 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
-import {MarketplaceHttpError,marketplaceHttpError} from './modules/searches/marketplace-http-error.js';
+import {MarketplaceHttpError,inspectMarketplaceResponse} from './modules/searches/marketplace-http-error.js';
 import {throttledStatus} from './modules/searches/marketplace-backoff.js';
 
 const response=(status:number,headers:Record<string,string>={})=>({status:()=>status,headers:()=>headers});
 const snapshot=(title:string,text:string)=>({evaluate:async()=>({title,text})});
+async function marketplaceHttpError(...args:Parameters<typeof inspectMarketplaceResponse>){
+ const error=await inspectMarketplaceResponse(...args);assert.ok(error);return error;
+}
 
 test('403 diagnostics classify known denial, protection and explicit IP restriction signs without raw data',async()=>{
  const id='1234567890abcdef-IAD',privateValue='private-account-token-ABCDEF';
@@ -78,4 +81,27 @@ test('browser script visits a bounded number of nodes, skips script text and ret
  reads=0;
  const short=await marketplaceHttpError(response(403),{evaluate:async source=>run(source,'',[textNode('Accesso negato')])});
  assert.equal(reads,2);assert.deepEqual(short.diagnostic?.bodySignals,['access_denied']);
+});
+
+test('native access policy recognizes a challenge even when HTTP status is successful or unexpected',async()=>{
+ for(const status of [200,403,429,503]){
+  let sampled=0;
+  const error=await inspectMarketplaceResponse(response(status,{'cf-mitigated':'challenge','cf-ray':'correlate-123','retry-after':'120'}),{evaluate:async()=>{sampled++;return {title:'',text:''}}});
+  assert.ok(error);assert.equal(error.status,status);
+  assert.equal(error.access.reason,'verification_required');assert.equal(throttledStatus(error),status===429?429:403);
+  assert.equal(error.retryAfter,'120');assert.equal(error.diagnostic?.challengeHeader,true);assert.equal(sampled,1);
+ }
+});
+test('successful page metadata never triggers DOM sampling and provider hints alone do not prove a challenge',async()=>{
+ let sampled=0;
+ const page={evaluate:async()=>{sampled++;return {title:'CAPTCHA',text:'Challenge'}}};
+ for(const status of [200,204,299]){
+  assert.equal(await inspectMarketplaceResponse(response(status,{server:'cloudflare','cf-ray':'correlate-123','cf-mitigated':'other'}),page),undefined);
+ }
+ assert.equal(sampled,0);
+ for(const [status,reason,blocked] of [[403,'access_denied',403],[429,'rate_limited',429],[500,'http_error',undefined],[302,'http_error',undefined]] as const){
+  const error=await marketplaceHttpError(response(status,{server:'cloudflare','cf-ray':'correlate-123'}),page);
+  assert.equal(error.access.reason,reason);assert.equal(throttledStatus(error),blocked);
+ }
+ assert.equal(sampled,2);
 });

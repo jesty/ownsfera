@@ -121,6 +121,8 @@ If Vinted returns HTTP 403 or 429 on a catalog or item-detail request, the worke
 
 On HTTP 403/429, the existing `Vinted scan` / `scan_failed` log also includes a `diagnostic` object: recognized server and protection header names, challenge/Retry-After presence, hashed request IDs, and fixed title/body signals (for example `captcha`, `access_denied`, `rate_limited`, `ip_restriction`, `blacklist`). It samples the already-loaded page only, without an extra request. No raw page text, title, cookies, URLs, request IDs or header values are logged. Signals are hints, not proof of an IP ban; unknown or unavailable samples are reported without changing cooldown behavior.
 
+An explicit `cf-mitigated: challenge` response is treated as a verification refusal even if its HTTP status is not 403/429. The scanner stops that attempt, keeps cached catalog data, applies the existing domain cooldown, and logs a fixed access reason and the real HTTP status. The affected followed search shows a localized verification notice with its existing direct marketplace link and retry time. Opening Vinted in the user's browser does not unlock the server session. No challenge solving, token transfer, additional requests, or retry acceleration is performed.
+
 Existing legacy single-user data at `~/.vinted-ink-monitor/state.json` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
 
 ## Known limitations

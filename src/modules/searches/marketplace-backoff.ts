@@ -6,7 +6,7 @@ export type Cooldown = {failures:number;retryAt:number};
 const delays = [5,15,30,60].map(minutes=>minutes*60_000);
 
 export function throttledStatus(error:unknown):number|undefined{
- return error instanceof MarketplaceHttpError&&(error.status===403||error.status===429)?error.status:undefined;
+ return error instanceof MarketplaceHttpError?error.access.cooldownStatus:undefined;
 }
 
 /** Honor reasonable Retry-After values, without allowing an unbounded pause

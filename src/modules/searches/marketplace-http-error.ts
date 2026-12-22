@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
+import {classifyMarketplaceAccess,type MarketplaceAccessDecision} from './marketplace-access-policy.js';
 
 const headerNames=['cf-ray','cf-mitigated','x-datadome','x-datadome-cid','x-sucuri-id','x-akamai-request-id','x-amz-cf-id','x-request-id','x-correlation-id'] as const;
 const requestIdHeaders=['cf-ray','x-request-id','x-correlation-id','x-akamai-request-id','x-amz-cf-id'] as const;
@@ -32,7 +33,11 @@ export type MarketplaceDiagnostic={
 };
 
 export class MarketplaceHttpError extends Error {
- constructor(readonly status:number,readonly retryAfter?:string,readonly diagnostic?:MarketplaceDiagnostic){super(`HTTP ${status} from Vinted`)}
+ readonly access:MarketplaceAccessDecision;
+ constructor(readonly status:number,readonly retryAfter?:string,readonly diagnostic?:MarketplaceDiagnostic){
+  super(`HTTP ${status} from Vinted`);
+  this.access=classifyMarketplaceAccess(status,diagnostic?.challengeHeader===true);
+ }
 }
 
 // Sample only the already-loaded document. Do not fetch a body, screenshot,
@@ -85,9 +90,11 @@ async function readPageSample(page:PageSampleReader):Promise<unknown>{
 
 /** Best-effort, log-only diagnostics for refused navigations. Fixed codes only:
  * raw title, page text, server values, URLs, credentials and identifiers are not logged. */
-export async function marketplaceHttpError(response:ResponseMetadata,page:PageSampleReader):Promise<MarketplaceHttpError>{
+export async function inspectMarketplaceResponse(response:ResponseMetadata,page:PageSampleReader):Promise<MarketplaceHttpError|undefined>{
  const status=response.status(),headers=response.headers(),retryAfter=headers['retry-after'];
- if(status!==403&&status!==429)return new MarketplaceHttpError(status,retryAfter);
+ const access=classifyMarketplaceAccess(status,headers['cf-mitigated']==='challenge');
+ if(access.reason==='available')return undefined;
+ if(!access.cooldownStatus)return new MarketplaceHttpError(status,retryAfter);
  const sample=await readPageSample(page);
  const usable=sample!==null&&typeof sample==='object'&&'title' in sample&&'text' in sample&&typeof sample.title==='string'&&typeof sample.text==='string';
  const diagnostic:MarketplaceDiagnostic={...headerDiagnostic(headers),pageSample:usable?'read':'unavailable',

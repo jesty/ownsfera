@@ -2,13 +2,15 @@ import {createHash} from 'node:crypto';
 import {integrate,mergeSearchItems} from './merge.js';
 import {compareByPublication} from '../publications/publication.js';
 import {throttledStatus,MarketplaceHttpError,type MarketplaceBackoff,type Cooldown} from './marketplace-backoff.js';
+import {MARKETPLACE_VERIFICATION_NOTICE} from '../../shared/marketplace-access.js';
+import type {MarketplaceAccessReason} from './marketplace-access-policy.js';
 import type {MarketplaceDiagnostic} from './marketplace-http-error.js';
 import {MAX_LATEST,type Item,type Watch} from './model.js';
 
 export function scanIdentity(url:string){return createHash('sha256').update(url).digest('hex').slice(0,20)}
 type Phase='catalog'|'enrichment';
 export type ScanOutcome={ok:boolean;phase:Phase;status?:number;blocked?:number;retryAfter?:string;listings:number};
-export type ScanLog={event:'catalog_saved'|'scan_finished'|'scan_failed';search:string;phase:Phase;elapsedMs:number;listings:number;status?:number;diagnostic?:MarketplaceDiagnostic};
+export type ScanLog={event:'catalog_saved'|'scan_finished'|'scan_failed';search:string;phase:Phase;elapsedMs:number;listings:number;status?:number;accessReason?:MarketplaceAccessReason;diagnostic?:MarketplaceDiagnostic};
 type Dependencies<R>={
  fetch:(url:string,seenIds:string[])=>Promise<{items:Item[];request:R}>;
  enrich:(items:Item[],fresh:Set<string>,request:R)=>Promise<void>;
@@ -24,12 +26,13 @@ export async function executeSearch<R>(watch:Watch,deps:Dependencies<R>):Promise
  const started=deps.now(),search=scanIdentity(watch.url);
  const date=()=>new Date(deps.now()).toISOString();
  let listings=0;
- const log=(event:ScanLog['event'],phase:Phase,status?:number,diagnostic?:MarketplaceDiagnostic)=>deps.log({event,search,phase,elapsedMs:deps.now()-started,listings,status,...(diagnostic?{diagnostic}:{})});
+ const log=(event:ScanLog['event'],phase:Phase,error?:MarketplaceHttpError)=>deps.log({event,search,phase,elapsedMs:deps.now()-started,listings,status:error?.status,...(error?{accessReason:error.access.reason}:{}),...(error?.diagnostic?{diagnostic:error.diagnostic}:{})});
  const fail=(saved:Watch,phase:Phase,error:unknown):ScanOutcome=>{
-  const status=error instanceof MarketplaceHttpError?error.status:undefined;
-  deps.commit({...saved,error:error instanceof Error?error.message:'Search unavailable',lastChecked:phase==='catalog'?date():saved.lastChecked},[]);
-  log('scan_failed',phase,status,error instanceof MarketplaceHttpError?error.diagnostic:undefined);
-  return {ok:false,phase,status,blocked:throttledStatus(error),retryAfter:error instanceof MarketplaceHttpError?error.retryAfter:undefined,listings};
+  const httpError=error instanceof MarketplaceHttpError?error:undefined;
+  const message=httpError?.access.reason==='verification_required'?MARKETPLACE_VERIFICATION_NOTICE:error instanceof Error?error.message:'Search unavailable';
+  deps.commit({...saved,error:message,lastChecked:phase==='catalog'?date():saved.lastChecked},[]);
+  log('scan_failed',phase,httpError);
+  return {ok:false,phase,status:httpError?.status,blocked:throttledStatus(error),retryAfter:httpError?.retryAfter,listings};
  };
  let fetched:{items:Item[];request:R};
  try{fetched=await deps.fetch(watch.url,watch.seenIds)}

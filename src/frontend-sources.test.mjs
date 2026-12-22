@@ -6,6 +6,7 @@ import {filterFollowedRows} from '../social/features/sources/filter.ts';
 import {FollowedList} from '../social/features/sources/followed-list.tsx';
 import {InterestPicker} from '../social/features/sources/interest-picker.tsx';
 import {searchRows} from '../social/features/sources/followed-rows.ts';
+import {MARKETPLACE_VERIFICATION_NOTICE} from '../src/shared/marketplace-access.ts';
 import {NotificationBell} from '../social/features/sources/notification-bell.tsx';
 const rows=[{id:'a',name:'Alpha',url:'https://example.com/a'},{id:'b',name:'Beta',url:'https://example.com/b',error:'Timeout',priority:'high',notify:true,local:true,extra:'Local feed'}];
 test('followed filtering searches fields, prioritizes failures and preserves input',()=>{
@@ -43,5 +44,22 @@ test('followed Vinted rows explain first scan and active cooldown, retaining exi
   assert.equal(rows[1].error,'HTTP 403');assert.ok(rows[1].next);
   const html=renderToString(React.createElement(FollowedList,{heading:'Followed searches',searchLabel:'Search',empty:'Nothing followed',working:false,rows,onEdit:()=>{},onRemove:()=>{},onPriority:()=>{}}));
   assert.match(html,/Waiting for first scan/);assert.match(html,/Marketplace cooldown/);assert.match(html,/HTTP 403/);
+ }finally{for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
+});
+
+test('followed search localizes the verification notice and keeps the existing direct link and retry time',()=>{
+ const now=Date.parse('2026-12-22T12:00:00Z');
+ const url='https://www.vinted.it/catalog?brand_ids%5B%5D=123';
+ const watch={id:'challenge',name:'Search',url,initialized:true,error:MARKETPLACE_VERIFICATION_NOTICE,retryAt:now+3600000,estimatedNextFetchMinutes:60};
+ const old=new Map(['window','location'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{SW_I18N:{t:key=>key===MARKETPLACE_VERIFICATION_NOTICE?'Verifica richiesta; apri Vinted direttamente':key,date:value=>value}}});
+ Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:'https://instance.example'}});
+ try{
+  const rows=searchRows([watch],[],{},[],now);
+  assert.equal(rows[0].error,'Verifica richiesta; apri Vinted direttamente');
+  assert.equal(rows[0].status,'Marketplace cooldown');assert.ok(rows[0].next);
+  const html=renderToString(React.createElement(FollowedList,{heading:'Followed searches',searchLabel:'Search',empty:'Nothing followed',working:false,rows,onEdit:()=>{},onRemove:()=>{},onPriority:()=>{}}));
+  assert.match(html,/Verifica richiesta/);assert.match(html,/Marketplace cooldown/);assert.ok(html.includes('href="'+url+'"'));
+  assert.ok(!html.includes(MARKETPLACE_VERIFICATION_NOTICE));assert.match(html,/noopener noreferrer/);
  }finally{for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 });

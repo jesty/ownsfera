@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MarketplaceBackoff,MarketplaceHttpError,throttledStatus,retryAfterTime,type Cooldown} from './modules/searches/marketplace-backoff.js';
-import {marketplaceHttpError} from './modules/searches/marketplace-http-error.js';
+import {inspectMarketplaceResponse} from './modules/searches/marketplace-http-error.js';
 import {eligibleSearches,nextScanTime,needsPriorityScan} from './modules/searches/scan-scheduling.js';
 import {executeSearch,executeScheduledSearch,scanIdentity,type ScanLog} from './modules/searches/scan-execution.js';
 import {enrichSearch} from './modules/searches/enrich-search.js';
+import {MARKETPLACE_VERIFICATION_NOTICE} from './shared/marketplace-access.js';
 import type {Item,Watch} from './modules/searches/model.js';
 
 const url='https://www.vinted.it/catalog?brand_ids%5B%5D=123';
@@ -173,22 +174,56 @@ test('scheduled failures apply a shared cooldown and respect a valid retry-after
  assert.equal(retryAfterTime('not-a-date',now),0);assert.equal(retryAfterTime('0',now),0);
 });
 
-test('refusal diagnostics remain log-only for catalog and enrichment without changing cooldown or stored errors',async()=>{
+test('verification notices and log-only diagnostics preserve catalog/enrichment cooldown',async()=>{
  const disk=new Map<string,Cooldown>();
  const backoff=new MarketplaceBackoff({read:d=>disk.get(d),write:(d,state)=>{disk.set(d,state)}},()=>now);
  for(const [phase,status] of [['catalog',403],['enrichment',429]] as const){
   const h=executionHarness([listing('3')]);
-  const error=await marketplaceHttpError({status:()=>status,headers:()=>({'retry-after':'3600','cf-mitigated':'challenge'})},
+  const error=await inspectMarketplaceResponse({status:()=>status,headers:()=>({'retry-after':'3600','cf-mitigated':'challenge'})},
    {evaluate:async()=>({title:'Access denied',text:'private HTML text'})});
+  assert.ok(error);
   if(phase==='catalog')h.deps.fetch=async()=>{throw error};
   else h.deps.enrich=async()=>{throw error};
   const outcome=await executeScheduledSearch(watch(),'vinted.it',h.deps,backoff,()=>{});
   assert.equal(outcome.phase,phase);assert.equal(outcome.blocked,status);
   assert.equal(backoff.retryAt('vinted.it'),now+3600000);
   assert.equal(h.logs.at(-1)?.event,'scan_failed');assert.deepEqual(h.logs.at(-1)?.diagnostic,error.diagnostic);
-  assert.equal(h.commits.at(-1)?.watch.error,'HTTP '+status+' from Vinted');
+  assert.equal(h.commits.at(-1)?.watch.error,MARKETPLACE_VERIFICATION_NOTICE);
+  assert.equal(h.logs.at(-1)?.accessReason,'verification_required');
   assert.ok(!JSON.stringify(h.commits).includes('diagnostic'));assert.ok(!JSON.stringify(outcome).includes('diagnostic'));
   assert.ok(!JSON.stringify(h.logs).includes('private HTML text'));
   assert.ok(h.logs.filter(log=>log.event!=='scan_failed').every(log=>!('diagnostic' in log)));
  }
+});
+
+test('explicit challenge with HTTP 200 is a refusal, preserves cache, and cannot publish a false empty catalog',async()=>{
+ const disk=new Map<string,Cooldown>();
+ let time=now;
+ const backoff=new MarketplaceBackoff({read:d=>disk.get(d),write:(d,state)=>{disk.set(d,state)}},()=>time);
+ const previous=watch({initialized:true,latest:[listing('old')],seenIds:['old']});
+ const h=executionHarness([]);
+ let calls=0,enrichCalls=0;
+ h.deps.fetch=async()=>{
+  calls++;
+  const refusal=await inspectMarketplaceResponse({status:()=>200,headers:()=>({'cf-mitigated':'challenge'})},
+   {evaluate:async()=>({title:'',text:''})});
+  if(refusal)throw refusal;
+  return {items:[],request:'session'};
+ };
+ h.deps.enrich=async()=>{enrichCalls++};
+ const out=await executeScheduledSearch(previous,'vinted.it',h.deps,backoff,()=>{});
+ assert.equal(out.status,200);assert.equal(out.blocked,403);assert.equal(out.ok,false);
+ assert.equal(calls,1);assert.equal(enrichCalls,0);assert.equal(h.commits.length,1);
+ assert.deepEqual(h.commits[0].watch.latest,previous.latest);
+ assert.equal(h.commits[0].watch.error,MARKETPLACE_VERIFICATION_NOTICE);
+ assert.deepEqual(h.logs.map(l=>l.event),['scan_failed']);assert.equal(h.logs[0].accessReason,'verification_required');
+ assert.equal(backoff.ready('vinted.it'),false);assert.equal(backoff.retryAt('vinted.it'),now+300000);
+ time+=300000;
+ assert.equal(backoff.ready('vinted.it'),true);
+ const recovered=executionHarness([listing('new')]);
+ await executeScheduledSearch(h.commits[0].watch,'vinted.it',recovered.deps,backoff,()=>{});
+ assert.equal(recovered.commits[0].watch.error,undefined);
+ assert.equal(backoff.ready('vinted.it'),true);
+ assert.deepEqual(recovered.logs.map(l=>l.event),['catalog_saved','scan_finished']);
+ assert.ok(recovered.logs.every(l=>!('accessReason' in l)));
 });

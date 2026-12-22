@@ -4,7 +4,7 @@ import type {Item} from './model.js';
 import {itemIdFromUrl, catalogUrlForScan} from './urls.js';
 import {publicationFromText} from './publication.js';
 import {throttledStatus} from './modules/searches/marketplace-backoff.js';
-import {marketplaceHttpError} from './modules/searches/marketplace-http-error.js';
+import {inspectMarketplaceResponse} from './modules/searches/marketplace-http-error.js';
 import type {Page, BrowserContext} from 'playwright';
 
 type ScrapedAnchor = {url:string; title:string; imageUrl?:string; price?:string};
@@ -114,7 +114,8 @@ export class VintedBrowser {
   try {
    const response = await page.goto(catalogUrlForScan(url),{waitUntil:'domcontentloaded',timeout:45_000});
    if(!response)throw Error('HTTP ? from Vinted');
-   if(!response.ok())throw await marketplaceHttpError(response,page);
+   const refusal=await inspectMarketplaceResponse(response,page);
+   if(refusal)throw refusal;
    await page.waitForFunction(`(() => Boolean(document.querySelector('[data-testid^="product-item-id-"] a[href*="/items/"]')) || ${EMPTY_CATALOG_SCRIPT})()`,undefined,{timeout:18_000}).catch(()=>{});
    // Le foto possono essere lazy-loaded e il tag img puo' avere un src placeholder.
    // Passiamo il sorgente come stringa: tsx/esbuild può introdurre helper Node
@@ -161,8 +162,9 @@ export class VintedBrowser {
    if(!/^(?:www\.)?vinted\.(it|fr|com|co\.uk|de|es|nl|be|pt|pl|at|cz|lt|se|dk|fi|ro|hu|sk)$/.test(url.hostname)||!/^\/items\/\d+/.test(url.pathname))return null;
    page=await entry.pageContext.newPage();
    const response=await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:15000});
-   if(response&&(response.status()===403||response.status()===429))throw await marketplaceHttpError(response,page);
-   if(!response?.ok())return null;
+   if(!response)return null;
+   const refusal=await inspectMarketplaceResponse(response,page);
+   if(refusal)throw refusal;
    const data=await page.evaluate(`(() => {
     let exact = null;
     // Use explicitly publication-labeled machine-readable fields only.
