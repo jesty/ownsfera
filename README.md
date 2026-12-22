@@ -123,6 +123,8 @@ On HTTP 403/429, the existing `Vinted scan` / `scan_failed` log also includes a 
 
 An explicit `cf-mitigated: challenge` response is treated as a verification refusal even if its HTTP status is not 403/429. The scanner stops that attempt, keeps cached catalog data, applies the existing domain cooldown, and logs a fixed access reason and the real HTTP status. The affected followed search shows a localized verification notice with its existing direct marketplace link and retry time. Opening Vinted in the user's browser does not unlock the server session. No challenge solving, token transfer, additional requests, or retry acceleration is performed.
 
+On authenticated installations with Web Push enabled, an explicit verification refusal sends a generic alert to each authorized subscribed device with notifications enabled for the affected search. The alert links to Followed searches, bypasses the routine batching delay, and is checked by the existing one-minute push poll. It is deduplicated per device and search until the poll observes the refusal is gone. Opening the original Vinted link is an independent manual check, not a way to resolve the server's challenge. `Vinted scan` logs add `verification.state` (`required`, `required_again`, `catalog_available_after_refusal`) and `resolution: not_attempted`; recovery means an ordinary scheduled catalog succeeded, not that any challenge was solved.
+
 Existing legacy single-user data at `~/.vinted-ink-monitor/state.json` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
 
 ## Known limitations

@@ -10,7 +10,7 @@ import {MAX_LATEST,type Item,type Watch} from './model.js';
 export function scanIdentity(url:string){return createHash('sha256').update(url).digest('hex').slice(0,20)}
 type Phase='catalog'|'enrichment';
 export type ScanOutcome={ok:boolean;phase:Phase;status?:number;blocked?:number;retryAfter?:string;listings:number};
-export type ScanLog={event:'catalog_saved'|'scan_finished'|'scan_failed';search:string;phase:Phase;elapsedMs:number;listings:number;status?:number;accessReason?:MarketplaceAccessReason;diagnostic?:MarketplaceDiagnostic};
+export type ScanLog={event:'catalog_saved'|'scan_finished'|'scan_failed';search:string;phase:Phase;elapsedMs:number;listings:number;status?:number;accessReason?:MarketplaceAccessReason;diagnostic?:MarketplaceDiagnostic;verification?:{state:'required'|'required_again'|'catalog_available_after_refusal';resolution:'not_attempted'}};
 type Dependencies<R>={
  fetch:(url:string,seenIds:string[])=>Promise<{items:Item[];request:R}>;
  enrich:(items:Item[],fresh:Set<string>,request:R)=>Promise<void>;
@@ -26,7 +26,12 @@ export async function executeSearch<R>(watch:Watch,deps:Dependencies<R>):Promise
  const started=deps.now(),search=scanIdentity(watch.url);
  const date=()=>new Date(deps.now()).toISOString();
  let listings=0;
- const log=(event:ScanLog['event'],phase:Phase,error?:MarketplaceHttpError)=>deps.log({event,search,phase,elapsedMs:deps.now()-started,listings,status:error?.status,...(error?{accessReason:error.access.reason}:{}),...(error?.diagnostic?{diagnostic:error.diagnostic}:{})});
+ const previouslyRefused=watch.error===MARKETPLACE_VERIFICATION_NOTICE;
+ const verification=(event:ScanLog['event'],error?:MarketplaceHttpError):ScanLog['verification']=>{
+  if(error?.access.reason==='verification_required')return {state:previouslyRefused?'required_again':'required',resolution:'not_attempted'};
+  if(event==='catalog_saved'&&previouslyRefused)return {state:'catalog_available_after_refusal',resolution:'not_attempted'};
+ };
+ const log=(event:ScanLog['event'],phase:Phase,error?:MarketplaceHttpError)=>{const state=verification(event,error);deps.log({event,search,phase,elapsedMs:deps.now()-started,listings,status:error?.status,...(error?{accessReason:error.access.reason}:{}),...(error?.diagnostic?{diagnostic:error.diagnostic}:{}),...(state?{verification:state}:{})})};
  const fail=(saved:Watch,phase:Phase,error:unknown):ScanOutcome=>{
   const httpError=error instanceof MarketplaceHttpError?error:undefined;
   const message=httpError?.access.reason==='verification_required'?MARKETPLACE_VERIFICATION_NOTICE:error instanceof Error?error.message:'Search unavailable';

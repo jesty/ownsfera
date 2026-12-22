@@ -190,6 +190,7 @@ test('verification notices and log-only diagnostics preserve catalog/enrichment 
   assert.equal(h.logs.at(-1)?.event,'scan_failed');assert.deepEqual(h.logs.at(-1)?.diagnostic,error.diagnostic);
   assert.equal(h.commits.at(-1)?.watch.error,MARKETPLACE_VERIFICATION_NOTICE);
   assert.equal(h.logs.at(-1)?.accessReason,'verification_required');
+  assert.deepEqual(h.logs.at(-1)?.verification,{state:'required',resolution:'not_attempted'});
   assert.ok(!JSON.stringify(h.commits).includes('diagnostic'));assert.ok(!JSON.stringify(outcome).includes('diagnostic'));
   assert.ok(!JSON.stringify(h.logs).includes('private HTML text'));
   assert.ok(h.logs.filter(log=>log.event!=='scan_failed').every(log=>!('diagnostic' in log)));
@@ -226,4 +227,19 @@ test('explicit challenge with HTTP 200 is a refusal, preserves cache, and cannot
  assert.equal(backoff.ready('vinted.it'),true);
  assert.deepEqual(recovered.logs.map(l=>l.event),['catalog_saved','scan_finished']);
  assert.ok(recovered.logs.every(l=>!('accessReason' in l)));
+ assert.deepEqual(recovered.logs[0].verification,{state:'catalog_available_after_refusal',resolution:'not_attempted'});
+});
+
+test('repeat verification logs distinguish an existing refusal from ordinary denial',async()=>{
+ const w=watch({error:MARKETPLACE_VERIFICATION_NOTICE});
+ const h=executionHarness([]);
+ const refusal=await inspectMarketplaceResponse({status:()=>403,headers:()=>({'cf-mitigated':'challenge'})},{evaluate:async()=>({title:'',text:''})});
+ assert.ok(refusal);h.deps.fetch=async()=>{throw refusal};
+ await executeSearch(w,h.deps);
+ assert.deepEqual(h.logs[0].verification,{state:'required_again',resolution:'not_attempted'});
+ const denied=executionHarness([]);denied.deps.fetch=async()=>{throw new MarketplaceHttpError(403)};
+ await executeSearch(w,denied.deps);
+ assert.equal(denied.logs[0].verification,undefined);
+ const empty=executionHarness([]);await executeSearch(w,empty.deps);
+ assert.deepEqual(empty.logs[0].verification,{state:'catalog_available_after_refusal',resolution:'not_attempted'});
 });

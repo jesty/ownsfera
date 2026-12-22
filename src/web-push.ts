@@ -1,4 +1,5 @@
 import {appendPush,batchDue,batchMessage,pushInterval,type PushBatch,type PushEvent,type PushInterval} from './push-batch.js';
+import {notifyVerificationPush,type VerificationFeed} from './modules/notifications/verification-push.js';
 import {DEMO,demoActive,requireDemoActive} from './demo.js';
 import webpush from 'web-push';
 import {createHash} from 'node:crypto';
@@ -9,12 +10,12 @@ import type {Identity} from './auth.js';
 type Subscription={endpoint:string;keys:{p256dh:string;auth:string}};
 type Device={owner:string;principal:string;session:string;scope?:string[];sub:Subscription;since:string};
 type Preference={sources:Record<string,string[]>;comments:boolean;reactions:boolean;interval?:PushInterval};
-export type PushFeed={key:string;name:string;ids:string[];error?:string};
+export type PushFeed=VerificationFeed&{name:string;ids:string[];error?:string};
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 const defaults=():Preference=>({sources:{},comments:true,reactions:true});
 const pref=(owner:string)=>getRecord<Preference>('push-preferences',owner)||defaults();
 const device=(key:string)=>getRecord<Device>('push-device',key);
-const remove=(key:string)=>database().prepare("DELETE FROM records WHERE kind IN ('push-device','push-cursor','push-batch') AND id=?").run(key);
+const remove=(key:string)=>database().prepare("DELETE FROM records WHERE kind IN ('push-device','push-cursor','push-batch','push-verification') AND id=?").run(key);
 const pending=(key:string)=>getRecord<PushBatch>('push-batch',key);
 const clearBatch=(key:string)=>database().prepare("DELETE FROM records WHERE kind='push-batch' AND id=?").run(key);
 const enqueue=(key:string,event:PushEvent)=>putRecord('push-batch',key,appendPush(pending(key),event));
@@ -64,12 +65,17 @@ export async function pollPush(loadFeeds:(owner:string,enabled:Set<string>)=>Pro
   for(const [owner,devices] of groups){
    try{
     const p=pref(owner),enabled=new Set(Object.keys(p.sources));
+    const feeds=enabled.size?await loadFeeds(owner,enabled):[];
     if(enabled.size){
-     const feeds=await loadFeeds(owner,enabled);
      for(const f of feeds){if(!demoActive(owner)||f.error||!Object.hasOwn(p.sources,f.key))continue;const current=pref(owner);if(!Object.hasOwn(current.sources,f.key))continue;const old=current.sources[f.key],initialized=old.includes(':initialized:');const known=new Set(old);const fresh=[...new Set(f.ids)].filter(id=>!known.has(id));current.sources[f.key]=[':initialized:',...new Set([...f.ids,...old.filter(x=>x!==':initialized:')])].slice(0,2001);transaction(()=>{putRecord('push-preferences',owner,current);if(initialized&&fresh.length)for(const {d,key} of devices)if(sameDevice(key,d)&&valid(d))enqueue(key,{key:f.key,name:f.name,count:fresh.length,kind:f.key.startsWith('watch:')?'watch':'feed'})})}
     }
     for(const {d,key} of devices){
      if(!sameDevice(key,d)||!valid(d))continue;
+     if(!await notifyVerificationPush(feeds,new Set(Object.keys(pref(owner).sources)),{
+      current:()=>sameDevice(key,d)&&valid(d),read:()=>getRecord<string[]>('push-verification',key)||[],
+      write:state=>putRecord('push-verification',key,state),deliver:async message=>(await deliver(d,key,message.body,message.path)).ok,
+      log:event=>console.info('Vinted verification notification',JSON.stringify({event}))
+     }))continue;
      const marker=getRecord<{at:string;ids:string[]}>('push-cursor',key)||{at:d.since,ids:[]};
      const rows=database().prepare('SELECT id,kind,post,created FROM interaction_notifications WHERE owner=? AND created>=? ORDER BY created,id LIMIT 200').all(owner,marker.at);
      for(const row of rows){if(!valid(d))break;const at=String(row.created),id=String(row.id);if(at===marker.at&&marker.ids.includes(id))continue;if(at!==marker.at){marker.at=at;marker.ids=[]}marker.ids.push(id);const current=pref(owner);transaction(()=>{putRecord('push-cursor',key,marker);if((row.kind==='comment'&&current.comments||row.kind==='reaction'&&current.reactions)&&!urlBlocked(owner,String(row.post)))enqueue(key,{key:String(row.kind),name:'',count:1,kind:row.kind==='comment'?'comment':'reaction',post:String(row.post)})})}
