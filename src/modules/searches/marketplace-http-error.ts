@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {setTimeout,clearTimeout} from 'node:timers';
+import {setTimeout as delay} from 'node:timers/promises';
 
 const headerNames=['cf-ray','cf-mitigated','x-datadome','x-datadome-cid','x-sucuri-id','x-akamai-request-id','x-amz-cf-id','x-request-id','x-correlation-id'] as const;
 const requestIdHeaders=['cf-ray','x-request-id','x-correlation-id','x-akamai-request-id','x-amz-cf-id'] as const;
@@ -75,12 +75,12 @@ function headerDiagnostic(headers:HeaderValues):Pick<MarketplaceDiagnostic,'serv
   challengeHeader:headers['cf-mitigated']==='challenge',retryAfterPresent:Object.hasOwn(headers,'retry-after'),requestIdFingerprints};
 }
 async function readPageSample(page:PageSampleReader):Promise<unknown>{
- let timer:ReturnType<typeof setTimeout>|undefined;
+ const controller=new AbortController();
  try{
   return await Promise.race([page.evaluate(PAGE_SAMPLE),
-   new Promise<undefined>(resolve=>{timer=setTimeout(resolve,500)})]);
+   delay(500,undefined,{signal:controller.signal})]);
  }catch{return undefined}
- finally{clearTimeout(timer)}
+ finally{controller.abort()}
 }
 
 /** Best-effort, log-only diagnostics for refused navigations. Fixed codes only:
