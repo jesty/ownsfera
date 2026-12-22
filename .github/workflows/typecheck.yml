@@ -36,3 +36,15 @@ jobs:
           path: coverage/
           if-no-files-found: warn
       - run: node scripts/smoke-social.mjs
+
+  browser-compatibility:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --include=dev --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser-compatibility

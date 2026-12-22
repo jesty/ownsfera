@@ -4,6 +4,7 @@ import type {Item} from './model.js';
 import {itemIdFromUrl, catalogUrlForScan} from './urls.js';
 import {publicationFromText} from './publication.js';
 import {throttledStatus} from './modules/searches/marketplace-backoff.js';
+import {marketplacePageContextOptions} from './modules/searches/browser-context-options.js';
 import {marketplaceHttpError} from './modules/searches/marketplace-http-error.js';
 import type {Page, BrowserContext} from 'playwright';
 
@@ -108,7 +109,7 @@ export class VintedBrowser {
    this.browser=await chromium.launch({headless:true,chromiumSandbox:sandbox,args:['--disable-quic','--disable-background-networking']});
    console.info('Chromium started with sandbox '+(sandbox?'enabled':'disabled (explicit compatibility mode)'));
   }
-  const context = await this.browser.newContext({locale:'it-IT', viewport:{width:1365,height:900},serviceWorkers:'block',acceptDownloads:false});
+  const context = await this.browser.newContext(marketplacePageContextOptions());
   await restrictContext(context);
   const page = await context.newPage();
   try {

@@ -14,6 +14,7 @@
     "build:social": "npm run build:css && npm run build:i18n && esbuild social/main.tsx --bundle --minify --format=iife --target=es2022 --jsx=automatic --outfile=web/social-app.js",
     "check:social": "tsc --noEmit --jsx react-jsx --module esnext --moduleResolution bundler --target es2022 --lib es2022,dom --allowSyntheticDefaultImports --skipLibCheck social/main.tsx",
     "prestart": "npm run build:social",
+    "test:browser-compatibility": "node --import tsx --test scripts/browser-compatibility.test.mjs",
     "test:worker": "node --import tsx --test src/worker-isolation.test.ts",
     "test:coverage": "c8 npm test",
     "build:css": "node scripts/build-social-css.mjs",

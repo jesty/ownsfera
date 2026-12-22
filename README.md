@@ -175,6 +175,8 @@ The application is not deployed merely by publishing the source to GitHub.
 
 The repository includes a `Dockerfile` based on the official Playwright image matching the pinned `playwright@1.58.0` package. This includes Chromium and required OS libraries; **do not install Chromium at application startup**. Railway should use the Dockerfile builder.
 
+Browser compatibility: catalog and detail pages keep Chromium's native User-Agent, with the original Italian locale, viewport and context restrictions. `npm run test:browser-compatibility` verifies the actual native User-Agent against a temporary loopback HTTP endpoint across repeated navigations and fresh Chromium contexts with different locale/viewport preferences. The fixture blocks non-loopback-origin requests and does not access Vinted, Cloudflare or any public site. Install the matching browser first with `npx playwright install --with-deps chromium`. The existing Playwright/Docker pin remains unchanged; a regression test checks their agreement. This is a compatibility check, not a way to restore access if a marketplace refuses automation.
+
 1. In Railway, add a **persistent volume** to the ownsfera service with mount path **`/data`**. The app automatically uses `RAILWAY_VOLUME_MOUNT_PATH` when `WATCH_DATA_DIR` is absent. Alternatively set `WATCH_DATA_DIR=/data` explicitly. Make sure both paths match exactly.
 2. Set `PUBLIC_URL=https://YOUR-DOMAIN` and `SESSION_SECRET` for passkey authentication. Legacy OAuth credentials are only needed for existing-account recovery. Do not enable public guest access.
 3. Set public networking / target port to match the actual `PORT` environment variable. The app binds to `0.0.0.0` automatically on Railway.
