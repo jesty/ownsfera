@@ -24,7 +24,7 @@ The existing Compose file already sets `HOST=0.0.0.0`, `PORT=8080`, `WATCH_DATA_
 ## First use and verification
 
 - Register the first passkey using the private setup token, sign out, then sign in again.
-- Follow an RSS source and Vinted search, publish a small post with an image, and check its public feed.
+- Follow an RSS source, publish a small post with an image, and check its public feed.
 - Verify web, scraper and messaging worker startup. Monitor CPU, RAM and disk. Keep Chromium sandbox enabled; investigate permission errors rather than granting privileged mode or silently disabling the sandbox.
 - Redeploy the **same resource with the same volume and hostname**, then verify passkey login, saved sources, post and image still work. Do not delete the resource or its storage to update it.
 
