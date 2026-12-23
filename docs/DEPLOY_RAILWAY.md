@@ -1,6 +1,6 @@
 # Deploy your own ownsfera on Railway
 
-ownsfera is a single-service, self-hostable web app with one personal feed for sources, followed Vinted searches and personal posts. Each Railway installation must have its **own persistent volume, public HTTPS domain, session secret and user data**. It does not share accounts or data with the hosted demonstration instance.
+ownsfera is a single-service, self-hostable web app with one personal feed for sources and personal posts. Each Railway installation must have its **own persistent volume, public HTTPS domain, session secret and user data**. It does not share accounts or data with the hosted demonstration instance.
 
 > **Availability:** The GitHub repository is public. A working public **Deploy on Railway** button requires an official Railway template to be created and published. No template URL has been assigned yet.
 
@@ -55,7 +55,7 @@ A missing/misconfigured volume risks data loss during redeployment. Back up the 
 1. Deploy from the public GitHub source with the HTTPS domain and persistent volume attached.
 2. Open the **new** `PUBLIC_URL`; expect the public homepage, not the unauthenticated guest feed.
 3. Choose **Create account with a passkey**; enroll it on the new domain, then sign out and sign back in.
-4. Follow a Vinted search and a public source from the same plus menu. Publish a small post, then redeploy **the same service** and verify all data persists.
+4. Follow a public source from the same plus menu. Publish a small post, then redeploy **the same service** and verify all data persists.
 5. Check **Devices**, register an additional passkey if available, and test account recovery with the registered credential.
 6. Verify the app is running as **one replica** and keep volume backups enabled as appropriate for the Railway plan.
 
@@ -83,7 +83,7 @@ First administrator registration requires the installation-specific SETUP_TOKEN.
 
 ### Railway installation preflight
 
-For the public template, explicitly select `HOST=0.0.0.0`, one replica, a dedicated `/data` volume, a generated public HTTPS domain, independent generated secrets, and the Dockerfile entrypoint. Keep Chromium sandbox enabled when supported; if Railway rejects sandbox initialization, the administrator must explicitly accept `CHROMIUM_SANDBOX=false` before enabling Vinted scans. Never silently disable sandboxing. Check both the HTTP healthcheck and a successful Vinted scan, not just the image build. For testing the demo branch use a separate project and volume with `DEMO_MODE=true`; the normal public installation must leave demo mode off.
+For the public template, explicitly select `HOST=0.0.0.0`, one replica, a dedicated `/data` volume, a generated public HTTPS domain, independent generated secrets, and the Dockerfile entrypoint. Keep Chromium sandbox enabled when supported; if Railway rejects sandbox initialization, the administrator must explicitly accept `CHROMIUM_SANDBOX=false` before enabling legacy marketplace scans. Never silently disable sandboxing. Check both the HTTP healthcheck and a successful legacy marketplace scan, not just the image build. For testing the demo branch use a separate project and volume with `DEMO_MODE=true`; the normal public installation must leave demo mode off.
 
 
 Demo federation accepts authenticated incoming comments and reactions on active temporary publications, but blocks unsigned public writes and outgoing remote writes. See [FEDERATION.md](FEDERATION.md). Keep production's `DEMO_MODE` unset or false.
