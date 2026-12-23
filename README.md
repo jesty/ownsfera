@@ -1,6 +1,6 @@
 # ownsfera
 
-ownsfera is a personal feed for news, creators, podcasts, public profiles, your own posts and followed searches. A search is followed just like a website or creator. Vinted is currently the supported search provider. ownsfera is independent and not affiliated with Vinted; external services can change or stop working. The software is provided as-is, without guarantees of accuracy or availability.
+ownsfera is a personal feed for news, creators, podcasts, public profiles, your own posts and followed searches. A search is followed just like a website or creator. Marketplace search collection has been retired; existing saved searches and cached results are retained. External services can change or stop working. The software is provided as-is, without guarantees of accuracy or availability.
 
 ## Follow what matters
 
@@ -64,7 +64,7 @@ ownsfera uses one personal feed with passkey (FIDO2/WebAuthn) sign-up and sign-i
 ## Setup
 
 1. Node.js 22+ (`npm install`, `npx playwright install chromium`).
-2. **Local mode (no login):** simply run `npm start`; no `.env`, `PUBLIC_URL` or OAuth credentials are required. The server binds to `127.0.0.1:3000` by default and opens the browser. Existing `~/.vinted-ink-monitor/state.json` searches are imported once into the persistent local account when its subscriptions are still empty; the original file is not deleted.
+2. **Local mode (no login):** simply run `npm start`; no `.env`, `PUBLIC_URL` or OAuth credentials are required. The server binds to `127.0.0.1:3000` by default and opens the browser. Existing `the legacy data directory's `state.json`` searches are imported once into the persistent local account when its subscriptions are still empty; the original file is not deleted.
 3. **Authenticated mode (passkeys):** copy `.env.example` to `.env` and set `PUBLIC_URL` and `SESSION_SECRET`. Google/Facebook credentials are only relevant to older account recovery. `npm start` does **not** load `.env` automatically: use `node --env-file=.env --import tsx src/server.ts` or export variables in your shell. For development `npm start` after exporting them.
 4. Set `PUBLIC_URL` to the exact origin users visit. For production, use HTTPS and a reverse proxy (e.g. Caddy) with `HOST=127.0.0.1` if it is on the same host, or a protected Docker network. Configure the OAuth redirect URIs:
    - Google: `${PUBLIC_URL}/auth/google/callback` (configure OAuth web application in Google Cloud Console).
@@ -94,7 +94,7 @@ The server checks challenge, origin, relying-party ID, user verification, crypto
 ## Storage
 
 ```
-${WATCH_DATA_DIR:-~/.vinted-ink-monitor}/
+${WATCH_DATA_DIR:-<legacy-data-directory>}/
   users/u_<sha256 prefix>/state.json         # own subscriptions and custom display names
   shared/searches.json                       # canonical URLs, scan cache, global scan timing
   shared/images/<sha256>                     # shared downloaded photos
@@ -117,11 +117,9 @@ Canonicalization retains new and unknown filters by default, excluding only expl
 
 Manual scan/cache-clearing routes are unavailable. A newly followed uninitialized or stale shared search receives a priority request; existing cached results are reused. The sequential worker saves catalog results before optional metadata and image enrichment, preserving scan batches and notifications. Followed searches show the first-scan/cooldown status and estimated retry time.
 
-If Vinted returns HTTP 403 or 429 on a catalog or item-detail request, the worker pauses that canonical marketplace domain for 5, 15, 30 or 60 minutes as failures accumulate; a valid Retry-After can extend the pause up to 24 hours. Other eligible domains continue, queued searches are retained and successful scans gradually restore the ordinary policy. Cooldowns persist across restarts. The worker does not attempt to circumvent access restrictions.
 
-On HTTP 403/429, the existing `Vinted scan` / `scan_failed` log also includes a `diagnostic` object: recognized server and protection header names, challenge/Retry-After presence, hashed request IDs, and fixed title/body signals (for example `captcha`, `access_denied`, `rate_limited`, `ip_restriction`, `blacklist`). It samples the already-loaded page only, without an extra request. No raw page text, title, cookies, URLs, request IDs or header values are logged. Signals are hints, not proof of an IP ban; unknown or unavailable samples are reported without changing cooldown behavior.
 
-Existing legacy single-user data at `~/.vinted-ink-monitor/state.json` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
+Existing legacy single-user data at `the legacy data directory's `state.json`` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
 
 ## Known limitations
 
@@ -129,11 +127,9 @@ Existing legacy single-user data at `~/.vinted-ink-monitor/state.json` is **not 
 - Facebook account information and IDs are validated server-side; only name and derived opaque ID are kept.
 - JSON files + memory are intended for a single Node process. For multiple replicas/large scale, move users and subscriptions to SQLite/Postgres and use a distributed scan lock/queue.
 - The compatibility cache-refetch endpoint preserves shared data. For accurate large-scale isolation, use per-user notification event history in a database.
-- Vinted may restrict automated access under its terms. Check permissions before providing this as a public service.
 
 ## Cross-country scan grouping (IT + FR)
 
-Vinted Italy and France are configured to share **one scanner/cache identity** for equal supported filters. This is a deliberate operator-verified optimization, not a guarantee of Vinted's future results. `https://vinted.it/brand/15357386-graphzero` and `https://vinted.fr/catalog?brand_ids[]=15357386` map to one canonical scanner URL on `www.vinted.it`. Both users still see the personal display name they selected and can open their original URL.
 
 The scheduler is strictly sequential and only scans unique canonical URLs. All other country hosts remain separate until independently verified. Do not mix in new countries merely because cross-border shipping exists.
 
@@ -150,11 +146,11 @@ The scheduler is strictly sequential and only scans unique canonical URLs. All o
 
 ## Installable PWA and following links
 
-Android (Chrome): serve the app over **HTTPS** (localhost is only suitable for development). Install ownsfera from the browser menu. From a Vinted `/catalog?...` search or `/brand/<id>-<slug>` page, tap **Share → ownsfera**. The app receives the URL through `/share-target`, validates it on the server, and opens the same follow flow as manual input and uses the existing per-user `/api/watches` endpoint for searches. Duplicate canonical searches are still rejected for that user and shared scans are deduplicated across users. An authenticated user must sign in if prompted; shared links are preserved across the sign-in flow in that tab.
+Android (Chrome): serve the app over **HTTPS** and install ownsfera from the browser menu. Share a public website or feed using **Share → ownsfera**.
 
-iOS/iPadOS: Web Share Target is **not supported** by Safari home-screen web apps. Continue to use **+ → Follow a new feed or search**, the desktop bookmarklet, or a separately configured Apple Shortcut accepting URLs from the iOS share sheet and opening the hosted HTTPS app's `/share-target?url=<URL-encoded-Vinted-link>`. The shortcut is a workaround, not a native PWA share target.
+iOS/iPadOS: Web Share Target is **not supported** by Safari home-screen web apps. Continue to use **+ → Follow a new feed or search**, the desktop bookmarklet, or a separately configured Apple Shortcut accepting URLs from the iOS share sheet and opening the hosted HTTPS app's `/share-target?url=<URL-encoded-public-link>`. The shortcut is a workaround, not a native PWA share target.
 
-Only allowlisted Vinted HTTPS catalog and brand-page URLs are accepted as searches. Individual item URLs are rejected as searches; ordinary public web links use source discovery or a post draft. The GET share route never modifies data; saving uses the authenticated POST endpoint. Every user keeps their own search display names while sharing the canonical scanner and image cache. An Android installation requires a reachable HTTPS origin and the manifest and service worker.
+Public web links use source discovery or a post draft. New marketplace search subscriptions are disabled. Existing subscriptions and cached results are retained.
 
 
 ## GitHub and versioning
@@ -179,9 +175,9 @@ The repository includes a `Dockerfile` based on the official Playwright image ma
 2. Set `PUBLIC_URL=https://YOUR-DOMAIN` and `SESSION_SECRET` for passkey authentication. Legacy OAuth credentials are only needed for existing-account recovery. Do not enable public guest access.
 3. Set public networking / target port to match the actual `PORT` environment variable. The app binds to `0.0.0.0` automatically on Railway.
 4. Deploy a **single replica**, because the scanner uses in-memory state and JSON files. Keep the data and the image cache on the mounted volume.
-5. Check the startup log: `Data: /data` (or your chosen mount). If it still shows `/root/.vinted-ink-monitor`, the volume was not configured correctly.
+5. Check the startup log: `Data: /data` (or your chosen mount). If it still shows `the legacy default data directory`, the volume was not configured correctly.
 
-**Important:** Files written to the old ephemeral path `/root/.vinted-ink-monitor` are not copied automatically to the volume. If a previous deployment's filesystem is gone, these files may not be recoverable. Switching between guest mode and Google OAuth also changes the identity and does not migrate guest searches into the Google account.
+**Important:** Files written to the old ephemeral path `the legacy default data directory` are not copied automatically to the volume. If a previous deployment's filesystem is gone, these files may not be recoverable. Switching between guest mode and Google OAuth also changes the identity and does not migrate guest searches into the Google account.
 
 Do not create a new volume expecting Railway to migrate data from an old container. Back up the volume before making potentially destructive changes.
 
