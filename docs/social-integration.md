@@ -4,7 +4,7 @@ The React feed is integrated into the existing Node.js server and account system
 
 ## User-facing design
 
-- Follow news, creators, podcasts, public profiles and Vinted searches in one timeline. The signed-in root opens `/social`.
+- Follow news, creators, podcasts, public profiles in one timeline. The signed-in root opens `/social`.
 - Independent RSS and search icon toggles filter posts and stories. Both are enabled by default.
 - One post per search and scan with swipeable results; one story per search with its images in sequence. Missing story images show source initials in previews only; full-screen stories have a plain background.
 - Plus → Follow a new feed or search; pasted links, shared links and scanned URL QR codes use the same classification and follow flow.
@@ -37,7 +37,7 @@ For an account with stable opaque ID `u_<40 hex>`:
 
 The system **materializes these files on publication/profile mutation**, with atomic writes. Public read requests serve the completed file (and ETag/304); on an unexpected missing file the server attempts a repair from the persistent source. The public paths do not require a ownsfera session or JavaScript; external feed readers can subscribe freely. RSS entries have stable GUIDs, pubDate, canonical links and a post/story category. Uploaded video appears in RSS as an enclosure, Atom as an enclosure link, and JSON Feed as an attachment.
 
-Uploaded images are compressed to WebP; short MP4 and WebM files are supported (15 MB per file, 200 MB per account). Public media storage is separate from the FIFO-evicted Vinted thumbnail cache.
+Uploaded images are compressed to WebP; short MP4 and WebM files are supported (15 MB per file, 200 MB per account). Public media storage is separate from the FIFO-evicted legacy thumbnail cache.
 
 ## RSS ingestion
 
