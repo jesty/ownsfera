@@ -112,7 +112,7 @@ These are **not claims of completed deployment or full device test**:
 - Keep the fallback recovery option until all old users have migrated. The user asked to *remove Google/Facebook authentication*; once an explicit migration/sunset plan exists and affected users have moved, remove OAuth credentials and recovery endpoints separately. Never silently strand users without a passkey.
 - Homepage and Help use separate HTML templates (`web/home.html` and `web/help.html`). They use `web/i18n.js` to choose browser language automatically (Italian, English, French, Spanish, Portuguese), with a flag picker at top right; user-selected language is saved in `ownsfera-language`. Also show language picker in legacy recovery.
 - Previously missing provider logos were loaded from `cdn.simpleicons.org`, which was blocked by the homepage CSP `img-src 'self' data:`. Feed provider icons are now **inline branded SVG** instead of remote images; do not reintroduce external images without proper security review.
-- Shared three-step onboarding with step 2 **Copy or Share the URL** lives after homepage claim in the unified overview. Browser bookmarklet uses `/share-target?url=` and supports source discovery; ambiguous non-Vinted links ask the user.
+- Shared three-step onboarding with step 2 **Copy or Share the URL** lives after homepage claim in the unified overview. Browser bookmarklet uses `/share-target?url=` and supports source discovery; ambiguous links ask the user.
 - `src/help-landing.test.ts` covers the unified homepage, provider icons, translations, bookmarklet and legacy recovery. Run all CI checks for the final commit.
 
 ## Public GitHub repository / Railway one-click deployment preparation (2026-11-30)
