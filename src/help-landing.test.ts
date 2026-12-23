@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const help=()=>readFile(new URL('../web/help.html',import.meta.url),'utf8');
 
-test('Help is task-oriented and preserves both animations',async()=>{const html=await help();for(const id of ['how','social','searches','timeline','manage-followed','publish','shortcuts','account','troubleshooting','self-host']){assert.ok(html.includes('id="'+id+'"'));assert.ok(html.includes('href="#'+id+'"'));}assert.match(html,/class="help-index"/);assert.match(html,/id="feedDemoReplay"/);assert.match(html,/id="storyReplay"/);assert.match(html,/id="bookmarklet"/);assert.match(html,/individual update errors/);assert.match(html,/RSS, Atom and JSON Feed/);assert.match(html,/<details><summary>/);assert.doesNotMatch(html,/Everything in a good place|The idea behind ownsfera|>Auction</);});
+test('Help is task-oriented and preserves the source tutorial',async()=>{const html=await help();for(const id of ['how','social','searches','timeline','manage-followed','publish','shortcuts','account','troubleshooting','self-host']){assert.ok(html.includes('id="'+id+'"'));assert.ok(html.includes('href="#'+id+'"'));}assert.match(html,/class="help-index"/);assert.match(html,/id="feedDemoReplay"/);assert.doesNotMatch(html,/id="storyReplay"/);assert.match(html,/id="bookmarklet"/);assert.match(html,/individual update errors/);assert.match(html,/RSS, Atom and JSON Feed/);assert.match(html,/<details><summary>/);assert.doesNotMatch(html,/Everything in a good place|The idea behind ownsfera|>Auction</);});
 test('public login uses passkeys and retires legacy provider routes',async()=>{
  const server=await readFile(new URL('./server.ts',import.meta.url),'utf8');
  const login=await home();
@@ -67,11 +67,14 @@ test('tutorial carousel synchronizes copy and animation with manual controls',as
  const html=await publicHome();
  assert.match(html,/id="tutorials"/);
  assert.match(html,/data-demo-slide="news"/);
- assert.match(html,/data-demo-slide="search" id="searches" hidden/);
+ assert.doesNotMatch(html,/data-demo-slide="search"/);
+ assert.match(html,/id="searches"/);
+ assert.deepEqual([...html.matchAll(/data-demo-slide="([^"]+)"/g)].map(m=>m[1]),["news","publish"]);
  assert.match(html,/animationiteration/);
  assert.match(html,/slides.forEach\(\(slide,i\)=>\{slide.hidden=i!==active\}\)/);
  assert.doesNotMatch(html,/id="demo(?:Pause|Previous|Next)"/);
- assert.match(html,/data-demo-select="2"/);
+ assert.match(html,/data-demo-select="1"/);
+ assert.doesNotMatch(html,/data-demo-select="2"/);
  assert.match(html,/prefers-reduced-motion/);
  assert.match(html,/data-demo-slide="publish" id="publish" hidden/);
  assert.match(html,/publishReplay/);
@@ -94,6 +97,10 @@ test('marketplace integration is no longer advertised in public or instance Help
  for(const html of [await publicHome(),await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')]){
   assert.doesNotMatch(html,/aria-label="Vinted logo"/);
   assert.doesNotMatch(html,/Open Vinted, search for what you want/);
+  assert.doesNotMatch(html,/id="storyReplay"|Your saved search is still being watched|Follow a new feed or search/);
+  assert.match(html,/Existing saved searches and cached results are retained/);
+  assert.match(html,/aria-label="YouTube logo"/);
+  assert.match(html,/aria-label="PeerTube logo"/);
  }
  for(const html of [await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')])assert.match(html,/Existing saved searches and cached results are retained/);
 });
@@ -109,7 +116,7 @@ test('Help explains cross-server authentication, credential isolation and rotati
 
 test('homepage keeps messaging within the feature grid and removes the three-step section',async()=>{const html=await publicHome();const features=html.match(/<section class="section" id="features">[\s\S]*?<\/section>/)?.[0]||'';assert.match(features,/<article class="step" id="messaging"/);assert.doesNotMatch(html,/<section[^>]*id="messaging"/);assert.doesNotMatch(html,/<section[^>]*id="how"/);assert.match(html,/main > section:nth-of-type\(odd\)\{background:#fff/);assert.match(html,/main > section:nth-of-type\(even\)\{background:#f5efff/);});
 
-test('homepage hero uses original logo, responsive phone and minimal masthead',async()=>{const html=await publicHome();assert.match(html,/class="sw-hero-brand"[^>]*><img src="\.\/icon\.svg"/);assert.match(html,/class="sw-hero-highlight">Your algorithm,/);assert.match(html,/class="sw-hero-poster" src="\.\/hero-screen\.webp"/);assert.match(html,/class="sw-hero-video" muted loop playsinline/);assert.doesNotMatch(html,/<a class="sw-github-link"/);assert.match(html,/sw-minimal-top/);assert.match(html,/\.top \.nav a:not\(\.button\)\{display:inline-flex/);});
+test('homepage hero uses original logo, responsive phone and minimal masthead',async()=>{const html=await publicHome();assert.match(html,/class="sw-hero-brand"[^>]*><img src="\.\/icon\.svg"/);assert.match(html,/class="sw-hero-highlight">Your algorithm,/);assert.match(html,/class="sw-hero-poster" src="\.\/hero-screen\.webp"/);assert.match(html,/class="sw-hero-video" muted loop playsinline/);assert.match(html,/<source src="\.\/ownsfera_hero_web\.mp4" type="video\/mp4">/);assert.match(html,/<source src="\.\/ownsfera_english\.mp4" type="video\/mp4">/);assert.match(html,/href="\.\/ownsfera_english\.mp4"/);assert.doesNotMatch(html,/<a class="sw-github-link"/);assert.match(html,/sw-minimal-top/);assert.match(html,/\.top \.nav a:not\(\.button\)\{display:inline-flex/);});
 
 test('homepage claim and social timeline description',async()=>{const html=await publicHome();const hero=html.match(/<section class="section" id="welcome"[\s\S]*?<\/section>/)?.[0]||'';assert.doesNotMatch(hero,/Everything in a good place\./);assert.ok(hero.includes("Stop chasing updates.<br>Follow what matters, without distractions.<br>Own your digital life."));});
 
