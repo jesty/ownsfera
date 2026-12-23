@@ -37,7 +37,7 @@ In the Render dashboard create a new Web Service, select the public GitHub repos
 ## Verify and maintain
 
 - Open the assigned HTTPS domain, register a passkey and sign out and back in.
-- Follow a source and a Vinted search, publish a small post and verify its public feed.
+- Follow a source, publish a small post and verify its public feed.
 - Redeploy the same service and confirm your passkey and saved content still work.
 - Check logs for both web and scraper processes and monitor CPU, RAM and disk usage.
 - Keep the persistent disk attached and back up data and the stable secret before upgrades. Do not delete the disk or scale to multiple instances. A custom domain must be configured before enrolling passkeys; if using one, set PUBLIC_URL to its exact HTTPS origin. Changing the hostname later may invalidate enrolled passkeys.
