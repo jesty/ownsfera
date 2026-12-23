@@ -12,11 +12,10 @@ Give the agent GitHub/Railway access (or upload those two files) if the tools ca
 
 ## Product vision and decisions
 
-ownsfera is a cohesive PWA with one personal feed of followed publications, creators, podcasts and Vinted searches, plus personal posts and stories. The user is Italian.
+ownsfera is a cohesive PWA with one personal feed of followed publications, creators, podcasts, plus personal posts and stories. The user is Italian.
 
 ### Shared links and Android share sheet
 
-- Vinted search → follow in the unified feed.
 - Followable RSS/site/podcast/social source → discover and follow in Feed. Spotify show links should resolve to public podcast RSS if available (sometimes via Apple Podcasts). A publication homepage (notably `https://www.repubblica.it`) is a follow source even if it is not itself an RSS URL.
 - Already-followed feed → create a new post **with explanatory, dismissible notice** and original URL in post.
 - Everything else → draft a new post, with embedded YouTube video or Open Graph preview where possible; files (image, video, PDF, TXT, ZIP, Word, Excel) can be attached. Never auto-publish.
@@ -84,7 +83,7 @@ These are **not claims of completed deployment or full device test**:
 - Keep both animated demonstrations, three-step guide, mobile sharing tutorial and bookmarklet, with copy and mock screens reflecting the unified feed.
 - Feed now has a substantial dedicated public section (`#social`) with source examples and external provider logo icons (la Repubblica, Substack, Bluesky, Mastodon, YouTube, Spotify and Apple Podcasts, RSS/Atom), link-follow and Android Share explanation, CSS **animated illustrative news-website → system share sheet → Feed follow** (16-second loop with Replay and reduced-motion support), creator posts preview and explanation of public RSS/Atom/JSON feeds.
 - Public roadmap copy must be carefully worded: following/subscriptions and public author feeds **are available**; user-controlled algorithms, an open-source **public release**, easy independent hosting, comprehensive data export and user-defined advertising management **are goals, not shipped features**. The project is currently a private GitHub repo. Do not promise current public open-source availability or ADV controls.
-- English source UI with translations in `web/i18n.js`. Preserve the non-affiliation notice for Vinted and ensure provider logos represent examples, not affiliations/endorsements.
+- English source UI with translations in `web/i18n.js`. Provider logos represent examples, not affiliations.
 - Regression checks in `src/help-landing.test.ts`; they verify product clarity, animation, examples, disclaimers, future-vs-current labels. If editing the help page, keep animation accessible and responsive.
 
 ### Homepage refresh: Feed first, fictional news demo, mobile navigation
@@ -113,7 +112,7 @@ These are **not claims of completed deployment or full device test**:
 - Keep the fallback recovery option until all old users have migrated. The user asked to *remove Google/Facebook authentication*; once an explicit migration/sunset plan exists and affected users have moved, remove OAuth credentials and recovery endpoints separately. Never silently strand users without a passkey.
 - Homepage and Help use separate HTML templates (`web/home.html` and `web/help.html`). They use `web/i18n.js` to choose browser language automatically (Italian, English, French, Spanish, Portuguese), with a flag picker at top right; user-selected language is saved in `ownsfera-language`. Also show language picker in legacy recovery.
 - Previously missing provider logos were loaded from `cdn.simpleicons.org`, which was blocked by the homepage CSP `img-src 'self' data:`. Feed provider icons are now **inline branded SVG** instead of remote images; do not reintroduce external images without proper security review.
-- Shared three-step onboarding with step 2 **Copy or Share the URL** lives after homepage claim in the unified overview. Browser bookmarklet uses `/share-target?url=` and supports source discovery and Vinted searches; ambiguous non-Vinted links ask the user.
+- Shared three-step onboarding with step 2 **Copy or Share the URL** lives after homepage claim in the unified overview. Browser bookmarklet uses `/share-target?url=` and supports source discovery; ambiguous non-Vinted links ask the user.
 - `src/help-landing.test.ts` covers the unified homepage, provider icons, translations, bookmarklet and legacy recovery. Run all CI checks for the final commit.
 
 ## Public GitHub repository / Railway one-click deployment preparation (2026-11-30)
@@ -238,7 +237,7 @@ The public website's Try live demo buttons navigate to `#live-demo`, a white sec
 
 ## Demo system sources
 
-On `feature/demo-mode`, the five preset news/YouTube feeds use the existing shared RSS cache and persist the last successful nonempty result in SQLite (`demo-system-feed`, keyed by URL). The web process refreshes them at startup and checks freshness every minute, using the existing five-minute success TTL and one-minute failure retry. The scraper worker includes the two canonical preset Vinted URLs in its active set even with no demo accounts. Account expiry removes personal subscriptions, not system feed snapshots or shared Vinted results. Individual users may unfollow any preset without affecting others. All behavior is gated by `DEMO_MODE=true`. Initial cold start still depends on successful external fetches; external outages may leave cached results stale.
+Demo news and video feeds retain their existing cache. Marketplace collection is disabled.
 
 ## Modular architecture foundation
 
@@ -495,12 +494,6 @@ Family and Profiles collapses the creation forms and edits the display name and 
 
 Family & Profiles uses accessible compact pencil and switch-arrow icons. Opening any profile/member editor closes both creation forms while preserving unsaved creation drafts. AGENTS.md records the preference for clear icons over compact text controls.
 
-## Vinted scan availability and throttling
+## Retired marketplace collection
 
-The sequential scraper now publishes each successful catalog to the existing shared cache before optional item-detail and image processing. A later metadata-only commit preserves first-seen IDs, scan batches and notification semantics (no duplicate events; first scan still initializes without notifications). Enrichment continues with the same browser session and existing per-scan limits (six details, twelve images) and yields between requests to a newly queued eligible search. The timeline's existing refresh behavior is unchanged; the catalog can appear on the next refresh without waiting for metadata. Uncached images may temporarily be unavailable or use the existing external-image fallback. A newly followed uninitialized or stale shared search gets one priority request.
-
-Marketplace catalog or item-detail HTTP 403/429 responses open a persistent per-domain cooldown of 5, 15, 30 and at most 60 minutes as consecutive failures accumulate; a valid Retry-After can extend this up to 24 hours. Successful scans decay the failure history. The SQLite record is fenced by the existing scraper lease; restarts preserve the cooldown. Blocked requests remain queued and other eligible domains continue. Italy/France retain their existing canonical grouping. No proxy rotation, identity changes, more concurrent fetches, security bypasses, new dependencies or deployment configuration changes are introduced. CDN image-cache failures retain their existing independent handling. Followed searches show a pending first scan or marketplace cooldown and an estimated retry time. Logs identify the canonical search with a stable truncated SHA-256 fingerprint, phase, duration, count and HTTP status rather than the raw query, page content or user identifiers. The fingerprint is pseudonymous, not a secret or anonymization guarantee.
-
-Refusal diagnostics live in `src/modules/searches/marketplace-http-error.ts` at the browser/error boundary and reach the existing `scan_failed` log only through the typed marketplace error. Catalog and item-detail 403/429 navigations classify a bounded title (256 characters) and document text sample (256 DOM nodes, 4,096 characters, script/style text excluded) with a 500 ms wait budget; timeout or navigation failure keeps header evidence and the original error. Only enumerated signals, known header names, coarse server classification, challenge/Retry-After presence and truncated SHA-256 fingerprints of selected, bounded request IDs are logged. Fingerprints are pseudonymous correlation hints, not support-ready raw IDs or anonymization guarantees. No raw HTML, title, credentials, cookies, URLs, IPs or arbitrary header values are logged; diagnostics are not persisted to watches or returned by the API. No new requests, dependencies, storage writes or changes to pacing/cooldown policy. Additional local error-path latency can reach the 500 ms wait budget (scheduler and browser cleanup time excluded); successful scans do not sample the DOM. Header/body hints may be misleading or incomplete, especially localized or JS-rendered denial pages; a 403 or provider marker alone does not establish an IP blacklist. Inspect the existing log stream after an approved deployment, comparing `diagnostic`, status, phase, duration and cooldown with successful catalogs.
-
-Performance trade-off: the first catalog is visible sooner and futile requests are reduced; metadata updates may require a second bounded SQLite write and in-memory merge/sort. Enrichment still occupies the single worker until completion or the next eligible priority request, so this is not a parallel background service and ordinary scan frequency can rise if cycles complete sooner. Neither live marketplace timing nor the cause of an access denial is guaranteed. Security: existing URL validation, browser request restrictions, account/cache ownership and fenced writes remain in force; cooldown reduces traffic after a refusal. No production testing or deployment is included; verify the exact PR CI and diff coverage before merge.
+New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained.
