@@ -53,7 +53,7 @@ import {enqueueScan,ensureWatch,status as scannerStatus,lastEvent,eventsAfter,re
 import {needsPriorityScan} from './modules/searches/scan-scheduling.js';
 import {auctionFeeds} from './auction-feed.js';
 import {normalizeSearchUrl,canonicalSearchUrl,queryLabel} from './urls.js';
-import {getSharedVintedSearch,getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
+import {getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
 import {handleShareTarget} from './server/share-target.js';
 import {takeSharedFile} from './share-upload.js';
 import {MIN_POLL_MS,MAX_POLL_MS,MIN_BETWEEN_MS,MAX_BETWEEN_MS,type Watch, type Database} from './model.js';
@@ -183,7 +183,7 @@ async function main(){ensureAuthConfig();
    }
    if(/^\/social\/(u|media)\//.test(url.pathname)){const owner='u_'+url.pathname.split('/')[3];if(!demoActive(owner)){json(res,404,{error:'Demo account expired'});return}}
   }
-  // Android PWA sharing routes searches and public links to the unified Feed.
+  // Android PWA sharing routes public links to the unified Feed.
   // The GET endpoint only routes a URL; following always requires an authenticated POST.
   if(await handleStaticRoute(req,res,url,assets))return;
   if(req.method==='GET'&&url.pathname==='/share-target'){
@@ -421,7 +421,7 @@ async function main(){ensureAuthConfig();
   if(req.method==='GET'&&['/','/auction','/auctions','/index.html'].includes(url.pathname)){if(!identity){
     // Preserve a validated share across a Google/Facebook OAuth redirect in the same window.
     const pending=url.searchParams.get('add');
-    const search=pending?getSharedVintedSearch(new URLSearchParams({url:pending})):null;
+    const search=pending?getSharedWebLink(new URLSearchParams({url:pending})):null;
     const socialShare=getSharedWebLink(new URLSearchParams({url:url.searchParams.get('feedShare')||''}));
     const landing=helpPage(homeTemplate,null);
     const pendingScripts=[
@@ -456,7 +456,7 @@ async function main(){ensureAuthConfig();
   // are intentionally unavailable, including cache clearing as a scan trigger.
   if(req.method==='POST'&&['/api/scan','/api/cache/clear'].includes(url.pathname)){json(res,410,{error:'Manual scraping refresh is no longer available'});return}
   json(res,404,{error:'Not found'});
- }catch(error){const detail=error instanceof Error?error.message:String(error);console.error(detail);json(res,/url|invalid|vinted|search|oauth|name/i.test(detail)?400:500,{error:detail})}
+ }catch(error){const detail=error instanceof Error?error.message:String(error);console.error(detail);json(res,/url|invalid|search|oauth|name/i.test(detail)?400:500,{error:detail})}
  });
  server.requestTimeout=30000;server.headersTimeout=10000;
  let demoCleaning=false;
