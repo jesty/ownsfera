@@ -4,7 +4,7 @@
 
 ## Project and repository
 
-- **App:** ownsfera. One personal feed for followed sources, Vinted searches, posts and stories.
+- **App:** ownsfera. One personal feed for followed sources, posts and stories.
 - **GitHub:** `jesty/ownsfera`, private.
 - **Canonical development branch:** `main`. The previous integration branch was merged and retired. Editor PR #7 merged; user approved direct maintenance on `main`.
 - **Production:** Railway at https://secondwatch.up.railway.app, currently automatically deploying `feature/comments`. Preserve the production service's persistent `/data` volume, domains and secrets. Do not change deployment settings unless explicitly requested.
@@ -36,12 +36,11 @@ node scripts/smoke-social.mjs
 - Railway automatically redeploys branch pushes. Verify deployed commit/hash and `SUCCESS` status rather than assuming it.
 - `npm start` builds the Feed React bundle via `prestart`. Do not commit generated `web/social-app.js` unless repository policy changes.
 - Avoid extra frameworks or creating a second Feed subsystem; extend the existing React app, backend and CSS.
-- Test Vinted/Feed routing and account isolation. Production volume must never be destroyed or overwritten.
+- Test Feed routing and account isolation. Production volume must never be destroyed or overwritten.
 
 ## Product rules to preserve
 
 1. **Share target:**
-   - Vinted search/brand/catalog link → follow the search in the unified feed. Item pages cannot be treated as search subscriptions.
    - Followable RSS, site, Substack, Bluesky, Mastodon, YouTube channel, Apple Podcasts, Spotify show etc. → source discovery/follow in the same feed. A known publication homepage such as `https://www.repubblica.it` follows its homepage feed.
    - An already-followed feed shared again → open **New post**, preserve the link, and explain *why* using a dismissible notice.
    - Ordinary shared link, text, photo/video/document → New post with prefilled content and embedded preview when available.
