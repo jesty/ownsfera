@@ -76,7 +76,7 @@ function rejectFullDemo(res:ServerResponse):boolean{
  const minutes=Math.ceil(seconds/60);
  json(res,429,{code:'DEMO_CAPACITY',error:'Demo is full. Try again in about '+minutes+' min.',retryAfterSeconds:seconds,retryAfterMinutes:minutes});return true;
 }
-const SCAN_PAUSED=process.env.SCAN_PAUSED==='true';
+const SCAN_PAUSED=true;
 const ENV_POLL_MS=Number(process.env.SCAN_INTERVAL_SECONDS??180)*1000;
 const ENV_BETWEEN_MS=Number(process.env.SCAN_DELAY_SECONDS??5)*1000;
 const notices=new Map<string,any[]>();
@@ -445,14 +445,7 @@ async function main(){ensureAuthConfig();
   if(req.method!=='GET'&&!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
   if(!GUEST&&req.method==='POST'&&url.pathname==='/api/logout'){logout(res,req);json(res,200,{ok:true});return}
   if(req.method==='POST'&&url.pathname==='/api/watches'){
-   if(user.subscriptions.length>=(DEMO?DEMO_MAX_SEARCHES:100)||!actionLimits.allow('new-search:'+id,10,3600000)){json(res,429,{error:'Search limit reached'});return}
-   const input=await body(req);if(typeof input.url!=='string')throw Error('Enter a Vinted search URL');const normalized=normalizeSearchUrl(input.url);const key=canonicalSearchUrl(normalized);
-   if(urlBlocked(id,input.url,normalized,key)){json(res,403,{error:'URL blocked by blacklist'});return}
-   if(user.subscriptions.some(s=>canonicalSearchUrl(s.url)===key)){json(res,409,{error:'Search already saved'});return}
-   const subscription={id:randomUUID(),url:normalized,name:queryLabel(normalized)};user.subscriptions.push(subscription);await saveUserOrdered(id);if(!GUEST)enableNewPushSource(id,'watch:'+subscription.id);
-   const needsScan=needsPriorityScan(shared.watches.find(w=>w.url===key),scanTiming().intervalSeconds*1000);
-   ensureWatch({id:randomUUID(),url:key,name:queryLabel(key),initialized:false,latest:[],seenIds:[]});shared=await loadShared();
-   json(res,201,{watch:subscription});if(needsScan){priorityScans.add(key);queueNewSearch()}return;
+   json(res,410,{error:'Marketplace search subscriptions are no longer available'});return;
   }
   if(req.method==='PATCH'&&/^\/api\/watches\/[^/]+$/.test(url.pathname)){
    const input=await body(req);if(typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>80){json(res,400,{error:'Name must be 1–80 characters'});return}
