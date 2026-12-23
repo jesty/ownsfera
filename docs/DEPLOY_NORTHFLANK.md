@@ -30,7 +30,7 @@ Use an HTTP readiness check on port 8080 at `/` if desired. An HTTP success alon
 ## Verify the installation and persistence
 
 - Open the assigned HTTPS URL, create the first administrator using the private setup token, then sign out and back in with the enrolled passkey.
-- Follow an RSS source and a Vinted search, publish a small post with an image, and check its public feed. Verify messaging worker startup in the logs.
+- Follow an RSS source, publish a small post with an image, and check its public feed. Verify messaging worker startup in the logs.
 - Confirm that `/data` is the attached volume and writable by the non-root application process. Do not bypass the entrypoint or grant privileged execution.
 - Redeploy the **same service with the same volume and hostname**. Verify that sign-in, sources, publication and image still work.
 - Check Chromium startup, successful scans, RAM, CPU and disk use. If sandbox startup fails, investigate platform restrictions before enabling scraping. Do not silently disable the sandbox. Never use privileged mode as a workaround.
