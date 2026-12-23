@@ -1,5 +1,5 @@
 import {monitorEventLoopDelay} from 'node:perf_hooks';
-import {readdir,readFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import sharp from 'sharp';
 
 export function boundedInt(name:string,fallback:number,min:number,max:number):number{
@@ -49,22 +49,12 @@ export class ByteLru<T>{
  prune(){const now=Date.now();for(const [key,e] of this.entries){if(now-e.last>this.idleMs)this.remove(key)}}
  stats(){return {entries:this.entries.size,estimatedBytes:this.bytes,budget:this.budget,hits:this.hits,misses:this.misses,evictions:this.evictions}}
 }
-async function chromiumRss(){
- let rss=0,count=0;
- try{for(const pid of await readdir('/proc')){
-  if(!/^\d+$/.test(pid))continue;
-  const status=await readFile('/proc/'+pid+'/status','utf8').catch(()=> '');
-  if(!/^Name:\s*(?:chrome|chromium|headless_shell)/m.test(status))continue;
-  rss+=Number(/^VmRSS:\s*(\d+)/m.exec(status)?.[1]||0)*1024;count++;
- }}catch{return null}
- return {rss,count};
-}
 export function startPerformanceMonitor(extra:()=>unknown){
  const loop=monitorEventLoopDelay({resolution:20});loop.enable();let busy=false;
  const tick=async()=>{if(busy)return;busy=true;try{
  const memory=process.memoryUsage();
  const cgroup=await readFile('/sys/fs/cgroup/memory.current','utf8').catch(()=> '');
- console.info('PERF '+JSON.stringify({memory,chromium:await chromiumRss(),cgroupBytes:cgroup.trim()?Number(cgroup):null,eventLoopP95Ms:Math.round(loop.percentile(95)/1e6*10)/10,rssQueue:rssGate.stats(),imageQueue:imageGate.stats(),uploadQueue:uploadGate.stats(),sharp:sharp.counters(),extra:extra()}));loop.reset();
+ console.info('PERF '+JSON.stringify({memory,chromium:null,cgroupBytes:cgroup.trim()?Number(cgroup):null,eventLoopP95Ms:Math.round(loop.percentile(95)/1e6*10)/10,rssQueue:rssGate.stats(),imageQueue:imageGate.stats(),uploadQueue:uploadGate.stats(),sharp:sharp.counters(),extra:extra()}));loop.reset();
  }catch(e){console.warn('Performance sample failed',e)}finally{busy=false}};
  void tick();setInterval(()=>void tick(),60000).unref();
 }

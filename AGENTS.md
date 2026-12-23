@@ -12,9 +12,9 @@
 
 ## Stack and main entry points
 
-- Node.js **22+**, TypeScript, `tsx`, built-in Node HTTP server; SQLite persistence with legacy JSON migration/fallback and serialized writes. The supervisor runs separate HTTP, scraper and messaging processes.
+- Node.js **22+**, TypeScript, `tsx`, built-in Node HTTP server; SQLite persistence with legacy JSON migration/fallback and serialized writes. The supervisor runs separate HTTP and messaging processes; the retired scraper role stays idle for compatibility.
 - Backend/routes: `src/server.ts`. OAuth/sessions: `src/auth.ts`. Passkeys/WebAuthn: `src/passkeys.ts`. Device pairing: `src/device-link.ts`. Persistent user data: `src/multi-store.ts`.
-- Search monitoring and storage (no separate UI), scanner: `src/scraper.ts`, subscription logic in `src/server.ts`.
+- Historical saved-search storage and read compatibility: `src/multi-store.ts`, `src/images.ts` and `src/server.ts`. New collection is disabled.
 - Feed API, discovery, follow, public feeds and posts: `src/social.ts`. Feed React UI: `social/main.tsx`; styling: `web/social.css`; HTML shell: `web/social.html`; image editor: `social/photo-editor.tsx`; QR tools: `social/qr-tools.tsx`; Devices UI: `social/devices.tsx`.
 - WebAuthn browser functionality: `web/passkeys.js`, new device browser flow: `web/device-link.js` + `web/device-add.html`.
 - Shared Android/PWA URL and file routing: `src/share.ts`, `src/share-upload.ts`, `web/manifest.webmanifest`, and `web/sw.js`.

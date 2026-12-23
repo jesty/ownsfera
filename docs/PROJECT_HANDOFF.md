@@ -497,3 +497,7 @@ Family & Profiles uses accessible compact pencil and switch-arrow icons. Opening
 ## Retired marketplace collection
 
 New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained. The supervisor starts only HTTP and messaging workers. Legacy scraper-only deployments stay idle; no scanner polling, queue consumption or new demo marketplace subscriptions are performed. The state/feed API keeps displaying saved search results. The video resources and links are unchanged and will be revisited separately.
+
+
+### Retirement: browser and container cleanup (PR #95)
+The marketplace runtime has no Playwright dependency, image-download path or browser process sampling. Historical listing images are read-only and inventoried without eviction. Legacy scan timing/queue/status records remain unchanged; normal startup no longer overwrites scan settings or rejects obsolete `SCAN_*` environment values. The Dockerfile uses Node.js 22 Debian slim, retains FFmpeg/FFprobe and serves from the existing `/data` mount as unprivileged `node` after ownership repair. The PR's non-publishing container CI checks a synthetic upgrade volume, no server browser, video preparation, and actual HTTP/messaging startup. Do not merge or deploy before final CI; preserve the real volume, hostname and secrets. Video feeds, links and assets are explicitly out of scope.

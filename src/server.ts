@@ -29,7 +29,6 @@ import {rm as removeDemoFolder} from 'node:fs/promises';
 import {enableNewPushSource,pollPush} from './web-push.js';
 import {pushSourceFeeds} from './social.js';
 import {imageQuality,saveImageQuality} from './image-quality.js';
-import {scanTiming} from './scan-settings.js';
 import {RateLimiter,setupTokenValid,authRequestAllowed} from './security.js';
 import {openStorage,hasSocial,socialIds} from './sqlite-store.js';
 import {migrateJson} from './migrate-json.js';
@@ -47,14 +46,14 @@ import {confirmSensitiveAction,consumeSensitiveAction,initializeSessionStorage} 
 import {listPasskeyPrincipals,registrationOptions,verifyRegistration,standaloneRegistrationOptions,finishStandaloneRegistration,authenticationOptions,verifyAuthentication} from './passkeys.js';
 import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink,familyDeviceGrant,lockFamilyCompletion} from './device-link.js';
 import type {RegistrationResponseJSON,AuthenticationResponseJSON} from '@simplewebauthn/server';
-import {loadShared,saveShared,loadUser,saveUser,listUserIds,userFolder,userWatches,entriesFor,SHARED_DIR,ROOT,type Shared,type UserData} from './multi-store.js';
+import {loadShared,saveShared,loadUser,saveUser,listUserIds,userFolder,userWatches,entriesFor,ROOT,type Shared,type UserData} from './multi-store.js';
 import {auctionFeeds} from './auction-feed.js';
 import {normalizeSearchUrl,canonicalSearchUrl,queryLabel} from './urls.js';
 import {getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
 import {handleShareTarget} from './server/share-target.js';
 import {takeSharedFile} from './share-upload.js';
-import {MIN_POLL_MS,MAX_POLL_MS,MIN_BETWEEN_MS,MAX_BETWEEN_MS,type Watch, type Database} from './model.js';
-import {IMAGE_DIR,imageCacheStats,cacheImage,cacheScreenshotImage,readCachedImage,cachedImageMime,enforceImageCacheLimit} from './images.js';
+import {DEFAULT_SETTINGS,type Database} from './model.js';
+import {IMAGE_DIR,imageCacheStats,inventoryHistoricalImages,readCachedImage,cachedImageMime} from './images.js';
 import {rssCacheStats,handleSocial,initializeSocialStats} from './social.js';
 import {initializeFamilies,signupAllowed,claimFirstAccount,profileAllowed,profileName,familyView,pairingPrincipal,finishFamilyPairing,isPendingPrincipal,allowedProfileScope,defaultProfile,isPrimaryAccount,profileAge,urlBlocked} from './family-store.js';
 import {uploadMedia,pruneOrphanMedia} from './social-media.js';
@@ -73,9 +72,6 @@ function rejectFullDemo(res:ServerResponse):boolean{
  const minutes=Math.ceil(seconds/60);
  json(res,429,{code:'DEMO_CAPACITY',error:'Demo is full. Try again in about '+minutes+' min.',retryAfterSeconds:seconds,retryAfterMinutes:minutes});return true;
 }
-const SCAN_PAUSED=true;
-const ENV_POLL_MS=Number(process.env.SCAN_INTERVAL_SECONDS??180)*1000;
-const ENV_BETWEEN_MS=Number(process.env.SCAN_DELAY_SECONDS??5)*1000;
 const users=new Map<string,UserData>();
 let shared:Shared;let stopped=false;
 let persistQueue=Promise.resolve();let pendingUserSave=Promise.resolve();
@@ -88,7 +84,7 @@ async function seedDemoAccount(identity:Identity){
 function watchedUrls(){const set=new Set<string>();for(const user of users.values())for(const sub of user.subscriptions)set.add(canonicalSearchUrl(sub.url));return set}
 function snapshot(id:string,user:UserData,identity:Identity){
  const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));
- return {watches:watches.map(({latest,seenIds,...watch})=>({...watch,cachedCount:latest.length,retryAt:0,estimatedNextFetchMinutes:null})),scanning:false,status:'Scanning paused',nextCheck:null,betweenSearchMs:scanTiming().sameDomainSeconds*1000,notices:[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity};
+ return {watches:watches.map(({latest,seenIds,...watch})=>({...watch,cachedCount:latest.length,retryAt:0,estimatedNextFetchMinutes:null})),scanning:false,status:'Scanning paused',nextCheck:null,betweenSearchMs:shared.settings?.betweenSearchMs??DEFAULT_SETTINGS.betweenSearchMs,notices:[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity};
 }
 function helpPage(template:string,identity:Identity|null):string{
  const signedIn=Boolean(identity)||GUEST;
@@ -129,7 +125,7 @@ async function importLegacyGuest(){
 }
 async function main(){ensureAuthConfig();
  if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
- if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning:false,users:users.size,watches:shared.watches.length}));
+ if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});void inventoryHistoricalImages().catch(e=>console.warn('Unable to inventory historical images:',e));startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning:false,users:users.size,watches:shared.watches.length}));
  await initializeSocialStats();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
@@ -317,7 +313,7 @@ async function main(){ensureAuthConfig();
    if(req.method!=='GET'){json(res,405,{error:'Read only'});return}
    if(url.pathname==='/admin/health'){redirect(res,'/social/settings/system');return}
    if(!actionLimits.allow('health:'+principal!.id,12,60000)){json(res,429,{error:'Too many requests'});return}
-   json(res,200,await healthReport(watchedUrls().size,SCAN_PAUSED));return;
+   json(res,200,await healthReport(watchedUrls().size));return;
   }
   if(principal&&req.method!=='GET'&&url.pathname.startsWith('/api/')&&!actionLimits.allow('write:'+principal.id,120,60000)){res.setHeader('Retry-After','60');json(res,429,{error:'Too many requests'});return}
 

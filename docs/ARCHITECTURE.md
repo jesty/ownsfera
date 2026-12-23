@@ -212,3 +212,5 @@ Family and Profiles collapses the creation forms and edits the display name and 
 ## Retired marketplace collection
 
 New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained. HTTP and messaging are the active supervisor processes; the legacy scraper role is idle for deployment compatibility. HTTP reads existing saved watches and returns a stopped scan status rather than polling the retired worker.
+
+The retired marketplace image cache is a read-only historical resource. Its inventory is sampled without trimming files, modifying schema, or fetching remote listings. The legacy scraper status in administrator health is always paused; stale database status is retained for compatibility but no longer read by the health report. Container runtime is Node.js 22 with media tools and non-root execution; the `/data` path and authorization are unchanged.

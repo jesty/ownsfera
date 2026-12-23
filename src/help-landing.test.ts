@@ -132,7 +132,7 @@ test('Northflank guided deployment is linked consistently and documents persiste
   assert.ok(page.includes('Guided setup · persistent volume required'));
  }
  const guide=await readFile(new URL('../docs/DEPLOY_NORTHFLANK.md',import.meta.url),'utf8');
- for(const setting of ['Combined service','/Dockerfile','8080','WATCH_DATA_DIR','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','one replica','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
+ for(const setting of ['Combined service','/Dockerfile','8080','WATCH_DATA_DIR','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','one replica','same volume and hostname'])assert.ok(guide.includes(setting),setting);
  for(const path of ['../README.md','../docs/DEPLOY_PROVIDERS.md'])assert.ok((await readFile(new URL(path,import.meta.url),'utf8')).includes('DEPLOY_NORTHFLANK.md'));
 });
 
@@ -143,8 +143,8 @@ test('Coolify guided deployment uses the existing Compose service and volume',as
  }
  const guide=await readFile(new URL('../docs/DEPLOY_COOLIFY.md',import.meta.url),'utf8');
  const compose=await readFile(new URL('../compose.yaml',import.meta.url),'utf8');
- for(const setting of ['ownsfera','/compose.yaml','8080','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
- assert.ok(compose.includes('ownsfera-data:/data'));
+ for(const setting of ['ownsfera','/compose.yaml','8080','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','same volume and hostname'])assert.ok(guide.includes(setting),setting);
+ assert.ok(compose.includes('ownsfera-data:/data'));assert.doesNotMatch(compose,/CHROMIUM_SANDBOX/);
  assert.ok(compose.includes('127.0.0.1:8080:8080'));
 });
 

@@ -1,16 +1,16 @@
 # ownsfera
 
-ownsfera is a personal feed for news, creators, podcasts, public profiles, your own posts and followed searches. A search is followed just like a website or creator. Marketplace search collection has been retired; existing saved searches and cached results are retained. External services can change or stop working. The software is provided as-is, without guarantees of accuracy or availability.
+ownsfera is a personal feed for news, creators, podcasts, public profiles and your own posts. Marketplace search collection has been retired; existing saved searches and cached results are retained. External services can change or stop working. The software is provided as-is, without guarantees of accuracy or availability.
 
 ## Follow what matters
 
 - **Bandcamp (experimental, opt-in):** follow an artist's public music catalogue by pasting or sharing an artist, album or track URL. The follow action normalizes the source to the artist's `/music` page; sharing as a post or story preserves the original link. Instance administrators may enable `BANDCAMP_AUTHORIZED_ACCESS=1` only with authorization to retrieve Bandcamp pages. No Bandcamp account or external RSS service is required. Catalogue availability and publication dates depend on the public metadata.
 
-- Use **+ → Follow a new feed or search**, scan a URL QR code, share a link from Android or use the bookmarklet. All use the same link recognition flow.
+- Use **+ → Follow a source**, scan a URL QR code, share a link from Android or use the bookmarklet. All use the same link recognition flow.
 - **Menu → My algorithm** configures order, source balancing, diversity and read-post visibility; set individual source/search priorities in Followed. Preferences are saved per account. Mark read/unread explicitly on posts. Default order is chronological. **Favor less active sources** (off by default) optionally gives sources with fewer observed timeline posts in the last seven days a virtual recency bonus of up to 12 hours, without changing publication dates or hiding posts. Counts include read posts and are estimates from the available, bounded feed cache rather than complete publication histories. Existing priority/read groups and source diversity remain in effect.
 - The two header icons independently show or hide feeds and searches, including stories. Both start enabled.
-- Results discovered in one scan of a search form one post with swipeable photos and details; each followed search has a story with its images in sequence. Story previews without usable images show source initials; the full-screen story uses a plain background.
-- **Menu → Followed** contains searchable lists of sources and searches, clickable URLs, name editing, removal, last fetch, estimated next fetch and individual update errors. Use the errors-only filter to troubleshoot. Use + to add new follows.
+- Existing results from a saved search are displayed as historical posts and stories with their cached photos when available. They are no longer refreshed. Story previews without usable images show source initials; the full-screen story uses a plain background.
+- **Menu → Followed** contains searchable lists of sources and any historical saved searches, clickable URLs, name editing, removal and individual update errors. Active feeds show estimated next fetch; retired searches show that collection has stopped. Use + to add new sources.
 - The timeline refreshes while open and renders more cached posts as you scroll. Phone push notifications are not yet implemented.
 - The story viewer requests a screen wake lock on supported browsers (including public profiles). It releases the lock on close or when the page is hidden, and requests it again when visible. Browser or battery restrictions may prevent the lock.
 - Share a story using its Share button in the authenticated viewer; playback pauses while the sharing or chat destination dialog is open.
@@ -59,18 +59,18 @@ Render uses the included Blueprint with a paid persistent disk and generated sec
 
 ## Multiuser edition
 
-ownsfera uses one personal feed with passkey (FIDO2/WebAuthn) sign-up and sign-in. Google/Facebook are no longer standard login options; legacy OAuth is available only for recovering an existing account before adding a passkey. Without a configured public URL and session secret, the app starts in a local, single-user mode. In authenticated mode, user-isolated searches share a sequential scanner. The interface supports English, Italian, French, Spanish, and Portuguese and is mobile responsive.
+ownsfera uses one personal feed with passkey (FIDO2/WebAuthn) sign-up and sign-in. Google/Facebook are no longer standard login options; legacy OAuth is available only for recovering an existing account before adding a passkey. Without a configured public URL and session secret, the app starts in a local, single-user mode. The interface supports English, Italian, French, Spanish, and Portuguese and is mobile responsive.
 
 ## Setup
 
-1. Node.js 22+ (`npm install`, `npx playwright install chromium`).
+1. Node.js 22+ (`npm install`); FFmpeg and FFprobe are required for existing media preparation.
 2. **Local mode (no login):** simply run `npm start`; no `.env`, `PUBLIC_URL` or OAuth credentials are required. The server binds to `127.0.0.1:3000` by default and opens the browser. Existing `the legacy data directory's `state.json`` searches are imported once into the persistent local account when its subscriptions are still empty; the original file is not deleted.
 3. **Authenticated mode (passkeys):** copy `.env.example` to `.env` and set `PUBLIC_URL` and `SESSION_SECRET`. Google/Facebook credentials are only relevant to older account recovery. `npm start` does **not** load `.env` automatically: use `node --env-file=.env --import tsx src/server.ts` or export variables in your shell. For development `npm start` after exporting them.
 4. Set `PUBLIC_URL` to the exact origin users visit. For production, use HTTPS and a reverse proxy (e.g. Caddy) with `HOST=127.0.0.1` if it is on the same host, or a protected Docker network. Configure the OAuth redirect URIs:
    - Google: `${PUBLIC_URL}/auth/google/callback` (configure OAuth web application in Google Cloud Console).
    - Facebook: `${PUBLIC_URL}/auth/facebook/callback` (configure Facebook Login for Web and valid OAuth redirect URI in Meta Developers).
 5. Provide a strong stable `SESSION_SECRET` via a secret manager, not git.
-6. In production point `WATCH_DATA_DIR` to a mounted persistent directory. Never run multiple independent app instances sharing the same JSON files. This is a **single-process** scanner.
+6. In production point `WATCH_DATA_DIR` to a mounted persistent directory. Run a single application instance with the existing HTTP and messaging workers sharing the same persistent data root.
 
 If neither OAuth nor a complete PUBLIC_URL/SESSION_SECRET pair is configured, login is entirely bypassed. Guest access is deliberately localhost-only by default: deploying it publicly without auth would expose everyone’s searches and administrative actions. For mobile/remote use, configure passkeys and HTTPS. An explicit `OWNSFERA_ALLOW_GUEST_REMOTE=1` override exists solely for a trusted private network (e.g. behind Tailscale). The app only enables configured identity providers otherwise. Accounts are identified by their provider-specific stable subject; different Google and Facebook identities are **not linked** automatically.
 
@@ -101,23 +101,11 @@ ${WATCH_DATA_DIR:-<legacy-data-directory>}/
   shared/passkeys.json                       # WebAuthn credential IDs, public keys and counters
 ```
 
-## Server-only scan configuration
+## Historical saved searches
 
-The scheduler runs automatically, with no end-user pause button or interval controls. Configure these environment variables on the server:
+Automated marketplace collection and new search subscriptions are retired. Saved search subscriptions, stored settings, listing and photo caches, and the original source URLs remain available. No server-side scraper browser is installed or launched, no new marketplace photos are downloaded, and historical cached images are not automatically evicted. Legacy `SCAN_*` environment variables no longer affect application startup; the new-watch, manual-scan and cache-clear endpoints return HTTP 410.
 
-```dotenv
-SCAN_PAUSED=false             # true disables all background scans (requires server restart)
-SCAN_INTERVAL_SECONDS=180    # delay after a full scan cycle
-SCAN_DELAY_SECONDS=5         # delay between successive URL fetches
-```
-
-Changes require restarting the server. Users still have their own **display names** and feed filters. Identical searches are merged into one scan using a canonical catalog URL: known volatile parameters (`time`, `search_id`, `page`), known tracking parameters, parameter key order and known multi-select filter order do not produce new fetches. Unknown repeated values retain their original order. A `/brand/<id>-<slug>` link and the equivalent catalog brand filter share the same scan. Each user keeps the URL they originally added for the external-link button. Existing shared URLs are merged in memory and saved without discarding the historical images/listings when the process boots.
-
-Canonicalization retains new and unknown filters by default, excluding only explicitly known tracking/navigation parameters and empty values, and forces newest-first ordering. The original subscription URL remains unchanged. If a previously discarded filter changes the canonical scan key, a fresh cache is created for the corrected search; the old cache is retained separately to avoid mixing potentially different results.
-
-Manual scan/cache-clearing routes are unavailable. A newly followed uninitialized or stale shared search receives a priority request; existing cached results are reused. The sequential worker saves catalog results before optional metadata and image enrichment, preserving scan batches and notifications. Followed searches show the first-scan/cooldown status and estimated retry time.
-
-
+Historical URL canonicalization remains in memory when reading existing data so that previously equivalent filters continue to resolve to their stored results. Normal startup does not rewrite saved search settings or delete stored results. Legacy imports remain supported.
 
 Existing legacy single-user data at `the legacy data directory's `state.json`` is **not auto-imported into an arbitrary account**. Back it up and explicitly migrate it to the correct user if necessary.
 
@@ -125,17 +113,11 @@ Existing legacy single-user data at `the legacy data directory's `state.json`` i
 
 - OAuth requires provider credentials, configured callback URLs, and HTTPS in production; third-party provider approval may be needed for general public availability.
 - Facebook account information and IDs are validated server-side; only name and derived opaque ID are kept.
-- JSON files + memory are intended for a single Node process. For multiple replicas/large scale, move users and subscriptions to SQLite/Postgres and use a distributed scan lock/queue.
-- The compatibility cache-refetch endpoint preserves shared data. For accurate large-scale isolation, use per-user notification event history in a database.
+- The local SQLite and media architecture currently supports one deployment instance.
 
-## Cross-country scan grouping (IT + FR)
+## Historical cross-country search grouping
 
-
-The scheduler is strictly sequential and only scans unique canonical URLs. All other country hosts remain separate until independently verified. Do not mix in new countries merely because cross-border shipping exists.
-
-**Migration:** on the next startup, `loadShared()` recalculates canonical URLs and merges existing IT/FR watches, preserving the union of seen IDs, latest listings, and cached image paths. Back up `shared/searches.json` before the first upgrade. No per-user subscription or custom display name is rewritten. Historical records remain bounded by the existing cache limits.
-
-**Trade-off:** if country-specific search results differ (shipping, localization, availability), a shared IT scan can omit FR-only listings. To undo the grouping, remove the IT/FR alias in `src/urls.ts`; for full restoration of separate historical caches, restore a pre-migration backup of `shared/searches.json`.
+The existing IT/FR canonical URL mapping is retained solely to look up historical results. Other country hosts and original subscription URLs are unchanged. No new scans or cross-country cache migration are scheduled.
 
 ## Authentication fallback
 
@@ -169,12 +151,12 @@ The application is not deployed merely by publishing the source to GitHub.
 
 ## Railway deployment (Docker + persistent volume)
 
-The repository includes a `Dockerfile` based on the official Playwright image matching the pinned `playwright@1.58.0` package. This includes Chromium and required OS libraries; **do not install Chromium at application startup**. Railway should use the Dockerfile builder.
+The repository includes a `Dockerfile` based on the official Node.js 22 Debian slim image, with FFmpeg, FFprobe, CA certificates and privilege-dropping utilities. Railway should use the Dockerfile builder; the entrypoint runs the application as the non-root `node` user. On upgrade, keep the same mounted `/data` volume; the entrypoint repairs ownership if needed without changing file contents.
 
 1. In Railway, add a **persistent volume** to the ownsfera service with mount path **`/data`**. The app automatically uses `RAILWAY_VOLUME_MOUNT_PATH` when `WATCH_DATA_DIR` is absent. Alternatively set `WATCH_DATA_DIR=/data` explicitly. Make sure both paths match exactly.
 2. Set `PUBLIC_URL=https://YOUR-DOMAIN` and `SESSION_SECRET` for passkey authentication. Legacy OAuth credentials are only needed for existing-account recovery. Do not enable public guest access.
 3. Set public networking / target port to match the actual `PORT` environment variable. The app binds to `0.0.0.0` automatically on Railway.
-4. Deploy a **single replica**, because the scanner uses in-memory state and JSON files. Keep the data and the image cache on the mounted volume.
+4. Deploy a **single replica** because the application uses local SQLite and media storage. Keep the data and the image cache on the mounted volume.
 5. Check the startup log: `Data: /data` (or your chosen mount). If it still shows `the legacy default data directory`, the volume was not configured correctly.
 
 **Important:** Files written to the old ephemeral path `the legacy default data directory` are not copied automatically to the volume. If a previous deployment's filesystem is gone, these files may not be recoverable. Switching between guest mode and Google OAuth also changes the identity and does not migrate guest searches into the Google account.
@@ -212,7 +194,7 @@ One responsive ad placement is appended to the standalone public post/story page
 
 ### Backend performance controls
 
-Defaults for the 500 MB Railway volume and 1 GB RAM instance: `IMAGE_CACHE_MB=150` (evictable listing thumbnails only), `RSS_CACHE_MB=64` (estimated memory budget, max 1000 sources, 30 min idle eviction), `RSS_CONCURRENCY=4`, `SHARP_JOBS=1`, `SHARP_THREADS=1`, `MEDIA_UPLOAD_CONCURRENCY=2`. RSS freshness remains unchanged. Queues are bounded; overload can require retrying. Social image uploads now accept at most 40 megapixels. Existing social media is not evicted. The global volume may still fill with user media; monitor capacity separately. Runtime logs prefixed PERF include Node memory, Linux Chromium summed RSS (shared pages may be counted twice), cgroup memory where available, event loop delay and cache/queue counters every minute. RSS cache bytes are an estimate, not a heap measurement.
+Defaults for the 500 MB Railway volume and 1 GB RAM instance: `RSS_CACHE_MB=64` (estimated memory budget, max 1000 sources, 30 min idle eviction), `RSS_CONCURRENCY=4`, `SHARP_JOBS=1`, `SHARP_THREADS=1`, `MEDIA_UPLOAD_CONCURRENCY=2`. RSS freshness remains unchanged. Queues are bounded; overload can require retrying. Social image uploads now accept at most 40 megapixels. Existing social media is not evicted. The global volume may still fill with user media; monitor capacity separately. Runtime logs prefixed PERF include Node memory, cgroup memory where available, event loop delay and cache/queue counters every minute. Historical listing images remain read-only; their inventory is reported separately from active media. RSS cache bytes are an estimate, not a heap measurement.
 
 
 ## ownsfera rebranding (2026-12-01)
