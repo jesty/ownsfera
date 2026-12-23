@@ -90,7 +90,13 @@ test('tutorial animations pause and resume on stage activation without restartin
 test('mobile install invitation is shared without prompting installed apps',async()=>{const script=await readFile(new URL('../web/install-app.js',import.meta.url),'utf8');for(const file of ['social.html']){const html=await readFile(new URL('../web/'+file,import.meta.url),'utf8');assert.match(html,/src="\/install-app.js"/);}assert.ok(!(await home()).includes('src="/install-app.js"'));assert.match(script,/beforeinstallprompt/);assert.match(script,/appinstalled/);assert.match(script,/display-mode: standalone/);assert.match(script,/navigator.standalone===true/);assert.match(script,/7\*86400000/);});
 
 test('Help omits direct follow and legacy recovery action links',async()=>{const html=await help();for(const link of ['/social/follow','/auth/recover','/auth/google','/auth/facebook'])assert.ok(!html.includes('href="'+link+'"'));});
-test('Vinted brand icon appears in public website and Help',async()=>{for(const html of [await publicHome(),await help()])assert.ok(html.includes('aria-label="Vinted logo"'));});
+test('marketplace integration is no longer advertised in public or instance Help',async()=>{
+ for(const html of [await publicHome(),await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')]){
+  assert.doesNotMatch(html,/aria-label="Vinted logo"/);
+  assert.doesNotMatch(html,/Open Vinted, search for what you want/);
+ }
+ for(const html of [await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')])assert.match(html,/Existing saved searches and cached results are retained/);
+});
 test('public pages and Hetzner setup use the canonical repository and contribution links',async()=>{
  for(const path of ['../site/index.html','../site/help.html','../web/help.html','../web/home.html','../deploy/hetzner/cloud-init.yaml']){const html=await readFile(new URL(path,import.meta.url),'utf8');assert.doesNotMatch(html,new RegExp('jesty(?:/|%2F|[.]github[.]io/)VintedWatch','i'))}
  const landing=await readFile(new URL('../site/index.html',import.meta.url),'utf8');assert.ok(landing.includes('id="contribute"'));assert.ok(landing.includes('href="https://github.com/jesty/ownsfera"'));assert.ok(landing.includes('href="https://github.com/jesty/ownsfera/issues"'));

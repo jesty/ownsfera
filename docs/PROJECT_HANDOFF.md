@@ -496,4 +496,4 @@ Family & Profiles uses accessible compact pencil and switch-arrow icons. Opening
 
 ## Retired marketplace collection
 
-New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained.
+New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained. The supervisor starts only HTTP and messaging workers. Legacy scraper-only deployments stay idle; no scanner polling, queue consumption or new demo marketplace subscriptions are performed. The state/feed API keeps displaying saved search results. The video resources and links are unchanged and will be revisited separately.

@@ -211,4 +211,4 @@ Family and Profiles collapses the creation forms and edits the display name and 
 
 ## Retired marketplace collection
 
-New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained.
+New marketplace subscriptions and automated collection are disabled. Existing subscriptions, cached results and database schema are retained. HTTP and messaging are the active supervisor processes; the legacy scraper role is idle for deployment compatibility. HTTP reads existing saved watches and returns a stopped scan status rather than polling the retired worker.

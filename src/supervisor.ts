@@ -12,14 +12,14 @@ if(process.env.RENDER_EXTERNAL_URL||process.env.RAILWAY_PUBLIC_DOMAIN||process.e
 }
 const role=process.env.SERVICE_ROLE||'all';
 if(!['all','web','scraper','messaging'].includes(role))throw Error('SERVICE_ROLE must be all, web, scraper or messaging');
-type Role='web'|'scraper'|'messaging';
+type Role='web'|'messaging';
 const children=new Map<Role,ChildProcess>(),restarts=new Map<Role,ReturnType<typeof setTimeout>>();
 let stopping=false,exitCode=0;
 const group=process.platform!=='win32';
 function signal(child:ChildProcess,sig:NodeJS.Signals){if(!child.pid)return;try{if(group)process.kill(-child.pid,sig);else child.kill(sig)}catch{}}
 function start(kind:Role,delay=1000){
  if(stopping)return;
- const entry=fileURLToPath(new URL(kind==='web'?'./server.ts':kind==='messaging'?'./messaging-worker.ts':'./scraper-worker.ts',import.meta.url));
+ const entry=fileURLToPath(new URL(kind==='web'?'./server.ts':'./messaging-worker.ts',import.meta.url));
  const started=Date.now();
  const env:NodeJS.ProcessEnv={...process.env,SERVICE_ROLE:kind};
  if(kind!=='web')for(const key of ['SESSION_SECRET','SETUP_TOKEN','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','FACEBOOK_APP_ID','FACEBOOK_APP_SECRET','RAILWAY_TOKEN','GITHUB_TOKEN'])delete env[key];
@@ -28,7 +28,7 @@ function start(kind:Role,delay=1000){
  console.info('Supervisor started '+kind+' pid='+child.pid);
  child.once('error',e=>console.error('Supervisor '+kind+' spawn error',e));
  child.once('exit',(code,sig)=>{
-  // Kill remaining descendants (including Chromium) before starting a replacement.
+  // Kill any remaining descendants before starting a replacement.
   signal(child,'SIGKILL');children.delete(kind);
   console.warn('Supervisor '+kind+' exited code='+code+' signal='+sig);
   if(stopping){if(!children.size)process.exit(exitCode);return}
