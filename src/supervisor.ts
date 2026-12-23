@@ -46,6 +46,6 @@ function shutdown(code=0){
 }
 process.once('SIGINT',()=>shutdown());process.once('SIGTERM',()=>shutdown());
 if(role==='all'||role==='web')start('web');
-if((role==='all'||role==='scraper')&&process.env.SCAN_PAUSED!=='true')start('scraper');
+// Marketplace collection is retired; never start the scanner.
 if(role==='all'||role==='messaging')start('messaging');
-if(role==='scraper'&&process.env.SCAN_PAUSED==='true'){console.info('Scraper disabled by SCAN_PAUSED');setInterval(()=>{},60000)}
+if(role==='scraper'){console.info('Marketplace collection disabled');setInterval(()=>{},60000)}
