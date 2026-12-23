@@ -1,6 +1,6 @@
 # Install ownsfera from its Docker image
 
-ownsfera's GitHub Actions workflow publishes OCI/Docker images to **GitHub Container Registry (GHCR)**. The application provides one feed for following sources and Vinted searches and publishing personal posts.
+ownsfera's GitHub Actions workflow publishes OCI/Docker images to **GitHub Container Registry (GHCR)**. The application provides one feed for following sources and publishing personal posts.
 
 **Image:** `ghcr.io/jesty/ownsfera`
 
