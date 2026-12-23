@@ -2,7 +2,7 @@ import {demoSystemSearchUrls} from './demo-presets.js';
 import {demoActive} from './demo.js';
 import {scanTiming,delayBetween,scanDomain} from './scan-settings.js';
 import {randomUUID} from 'node:crypto';
-import {VintedBrowser} from './scraper.js';
+import {RetiredMarketplaceBrowser} from './scraper.js';
 import {MarketplaceBackoff} from './modules/searches/marketplace-backoff.js';
 import {eligibleSearches,nextScanTime} from './modules/searches/scan-scheduling.js';
 import {executeScheduledSearch,scanIdentity} from './modules/searches/scan-execution.js';
@@ -14,7 +14,7 @@ import {openStorage,metadata,waitForWebStorage} from './sqlite-store.js';
 import {acquireLease,releaseLease,takeRequests,acknowledgeRequest,commitScan,setStatus,readScanCooldown,writeScanCooldown} from './scan-queue.js';
 import {startPerformanceMonitor} from './performance.js';
 import type {Watch} from './model.js';
-const owner=randomUUID(),browser=new VintedBrowser();
+const owner=randomUUID(),browser=new RetiredMarketplaceBrowser();
 let stopped=false,scanning=false,currentUrl:string|null=null,nextCheck:string|null=null,message='Worker ready',started=0,held=false;
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 async function fileExists(path:string){const m=/^\/api\/images\/([a-f0-9]{64})$/.exec(path);return !!m&&!!await readCachedImage(m[1])}
@@ -38,7 +38,7 @@ async function main(){
  const pace=async(url:string)=>{while(!stopped&&lastUrl){const remaining=lastFinished+delayBetween(lastUrl,url,scanTiming())-Date.now();if(remaining<=0)break;await sleep(Math.min(remaining,1000))}};
  const finished=(url:string)=>{lastUrl=url;lastFinished=Date.now()};
  try{while(!stopped){
-  if(process.env.SCAN_PAUSED==='true'){await sleep(2000);continue}
+  if(true){await sleep(2000);continue}
   if(!held){held=acquireLease(owner);if(!held){await sleep(2000);continue}}
   const active=await subscriptions(),requests=takeRequests();
   const due=completed+scanTiming().intervalSeconds*1000;
@@ -66,8 +66,8 @@ async function main(){
       publicationTime:(req,target)=>browser.publicationTime(req,target),cacheImage,
       screenshot:(req,id)=>browser.screenshotImage(req,id),cacheScreenshot:cacheScreenshotImage
      }),
-     log:event=>console.info('Vinted scan',JSON.stringify(event)),now:Date.now
-    },backoff,(domain,status,state)=>console.warn('Vinted cooldown',JSON.stringify({domain,status,failures:state.failures,retryAt:new Date(state.retryAt).toISOString()})));
+     log:event=>console.info('Legacy marketplace scan',JSON.stringify(event)),now:Date.now
+    },backoff,(domain,status,state)=>console.warn('Legacy marketplace cooldown',JSON.stringify({domain,status,failures:state.failures,retryAt:new Date(state.retryAt).toISOString()})));
     blocked=!!outcome.blocked;
     message=blocked?'Marketplace temporarily unavailable':outcome.ok?watch.name+': '+outcome.listings+' listings':'Error: '+watch.name;
    }finally{if(!lastUrl||lastFinished<started)finished(url);currentUrl=null;started=0;publish()}
