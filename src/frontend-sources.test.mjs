@@ -31,17 +31,17 @@ test('followed list renders failures, priorities, notification states and empty 
  }finally{for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 });
 
-test('followed Vinted rows explain first scan and active cooldown, retaining existing fetch errors',()=>{
+test('saved search rows show collection stopped and preserve historical errors',()=>{
  const now=Date.parse('2026-12-19T10:00:00Z');
  const watches=[{id:'a',name:'Pending',url:'https://www.vinted.it/catalog',initialized:false,estimatedNextFetchMinutes:2},{id:'b',name:'Blocked',url:'https://www.vinted.it/catalog',initialized:true,error:'HTTP 403',retryAt:now+300000,estimatedNextFetchMinutes:5},{id:'c',name:'Ready',url:'https://www.vinted.de/catalog',initialized:true,retryAt:now-1,estimatedNextFetchMinutes:null}];
  const old=new Map(['window','location'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  Object.defineProperty(globalThis,'window',{configurable:true,value:{}});
  Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:'https://instance.example'}});
  try{
-  const rows=searchRows(watches,[],{},[],now);
-  assert.equal(rows[0].status,'Waiting for first scan');assert.equal(rows[1].status,'Marketplace cooldown');assert.equal(rows[2].status,undefined);
-  assert.equal(rows[1].error,'HTTP 403');assert.ok(rows[1].next);
+  const rows=searchRows(watches,[],{});
+  assert.ok(rows.every(row=>row.status==='Collection stopped'&&row.next===undefined&&row.notify===undefined));
+  assert.equal(rows[1].error,'HTTP 403');
   const html=renderToString(React.createElement(FollowedList,{heading:'Followed searches',searchLabel:'Search',empty:'Nothing followed',working:false,rows,onEdit:()=>{},onRemove:()=>{},onPriority:()=>{}}));
-  assert.match(html,/Waiting for first scan/);assert.match(html,/Marketplace cooldown/);assert.match(html,/HTTP 403/);
+  assert.match(html,/Collection stopped/);assert.doesNotMatch(html,/Waiting for first scan|Marketplace cooldown/);assert.match(html,/HTTP 403/);
  }finally{for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 });

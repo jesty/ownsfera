@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer} from 'node:net';
@@ -82,4 +82,22 @@ test('supervisor never launches the scanner; existing search history stays reada
  }catch(e){throw Error(String(e)+'\n'+output.slice(-8000))}finally{
  child.kill('SIGTERM');await Promise.race([new Promise<void>(r=>child.once('exit',()=>r())),sleep(12000)]);if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await rm(root,{recursive:true,force:true});
  }
+});
+
+test('legacy scanner entry points are idle and stop cleanly without touching storage',{timeout:30000},async()=>{
+ const root=await mkdtemp(join(tmpdir(),'sw-retired-'));
+ try{
+  for(const entry of ['src/scraper-worker.ts','src/supervisor.ts']){
+   const child=spawn(process.execPath,['--import','tsx',entry],{env:{...process.env,SERVICE_ROLE:'scraper',WATCH_DATA_DIR:root,SCAN_PAUSED:'false'},stdio:['ignore','pipe','pipe']});
+   let output='';child.stdout.on('data',x=>output+=x);child.stderr.on('data',x=>output+=x);
+   const done=new Promise<number|null>(resolve=>child.once('exit',code=>resolve(code)));
+   try{
+    await until(()=>output.includes('Marketplace collection disabled')?true:undefined,5000);
+    assert.deepEqual(await readdir(root),[]);
+    assert.doesNotMatch(output,/Supervisor started|Scraper worker ready/);
+    child.kill('SIGTERM');
+    assert.equal(await done,0);
+   }finally{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await done}
+  }
+ }finally{await rm(root,{recursive:true,force:true})}
 });

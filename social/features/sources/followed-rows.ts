@@ -12,6 +12,6 @@ export function sourceRows(sources:Source[],feeds:Feed[],priorities:Record<strin
  }
  return {ownRows,otherRows};
 }
-export function searchRows(watches:FollowedWatch[],feeds:Feed[],priorities:Record<string,Priority>,notifications?:string[],now=Date.now()):FollowedRow[]{
- return watches.map(w=>({id:w.id,notify:notifications?.includes('watch:'+w.id),name:w.name,url:w.url,last:w.lastChecked,next:typeof w.estimatedNextFetchMinutes==='number'?date(new Date(now+w.estimatedNextFetchMinutes*60000).toISOString()):undefined,status:w.retryAt&&w.retryAt>now?t('Marketplace cooldown'):w.initialized===false?t('Waiting for first scan'):undefined,error:w.error,priority:priorities[feeds.find(f=>f.watchId===w.id)?.slug||'']||'normal'}));
+export function searchRows(watches:FollowedWatch[],feeds:Feed[],priorities:Record<string,Priority>):FollowedRow[]{
+ return watches.map(w=>({id:w.id,name:w.name,url:w.url,last:w.lastChecked,status:t('Collection stopped'),error:w.error,priority:priorities[feeds.find(f=>f.watchId===w.id)?.slug||'']||'normal'}));
 }

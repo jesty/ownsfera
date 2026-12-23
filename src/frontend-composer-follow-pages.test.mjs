@@ -38,6 +38,7 @@ test('follow screen preserves ambiguous choices, candidate selection and busy gu
  const choice={url:'https://example.org/',note:'note',reason:'uncertain'};
  const props={url:choice.url,sourceName:'Name',candidates:[{url:'https://example.org/rss',name:'Feed'}],sharedChoice:choice,working:false,...setters('setUrl,setSourceName,setCandidates,setSharedChoice,nav'),createPost:(...args)=>events.push(['createPost',...args]),followLink:async(...a)=>events.push(['follow',...a]),doAction:async f=>{await f()}};
  const r=await mount(h(FollowPage,props));
+ assert.match(JSON.stringify(r.toJSON()),/Source URL/);assert.doesNotMatch(JSON.stringify(r.toJSON()),/Feed or search URL|Vinted/);
  await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.equal(JSON.parse(requests[0][1].body).name,'Name');
  await act(async()=>r.root.findAllByType('input')[0].props.onChange({target:{value:'https://other.example/'}}));
  await act(async()=>r.root.findAllByType('input')[1].props.onChange({target:{value:'Other'}}));

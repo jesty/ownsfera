@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {act,create} from 'react-test-renderer';
 import {AdSensePlatformSettings,AdvertisingSettings} from '../social/features/advertising/settings.tsx';
+import SystemHealth from '../social/system-health.tsx';
+import {defaultImageQuality} from '../src/shared/image-quality.ts';
 import {FederationKeySettings} from '../social/features/federation/key-settings.tsx';
 const h=React.createElement;
 async function fixture(fn){
@@ -60,3 +62,20 @@ test('federation settings distinguish personal and administrator rotation and er
  win.confirm=()=>false;const count=calls.length;await click(admin.root.findByType('button'));assert.equal(calls.length,count);
  win.confirm=()=>true;respond(()=>{throw Error('Forbidden')});await click(admin.root.findByType('button'));assert.match(markup(admin),/Forbidden/);
 }));
+
+test('system health displays saved searches, not obsolete scanner controls',async()=>{
+ const old=Object.getOwnPropertyDescriptor(globalThis,'document');
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{hidden:false,addEventListener(){},removeEventListener(){}}});
+ try{
+  await fixture(async({mount,calls,respond})=>{
+   respond(url=>url==='/api/admin/image-quality'?defaultImageQuality:{
+    sampledAt:'2026-12-23T12:00:00Z',uptimeSeconds:60,cpuUsageMicroseconds:null,cpuQuota:null,containerMemoryBytes:null,containerMemoryLimitBytes:null,webRssBytes:1048576,diskTotalBytes:1048576,diskAvailableBytes:1048576,databaseBytes:1024,profiles:1,sources:2,publications:3,searches:4,rssCache:{estimatedBytes:0,budget:1048576},imageCache:{},queues:{},security:{nonRoot:true}
+   });
+   const r=await mount(h(SystemHealth,{t:s=>s}));
+   assert.match(markup(r),/Saved searches/);assert.match(markup(r),/Non-root web process/);
+   assert.doesNotMatch(markup(r),/Scraping settings|Scraper and security|Manual scraping/);
+   assert.ok(calls.some(x=>x.url==='/api/admin/health'));assert.ok(calls.some(x=>x.url==='/api/admin/image-quality'));
+   assert.ok(!calls.some(x=>x.url==='/api/admin/scraping'));
+  });
+ }finally{if(old)Object.defineProperty(globalThis,'document',old);else Reflect.deleteProperty(globalThis,'document')}
+});

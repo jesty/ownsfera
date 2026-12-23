@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
+import {CreatePicker} from '../social/app/create-picker.tsx';
 import {Img} from '../social/components/image.tsx';
 import {AdvBadge,AiBadge,AgeBadge,AdvMedia} from '../social/components/disclosure-badges.tsx';
 import {ShareButton,ShareDialog} from '../social/features/sharing/share-dialog.tsx';
@@ -23,4 +24,11 @@ test('sharing controls and story strip retain accessible labels',()=>withBrowser
  assert.match(render(StoryStrip,{feeds:[feed],onStory(){},onFeed(){}}),/Stories of Example/);
  assert.match(render(PublicStories,{feed}),/Stories of Example/);
  assert.equal(render(StoryScreen,{feeds:[],feedStart:0,close(){},markSeen(){},openFeed(){},openPublication(){},commentsOpen:false,renderComments(){},renderMenu(){}}),'');
+}));
+
+test('create menu follows sources without advertising marketplace searches',()=>withBrowser(()=>{
+ const html=render(CreatePicker,{dialogRef:{current:null},close(){},startPost(){},follow(){},scan(){}});
+ assert.match(html,/Follow a source/);assert.match(html,/Enter a feed or website URL/);
+ assert.doesNotMatch(html,/Vinted|Follow a new feed or search/);
+ assert.match(html,/Scan QR code/);
 }));

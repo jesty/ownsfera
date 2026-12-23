@@ -29,7 +29,7 @@ import {rm as removeDemoFolder} from 'node:fs/promises';
 import {enableNewPushSource,pollPush} from './web-push.js';
 import {pushSourceFeeds} from './social.js';
 import {imageQuality,saveImageQuality} from './image-quality.js';
-import {scanTiming,saveScanTiming} from './scan-settings.js';
+import {scanTiming} from './scan-settings.js';
 import {RateLimiter,setupTokenValid,authRequestAllowed} from './security.js';
 import {openStorage,hasSocial,socialIds} from './sqlite-store.js';
 import {migrateJson} from './migrate-json.js';
@@ -310,9 +310,7 @@ async function main(){ensureAuthConfig();
   }
   if(url.pathname==='/api/admin/scraping'){
    if(!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
-   if(req.method==='GET'){json(res,200,scanTiming());return}
-   if(req.method==='PUT'){if(!correctOrigin(req)||!consumeSensitiveAction(principal!.id,principal!.sessionId)){json(res,403,{error:'Confirm this operation with your passkey first'});return}try{json(res,200,saveScanTiming(await body(req)))}catch(e){json(res,400,{error:(e as Error).message})}return}
-   json(res,405,{error:'Method not allowed'});return;
+   json(res,410,{error:'Marketplace collection is disabled'});return;
   }
   if(url.pathname==='/api/admin/health'||url.pathname==='/admin/health'){
    if(!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}

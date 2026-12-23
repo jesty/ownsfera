@@ -7,7 +7,7 @@ type Props={url:string;setUrl:(v:string)=>void;sourceName:string;setSourceName:(
 export function FollowPage({url,setUrl,sourceName,setSourceName,candidates,setCandidates,sharedChoice,setSharedChoice,working,followLink,doAction,nav,createPost}:Props){
  return <form className="sw-form sw-card" onSubmit={e=>{e.preventDefault();if(!working){if(candidates.length===1){void doAction(async()=>{await api('sources','POST',{url:candidates[0].url,name:sourceName||candidates[0].name});setUrl('');setSourceName('');setCandidates([]);setSharedChoice(null);nav('/social')})}else if(!candidates.length)void followLink(url,sharedChoice?.url===url?sharedChoice.note:'',sourceName)}}}>
      <p className="sw-supported-intro">{t('Paste a feed, website or profile URL. ownsfera will choose the right action.')}</p>
-     <label>{t('Feed or search URL')}<input type="text" inputMode="url" required value={url} onChange={e=>{setUrl(e.target.value);setCandidates([]);setSharedChoice(null)}} placeholder="https://example.com"/></label>
+     <label>{t('Source URL')}<input type="text" inputMode="url" required value={url} onChange={e=>{setUrl(e.target.value);setCandidates([]);setSharedChoice(null)}} placeholder="https://example.com"/></label>
      <p className="sw-hint">{t('Examples: Substack, Bluesky, Mastodon, YouTube, PeerTube, Spotify or Apple Podcasts show links, podcast RSS, or a website. Amazon Music podcasts need their original public RSS.')}</p>
      <label>{t('Display name (optional)')}<input value={sourceName} onChange={e=>setSourceName(e.target.value)} maxLength={100}/></label>
      <button className="sw-primary" disabled={working||candidates.length>1}>{working?t('Following…'):t('Follow')}</button>
