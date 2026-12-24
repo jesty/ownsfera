@@ -6,7 +6,7 @@ This is a guided setup using the existing Dockerfile, not a published one-click 
 
 1. Open [Northflank](https://app.northflank.com/), create a project, connect GitHub and select `jesty/ownsfera` (or your fork).
 2. Create a **Combined service**, using branch `main`, Dockerfile build, path `/Dockerfile` and repository root as the build context. Keep the default Docker entrypoint and command; do not override the supervisor.
-3. Choose one replica, disable horizontal autoscaling and scale-to-zero. Start with about 1 vCPU and 2 GB RAM, adjusting for Chromium, media processing and observed load. These are recommendations, not guaranteed capacity.
+3. Choose one replica, disable horizontal autoscaling and scale-to-zero. Start with about 1 vCPU and 2 GB RAM, adjusting for media processing and observed load. These are recommendations, not guaranteed capacity.
 4. Expose port 8080 as public HTTP. Northflank provides an HTTPS endpoint; choose your final domain before enrolling passkeys.
 5. Attach a dedicated persistent volume at **/data** (start with 5 GB if available). Use the same volume on every redeploy. Keep the existing service stopped until storage and variables are configured; if it started without them, do not register or upload anything until the corrected deployment is healthy.
 6. Set the following runtime variables, then deploy the service.
@@ -21,19 +21,18 @@ This is a guided setup using the existing Dockerfile, not a published one-click 
 | `PUBLIC_URL` | Exact assigned HTTPS origin, without a trailing slash |
 | `SESSION_SECRET` | Unique stable random secret of at least 32 characters |
 | `SETUP_TOKEN` | A different random secret of at least 32 characters |
-| `CHROMIUM_SANDBOX` | `true` |
 
 Generate each secret independently with `openssl rand -hex 32`. Store both in Northflank's private runtime secrets, never in Git. Do not reuse the production Railway secrets. Keep `DEMO_MODE` unset or false. Do not enable remote guest access.
 
-Use an HTTP readiness check on port 8080 at `/` if desired. An HTTP success alone does not prove that the scraper or messaging worker is healthy.
+Use an HTTP readiness check on port 8080 at `/` if desired. An HTTP success alone does not prove that the messaging worker is healthy.
 
 ## Verify the installation and persistence
 
 - Open the assigned HTTPS URL, create the first administrator using the private setup token, then sign out and back in with the enrolled passkey.
-- Follow an RSS source and a Vinted search, publish a small post with an image, and check its public feed. Verify messaging worker startup in the logs.
+- Follow an RSS source, publish a small post with an image, and check its public feed. Verify messaging worker startup in the logs.
 - Confirm that `/data` is the attached volume and writable by the non-root application process. Do not bypass the entrypoint or grant privileged execution.
 - Redeploy the **same service with the same volume and hostname**. Verify that sign-in, sources, publication and image still work.
-- Check Chromium startup, successful scans, RAM, CPU and disk use. If sandbox startup fails, investigate platform restrictions before enabling scraping. Do not silently disable the sandbox. Never use privileged mode as a workaround.
+- Check HTTP and messaging startup, RAM, CPU and disk use. Verify access to the existing persistent volume after an upgrade. Never use privileged mode as a workaround.
 
 ## Updates and backups
 

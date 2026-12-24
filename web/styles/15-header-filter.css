@@ -1,4 +1,2 @@
-/* Separate timeline filter toggles without changing toolbar spacing. */
-.sw-globalbar .sw-header-filters{position:relative}
-
-.sw-globalbar .sw-header-filters::after{content:"";position:absolute;inset-inline-end:-6px;top:7px;bottom:7px;width:1px;background:#ffffff65;pointer-events:none}
+/* Keep the action group aligned to the end even without a home-page back button. */
+.sw-globalbar .sw-topactions{margin-inline-start:auto}

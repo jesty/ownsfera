@@ -23,7 +23,7 @@ test('shared Bluesky or Substack URL is extracted from Android share text',()=>{
  assert.equal(getSharedVintedSearch(bluesky),null);
  assert.equal(getSharedWebLink(new URLSearchParams({url:'https://writer.substack.com/p/hello'})),'https://writer.substack.com/p/hello');
 });
-test('Vinted links are never routed to social, even unsupported item URLs',()=>{
+test('legacy marketplace host recognition remains available for compatibility',()=>{
  assert.equal(isVintedLink('https://www.vinted.it/catalog?search_text=coat'),true);
  assert.equal(isVintedLink('https://www.vinted.it/items/12345'),true);
  assert.equal(isVintedLink('https://vinted.it.evil.example/catalog'),false);
@@ -47,13 +47,13 @@ test('share routing preserves a caption and distinguishes feed URLs from web pag
 
 test('manual paste, QR and Android share use the same classification',()=>{
  for(const [url,kind] of [
-  ['https://www.vinted.it/catalog?search_text=coat','search'],
-  ['https://www.vinted.fr/brand/15357386-graphzero','search'],
-  ['https://www.vinted.it/items/123','unsupported-vinted'],
+  ['https://www.vinted.it/catalog?search_text=coat','web'],
+  ['https://www.vinted.fr/brand/15357386-graphzero','web'],
+  ['https://www.vinted.it/items/123','web'],
   ['https://example.org/feed.xml','web'],
   ['https://example.org/articles/hello','web']
  ]){
-  assert.equal(classifyFollowLink(new URLSearchParams({url}))?.kind,kind);
+  assert.deepEqual(classifyFollowLink(new URLSearchParams({url})),{kind,url});
   assert.deepEqual(classifyFollowLink(new URLSearchParams({url})),classifyFollowLink(new URLSearchParams({text:'Look '+url})));
  }
  assert.equal(classifyFollowLink(new URLSearchParams({url:'javascript:alert(1)'})),null);

@@ -29,7 +29,6 @@ import {useTimeline} from './features/feed/use-timeline';
 import {useNavigation,sectionForPage,messagePeerFromSearch} from './hooks/use-navigation';
 import {useOverlayDismissal} from './hooks/use-overlay-dismissal';
 import {usePushPreferences} from './features/notifications/use-push-preferences';
-import {useFollowedWatches} from './features/sources/use-followed-watches';
 import {useBlacklistEditable} from './features/sources/use-blacklist-editable';
 import {useProfileDraft} from './features/profiles/use-profile-draft';
 import {usePublicationDraft} from './features/publications/use-publication-draft';
@@ -80,8 +79,7 @@ export function App(){
  const [darkMode,setDarkMode]=useTheme();
  const [activeFeed,setActiveFeed]=useState<string|null>(feedFromPath(route()));
  const [viewer,setViewer]=useState<{feeds:Feed[];start:number}|null>(null);
- const [filter,setFilter]=useState<{feed:boolean;auction:boolean}>({feed:true,auction:true});
- const {visibleCount,setVisibleCount,newPosts,setNewPosts,baseline,pageBusy,setPageBusy,pageRequest,scrollingPages,scopeVersion,timelineEnd,refreshTimeline,loadMore}=useTimelineScope(activeFeed,filter,page);
+ const {visibleCount,setVisibleCount,newPosts,setNewPosts,baseline,pageBusy,setPageBusy,pageRequest,scrollingPages,scopeVersion,timelineEnd,refreshTimeline,loadMore}=useTimelineScope(activeFeed,page);
  const [createPicker,setCreatePicker]=useState(false);
  const [sharePost,setSharePost]=useState<SharePost|null>(null);
  const [chatShare,setChatShare]=useState<SharePost|null>(null);
@@ -101,7 +99,6 @@ export function App(){
  const documentInput=useRef<HTMLInputElement|null>(null);
  const {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview}=usePublicationDraft(page,messageInput,setError);
  const {nick,setNick,bio,setBio,homepage,setHomepage,editingProfile,setEditingProfile,profileCommentDraft,setProfileCommentDraft,publicationTab,setPublicationTab,myPublications}=useProfileDraft(state);
- const {followedWatches,reloadWatches}=useFollowedWatches(page,setError);
  const [url,setUrl]=useState(''),[sourceName,setSourceName]=useState('');
  const [candidates,setCandidates]=useState<{url:string;name:string}[]>([]);
  const [sharedChoice,setSharedChoice]=useState<{url:string;note:string;reason:'multiple'|'uncertain'}|null>(null);
@@ -112,7 +109,7 @@ export function App(){
  const nav=useNavigation({setPage,setActiveFeed,setViewer,setMenu,setCreatePicker,setCameraPicker});
  const {openShare,shareOnOwnsfera,startPost,captureMedia,createFromChoice}=publicationCreationActions({draft:{setKind,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink,setFile},nav,setSharePost,setError,setAlreadyFollowingNotice,clearFollowChoice:()=>{setSharedChoice(null);setCandidates([])}});
 
- const {reload,sessionSeen,clearPrivateCache}=useSocialSession({activeFeed,filter,baseline,scrollingPages,setNewPosts,setState,setNotificationUnread,setNick,setBio,setHomepage,setOffline,setError,setLoading,setPushSettings,page,working});
+ const {reload,sessionSeen,clearPrivateCache}=useSocialSession({activeFeed,baseline,scrollingPages,setNewPosts,setState,setNotificationUnread,setNick,setBio,setHomepage,setOffline,setError,setLoading,setPushSettings,page,working});
  usePwaStartup(setError);
 
  const followLink=useFollowLink({page,nav,reload,setCandidates,setSharedChoice,setError,setAlreadyFollowingNotice,setUrl,setWorking,setKind,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setFile,setLink,setSourceName});
@@ -122,7 +119,7 @@ export function App(){
  useNetworkStatus(reload,setOffline);
  const {commentTarget,setCommentTarget,commentCounts,setCommentCounts,reactionButton,commentButton,ownMenu}=usePublicationInteractions({state,setState,setViewer,reload});
  const doAction=mutationAction({working,setWorking,setError,reload});
- const {feeds,stories,timeline,hasMore,loadNext,autoMarkRead}=useTimeline({state,setState,activeFeed,filter,algorithm,page,pageRequest,scrollingPages,scopeVersion,setPageBusy,setVisibleCount,visibleCount,pageBusy,timelineEnd,reload,setError});
+ const {feeds,stories,timeline,hasMore,loadNext,autoMarkRead}=useTimeline({state,setState,activeFeed,algorithm,page,pageRequest,scrollingPages,scopeVersion,setPageBusy,setVisibleCount,visibleCount,pageBusy,timelineEnd,reload,setError});
  const {saveAlgorithm,updateAlgorithm,setPriority}=algorithmActions(algorithm,doAction);
  const switchFeed=(slug:string)=>{nav('/social/f/'+encodeURIComponent(slug))};
  const markSeen=useMarkSeen(sessionSeen,setState,setError);
@@ -132,7 +129,7 @@ export function App(){
  const openMessages=(peer?:string)=>{setMessagePeer(peer);nav('/social/messages')};
  if(section==='messages')return messageStatus?.available?<Messages key={messagePeer||'inbox'} api={api} t={t} profile={new URL('/social/u/'+(window.__VW_ACCOUNT_ID__||'').slice(2)+'/',location.origin).href} revision={messageStatus.revision} initialPeer={messagePeer} close={()=>nav('/social')}/>:<main className="sw-social-main"><button className="sw-secondary" onClick={()=>nav('/social')}>{t('Back')}</button><p>{t(window.__VW_DEMO__||window.__VW_GUEST_MODE__||messageStatus&&!messageStatus.available?'Messaging unavailable':'Loading…')}</p></main>;
  return <div className={'sw-social-shell'+(section==='create'&&kind==='post'?' sw-post-editor-page':'')}>
-  <AppHeader section={section} activeFeed={activeFeed} filter={filter} setFilter={setFilter} nav={nav} menu={menu} setMenu={setMenu} cameraPicker={cameraPicker} setCameraPicker={setCameraPicker} createPicker={createPicker} setCreatePicker={setCreatePicker} remaining={remaining} cameraTrigger={cameraTrigger} createTrigger={createTrigger} messageStatus={messageStatus} openMessages={openMessages} unreadNotifications={(messageStatus?.interactions??notificationUnread??state?.notificationUnread??0)+(messageStatus?.unread||0)} openNotifications={()=>{setNotificationUnread(null);nav('/social/notifications')}} quickCameraInput={quickCameraInput} quickVideoInput={quickVideoInput} captureMedia={captureMedia} cameraMenu={cameraMenu} menuTrigger={menuTrigger} globalMenuRef={globalMenuRef} ownProfiles={ownProfiles} openBookmarks={()=>{nav('/social/bookmarks');void loadBookmarks().catch(e=>setBookmarkError(e.message))}} darkMode={darkMode} setDarkMode={setDarkMode} signOut={async()=>{if(window.confirm(t('Sign out?'))){const response=await fetch('/api/logout',{method:'POST'});if(!response.ok){setError(t('Sign out failed'));return}clearPrivateCache();window.location.href='/'}}}/>
+  <AppHeader section={section} activeFeed={activeFeed} nav={nav} menu={menu} setMenu={setMenu} cameraPicker={cameraPicker} setCameraPicker={setCameraPicker} createPicker={createPicker} setCreatePicker={setCreatePicker} remaining={remaining} cameraTrigger={cameraTrigger} createTrigger={createTrigger} messageStatus={messageStatus} openMessages={openMessages} unreadNotifications={(messageStatus?.interactions??notificationUnread??state?.notificationUnread??0)+(messageStatus?.unread||0)} openNotifications={()=>{setNotificationUnread(null);nav('/social/notifications')}} quickCameraInput={quickCameraInput} quickVideoInput={quickVideoInput} captureMedia={captureMedia} cameraMenu={cameraMenu} menuTrigger={menuTrigger} globalMenuRef={globalMenuRef} ownProfiles={ownProfiles} openBookmarks={()=>{nav('/social/bookmarks');void loadBookmarks().catch(e=>setBookmarkError(e.message))}} darkMode={darkMode} setDarkMode={setDarkMode} signOut={async()=>{if(window.confirm(t('Sign out?'))){const response=await fetch('/api/logout',{method:'POST'});if(!response.ok){setError(t('Sign out failed'));return}clearPrivateCache();window.location.href='/'}}}/>
   <main className={"sw-social-main"+(section==='post'?' sw-post-detail-page':'')}>
   {section==='notifications'&&messageStatus?.available&&<button className="sw-card sw-dm-notice" onClick={()=>openMessages()}><MessageIcon/><span>{t('Messages')}</span><strong>{messageStatus.unread}</strong></button>}
   {section==='notifications'&&<Notifications api={api} t={t} onUnread={setNotificationUnread} openPost={post=>{const path=publicationDetailPath(post);if(path)nav(path)}}/>}
@@ -140,7 +137,7 @@ export function App(){
    {state&&section==='post'&&<PublicationDetail page={page} renderBookmark={postBookmark} profile={state.publicUrl} onCount={(post,count)=>setCommentCounts(old=>({...old,[post]:count}))}/>}
    {bookmarkError&&<p role="alert" className="sw-error">{bookmarkError}<button onClick={()=>setBookmarkError('')}>×</button></p>}
    {section==='bookmarks'&&<BookmarksPage bookmarks={bookmarks} bookmarkBusy={bookmarkBusy} changeBookmark={changeBookmark} feeds={state?.feeds||[]} nav={nav}/>}
-   {state&&section==='timeline'&&<TimelinePage state={state} activeFeed={activeFeed} feeds={feeds} stories={stories} timeline={timeline} filter={filter} algorithm={algorithm} working={working} pushBusy={pushBusy} pushSettings={pushSettings} setPriority={setPriority} changePush={changePush} messagingAvailable={!!messageStatus?.available} openMessages={openMessages} nav={nav} setViewer={setViewer} switchFeed={switchFeed} newPosts={newPosts} refreshTimeline={()=>refreshTimeline(reload)} visibleCount={visibleCount} hasMore={hasMore} timelineEnd={timelineEnd} pageBusy={pageBusy} loadMore={()=>loadMore(timeline.length,loadNext)} readingPaused={!!viewer||!!sharePost||menu||!!commentTarget||publicationMenuOpen} autoMarkRead={autoMarkRead} ownMenu={ownMenu} setPublicationMenuOpen={setPublicationMenuOpen} openShare={openShare} postBookmark={postBookmark} reactionButton={reactionButton} commentButton={commentButton}/>}
+   {state&&section==='timeline'&&<TimelinePage state={state} activeFeed={activeFeed} feeds={feeds} stories={stories} timeline={timeline} algorithm={algorithm} working={working} pushBusy={pushBusy} pushSettings={pushSettings} setPriority={setPriority} changePush={changePush} messagingAvailable={!!messageStatus?.available} openMessages={openMessages} nav={nav} setViewer={setViewer} switchFeed={switchFeed} newPosts={newPosts} refreshTimeline={()=>refreshTimeline(reload)} visibleCount={visibleCount} hasMore={hasMore} timelineEnd={timelineEnd} pageBusy={pageBusy} loadMore={()=>loadMore(timeline.length,loadNext)} readingPaused={!!viewer||!!sharePost||menu||!!commentTarget||publicationMenuOpen} autoMarkRead={autoMarkRead} ownMenu={ownMenu} setPublicationMenuOpen={setPublicationMenuOpen} openShare={openShare} postBookmark={postBookmark} reactionButton={reactionButton} commentButton={commentButton}/>}
    {section==='create'&&alreadyFollowingNotice&&<div className="sw-info-note" role="status"><span>ℹ️</span><p>{t('You already follow this feed. To avoid a duplicate, we opened a new post with the shared link instead.')}</p><button type="button" onClick={()=>setAlreadyFollowingNotice(false)} aria-label={t('Dismiss')}>✕</button></div>}
    {state&&section==='create'&&<ComposerPage draft={{kind,changeKind,file,galleryFiles,ageRating,aiGenerated,adv,adProviderId,storyDesign,setStoryDesign,mediaPreview,setPrimaryFile,setGalleryFiles,previewBusy,preparedFile,setMediaPreview,setPreparedFile,setFile,content,setContent,link,setLink,title,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles}} adProviders={state.adProviders||[]} working={working} submitPost={submitPost} messageInput={messageInput} cameraInput={cameraInput} videoCameraInput={videoCameraInput} libraryInput={libraryInput} documentInput={documentInput} setPhotoToEdit={setPhotoToEdit} setError={setError}/>}
    {state&&section==='follow'&&<FollowPage url={url} setUrl={setUrl} sourceName={sourceName} setSourceName={setSourceName} candidates={candidates} setCandidates={setCandidates} sharedChoice={sharedChoice} setSharedChoice={setSharedChoice} working={working} followLink={followLink} doAction={doAction} nav={nav} createPost={createFromChoice}/>}
@@ -154,7 +151,7 @@ export function App(){
    {section==='blacklist'&&<Blacklist t={t}/>}
    {state&&section==='advertising'&&<>{state.canManageAds&&<AdSensePlatformSettings refresh={reload}/>}<AdvertisingSettings providers={state.adProviders||[]} profileProvider={state.profileAdProviderId} enabled={!!state.adsEnabled} refresh={reload}/></>}
    {state&&section==='algorithm'&&<AlgorithmPage algorithm={algorithm} working={working} nav={nav} updateAlgorithm={updateAlgorithm} saveAlgorithm={saveAlgorithm}/>}
-   {state&&section==='settings'&&<FollowedPage state={state} followedWatches={followedWatches} algorithm={algorithm} pushSettings={pushSettings} working={working} pushBusy={pushBusy} blacklistEditable={blacklistEditable} changePush={changePush} setPriority={setPriority} doAction={doAction} reloadWatches={reloadWatches}/>}
+   {state&&section==='settings'&&<FollowedPage state={state} algorithm={algorithm} pushSettings={pushSettings} working={working} pushBusy={pushBusy} blacklistEditable={blacklistEditable} changePush={changePush} setPriority={setPriority} doAction={doAction}/>}
   </main>
   <PhotoEditingOverlays avatarInput={avatarInput} selectAvatar={selectAvatar} photoToEdit={photoToEdit} avatarSaving={avatarSaving} cancel={()=>setPhotoToEdit(null)} apply={photoApplyAction({photoToEdit,saveAvatar,galleryFiles,setGalleryFiles,setPhotoToEdit,setPrimaryFile,messageInput})}/>
   {showProfileQr&&state&&<ProfileQr url={state.publicUrl} onClose={()=>setShowProfileQr(false)} t={t}/>}

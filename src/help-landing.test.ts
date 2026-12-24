@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const help=()=>readFile(new URL('../web/help.html',import.meta.url),'utf8');
 
-test('Help is task-oriented and preserves both animations',async()=>{const html=await help();for(const id of ['how','social','searches','timeline','manage-followed','publish','shortcuts','account','troubleshooting','self-host']){assert.ok(html.includes('id="'+id+'"'));assert.ok(html.includes('href="#'+id+'"'));}assert.match(html,/class="help-index"/);assert.match(html,/id="feedDemoReplay"/);assert.match(html,/id="storyReplay"/);assert.match(html,/id="bookmarklet"/);assert.match(html,/individual update errors/);assert.match(html,/RSS, Atom and JSON Feed/);assert.match(html,/<details><summary>/);assert.doesNotMatch(html,/Everything in a good place|The idea behind ownsfera|>Auction</);});
+test('Help is task-oriented and preserves the source tutorial',async()=>{const html=await help();for(const id of ['how','social','searches','timeline','manage-followed','publish','shortcuts','account','troubleshooting','self-host']){assert.ok(html.includes('id="'+id+'"'));assert.ok(html.includes('href="#'+id+'"'));}assert.match(html,/class="help-index"/);assert.match(html,/id="feedDemoReplay"/);assert.doesNotMatch(html,/id="storyReplay"/);assert.match(html,/id="bookmarklet"/);assert.match(html,/individual update errors/);assert.match(html,/RSS, Atom and JSON Feed/);assert.match(html,/<details><summary>/);assert.doesNotMatch(html,/Everything in a good place|The idea behind ownsfera|>Auction</);});
 test('public login uses passkeys and retires legacy provider routes',async()=>{
  const server=await readFile(new URL('./server.ts',import.meta.url),'utf8');
  const login=await home();
@@ -67,11 +67,14 @@ test('tutorial carousel synchronizes copy and animation with manual controls',as
  const html=await publicHome();
  assert.match(html,/id="tutorials"/);
  assert.match(html,/data-demo-slide="news"/);
- assert.match(html,/data-demo-slide="search" id="searches" hidden/);
+ assert.doesNotMatch(html,/data-demo-slide="search"/);
+ assert.match(html,/id="searches"/);
+ assert.deepEqual([...html.matchAll(/data-demo-slide="([^"]+)"/g)].map(m=>m[1]),["news","publish"]);
  assert.match(html,/animationiteration/);
  assert.match(html,/slides.forEach\(\(slide,i\)=>\{slide.hidden=i!==active\}\)/);
  assert.doesNotMatch(html,/id="demo(?:Pause|Previous|Next)"/);
- assert.match(html,/data-demo-select="2"/);
+ assert.match(html,/data-demo-select="1"/);
+ assert.doesNotMatch(html,/data-demo-select="2"/);
  assert.match(html,/prefers-reduced-motion/);
  assert.match(html,/data-demo-slide="publish" id="publish" hidden/);
  assert.match(html,/publishReplay/);
@@ -90,7 +93,17 @@ test('tutorial animations pause and resume on stage activation without restartin
 test('mobile install invitation is shared without prompting installed apps',async()=>{const script=await readFile(new URL('../web/install-app.js',import.meta.url),'utf8');for(const file of ['social.html']){const html=await readFile(new URL('../web/'+file,import.meta.url),'utf8');assert.match(html,/src="\/install-app.js"/);}assert.ok(!(await home()).includes('src="/install-app.js"'));assert.match(script,/beforeinstallprompt/);assert.match(script,/appinstalled/);assert.match(script,/display-mode: standalone/);assert.match(script,/navigator.standalone===true/);assert.match(script,/7\*86400000/);});
 
 test('Help omits direct follow and legacy recovery action links',async()=>{const html=await help();for(const link of ['/social/follow','/auth/recover','/auth/google','/auth/facebook'])assert.ok(!html.includes('href="'+link+'"'));});
-test('Vinted brand icon appears in public website and Help',async()=>{for(const html of [await publicHome(),await help()])assert.ok(html.includes('aria-label="Vinted logo"'));});
+test('marketplace integration is no longer advertised in public or instance Help',async()=>{
+ for(const html of [await publicHome(),await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')]){
+  assert.doesNotMatch(html,/aria-label="Vinted logo"/);
+  assert.doesNotMatch(html,/Open Vinted, search for what you want/);
+  assert.doesNotMatch(html,/id="storyReplay"|Your saved search is still being watched|Follow a new feed or search/);
+  assert.match(html,/Existing saved searches and cached results are retained/);
+  assert.match(html,/aria-label="YouTube logo"/);
+  assert.match(html,/aria-label="PeerTube logo"/);
+ }
+ for(const html of [await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')])assert.match(html,/Existing saved searches and cached results are retained/);
+});
 test('public pages and Hetzner setup use the canonical repository and contribution links',async()=>{
  for(const path of ['../site/index.html','../site/help.html','../web/help.html','../web/home.html','../deploy/hetzner/cloud-init.yaml']){const html=await readFile(new URL(path,import.meta.url),'utf8');assert.doesNotMatch(html,new RegExp('jesty(?:/|%2F|[.]github[.]io/)VintedWatch','i'))}
  const landing=await readFile(new URL('../site/index.html',import.meta.url),'utf8');assert.ok(landing.includes('id="contribute"'));assert.ok(landing.includes('href="https://github.com/jesty/ownsfera"'));assert.ok(landing.includes('href="https://github.com/jesty/ownsfera/issues"'));
@@ -103,7 +116,7 @@ test('Help explains cross-server authentication, credential isolation and rotati
 
 test('homepage keeps messaging within the feature grid and removes the three-step section',async()=>{const html=await publicHome();const features=html.match(/<section class="section" id="features">[\s\S]*?<\/section>/)?.[0]||'';assert.match(features,/<article class="step" id="messaging"/);assert.doesNotMatch(html,/<section[^>]*id="messaging"/);assert.doesNotMatch(html,/<section[^>]*id="how"/);assert.match(html,/main > section:nth-of-type\(odd\)\{background:#fff/);assert.match(html,/main > section:nth-of-type\(even\)\{background:#f5efff/);});
 
-test('homepage hero uses original logo, responsive phone and minimal masthead',async()=>{const html=await publicHome();assert.match(html,/class="sw-hero-brand"[^>]*><img src="\.\/icon\.svg"/);assert.match(html,/class="sw-hero-highlight">Your algorithm,/);assert.match(html,/class="sw-hero-poster" src="\.\/hero-screen\.webp"/);assert.match(html,/class="sw-hero-video" muted loop playsinline/);assert.doesNotMatch(html,/<a class="sw-github-link"/);assert.match(html,/sw-minimal-top/);assert.match(html,/\.top \.nav a:not\(\.button\)\{display:inline-flex/);});
+test('homepage hero uses original logo, responsive phone and minimal masthead',async()=>{const html=await publicHome();assert.match(html,/class="sw-hero-brand"[^>]*><img src="\.\/icon\.svg"/);assert.match(html,/class="sw-hero-highlight">Your algorithm,/);assert.match(html,/class="sw-hero-poster" src="\.\/hero-screen\.webp"/);assert.match(html,/class="sw-hero-video" muted loop playsinline/);assert.match(html,/<source src="\.\/ownsfera_hero_web\.mp4" type="video\/mp4">/);assert.match(html,/<source src="\.\/ownsfera_english\.mp4" type="video\/mp4">/);assert.match(html,/href="\.\/ownsfera_english\.mp4"/);assert.doesNotMatch(html,/<a class="sw-github-link"/);assert.match(html,/sw-minimal-top/);assert.match(html,/\.top \.nav a:not\(\.button\)\{display:inline-flex/);});
 
 test('homepage claim and social timeline description',async()=>{const html=await publicHome();const hero=html.match(/<section class="section" id="welcome"[\s\S]*?<\/section>/)?.[0]||'';assert.doesNotMatch(hero,/Everything in a good place\./);assert.ok(hero.includes("Stop chasing updates.<br>Follow what matters, without distractions.<br>Own your digital life."));});
 
@@ -126,7 +139,7 @@ test('Northflank guided deployment is linked consistently and documents persiste
   assert.ok(page.includes('Guided setup · persistent volume required'));
  }
  const guide=await readFile(new URL('../docs/DEPLOY_NORTHFLANK.md',import.meta.url),'utf8');
- for(const setting of ['Combined service','/Dockerfile','8080','WATCH_DATA_DIR','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','one replica','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
+ for(const setting of ['Combined service','/Dockerfile','8080','WATCH_DATA_DIR','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','one replica','same volume and hostname'])assert.ok(guide.includes(setting),setting);
  for(const path of ['../README.md','../docs/DEPLOY_PROVIDERS.md'])assert.ok((await readFile(new URL(path,import.meta.url),'utf8')).includes('DEPLOY_NORTHFLANK.md'));
 });
 
@@ -137,8 +150,8 @@ test('Coolify guided deployment uses the existing Compose service and volume',as
  }
  const guide=await readFile(new URL('../docs/DEPLOY_COOLIFY.md',import.meta.url),'utf8');
  const compose=await readFile(new URL('../compose.yaml',import.meta.url),'utf8');
- for(const setting of ['ownsfera','/compose.yaml','8080','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','CHROMIUM_SANDBOX','same volume and hostname'])assert.ok(guide.includes(setting),setting);
- assert.ok(compose.includes('ownsfera-data:/data'));
+ for(const setting of ['ownsfera','/compose.yaml','8080','/data','PUBLIC_URL','SESSION_SECRET','SETUP_TOKEN','same volume and hostname'])assert.ok(guide.includes(setting),setting);
+ assert.ok(compose.includes('ownsfera-data:/data'));assert.doesNotMatch(compose,/CHROMIUM_SANDBOX/);
  assert.ok(compose.includes('127.0.0.1:8080:8080'));
 });
 
@@ -160,3 +173,5 @@ test('login icons distinguish passkey, access key and device while preserving lo
  assert.match(server,/href="\/devices\/add">Add this device<\/a>/);
  for(const label of ['Sign in with a passkey','Create account with a passkey','Sign in with access key','Create account with access key','Add this device'])assert.ok(lang.includes('["'+label+'",'));
 });
+
+test('Help no longer exposes retired searches as active UI controls',async()=>{for(const html of [await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')]){assert.match(html,/Follow at least one source to see new updates/);assert.doesNotMatch(html,/The RSS icon at the top|demo-filter-pair|RSS filter is enabled/);assert.match(html,/no longer appear in the feed, stories or Followed/);assert.doesNotMatch(html,/The two icons at the top|You can rename or remove saved searches|Check both filters/);}});

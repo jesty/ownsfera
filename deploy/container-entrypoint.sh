@@ -6,9 +6,9 @@ if [ "$(id -u)" = 0 ]; then
   # Only the dedicated data mount is eligible for automatic ownership repair.
   case "$data" in /data) ;; *) echo "Mount persistent storage at /data" >&2; exit 1;; esac
   mkdir -p "$data"
-  chown --no-dereference pwuser:pwuser "$data"
-  find "$data" -xdev ! -user pwuser -exec chown --no-dereference pwuser:pwuser {} +
+  chown --no-dereference node:node "$data"
+  find "$data" -xdev ! -user node -exec chown --no-dereference node:node {} +
   chmod 700 "$data"
-  exec setpriv --reuid=pwuser --regid=pwuser --init-groups --no-new-privs "$@"
+  exec setpriv --reuid=node --regid=node --init-groups --no-new-privs "$@"
 fi
 exec "$@"

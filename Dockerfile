@@ -1,11 +1,10 @@
-# Match the Playwright package version to the browser binaries in this image.
-FROM mcr.microsoft.com/playwright:v1.58.0-noble
+# Marketplace collection is retired; only the Node runtime and media tools are required.
+FROM node:22-bookworm-slim
 
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg util-linux && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 ENV NODE_ENV=production
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 ENV OPEN_BROWSER=0
 
 COPY package.json ./
@@ -21,8 +20,8 @@ COPY scripts/demo-stats.mjs ./scripts/demo-stats.mjs
 COPY tsconfig.json ./
 RUN npm run build:social
 COPY deploy/container-entrypoint.sh /usr/local/bin/ownsfera-entrypoint
-RUN chmod 755 /usr/local/bin/ownsfera-entrypoint && mkdir -p /data && chown pwuser:pwuser /data
-ENV HOME=/home/pwuser
+RUN chmod 755 /usr/local/bin/ownsfera-entrypoint && mkdir -p /data && chown node:node /data
+ENV HOME=/home/node
 ENV WATCH_DATA_DIR=/data
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/ownsfera-entrypoint"]

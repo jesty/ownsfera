@@ -28,10 +28,9 @@ Finish Coolify setup, add a public GitHub repository resource, select Docker Com
 
 ## Verify
 
-Open the HTTPS domain, register a passkey, follow a source and publish a post. Redeploy and verify that the same account and content remain. Check both worker and web logs and monitor RAM during scans. The provided configurations require a fresh real-server test.
+Open the HTTPS domain, register a passkey, follow a source and publish a post. Redeploy and verify that the same account and content remain. Check both worker and web logs and monitor RAM and disk usage. The provided configurations require a fresh real-server test.
 
-### First administrator and browser security
+### First administrator and container security
 
-On new installations set a unique random `SETUP_TOKEN` (at least 32 characters). Render generates it automatically; the Hetzner installer stores it in the private `.env` file. Retrieve it privately for the first passkey enrollment. Existing accounts do not require a token. The container drops root privileges before starting Node and requires Chromium sandbox support; if the host denies sandbox startup, scraping fails without falling back to an unsandboxed browser. Check scraper logs after deployment. Do not grant privileged mode to bypass this restriction.
+On new installations set a unique random `SETUP_TOKEN` (at least 32 characters). Render generates it automatically; the Hetzner installer stores it in the private `.env` file. Retrieve it privately for the first passkey enrollment. Existing accounts do not require a token. The container drops root privileges before starting Node; it does not install or launch a marketplace browser. Do not grant privileged mode. Keep the same persistent volume during upgrades.
 
-**Chromium compatibility:** `CHROMIUM_SANDBOX=true` is the secure default. On Railway the sandbox launch test failed with a Linux permissions error; set `CHROMIUM_SANDBOX=false` explicitly if you accept reduced isolation. On other providers keep it enabled unless testing demonstrates incompatibility. No automatic fallback occurs. Non-root execution and application-level browser network restrictions remain in either mode, but do not replace the Chromium sandbox or OS-level isolation.

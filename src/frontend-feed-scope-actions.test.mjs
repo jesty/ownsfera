@@ -15,7 +15,7 @@ async function fixture(fn){
  try{await fn({mount,events,requests})}finally{for(const r of roots)await act(async()=>r.unmount());for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 }
 test('timeline scope resets pagination on navigation and preserves refresh/load behavior',async()=>fixture(async({mount,events})=>{
- let value;const filter={feed:true,auction:true};function Probe({page}){value=useTimelineScope(null,filter,page);return null}
+ let value;function Probe({page}){value=useTimelineScope(null,page);return null}
  const r=await mount(h(Probe,{page:'/social'}));
  assert.equal(value.visibleCount,40);const version=value.scopeVersion.current;
  await act(async()=>{value.setVisibleCount(120);value.setNewPosts(5);value.setPageBusy(true);value.pageRequest.current=true;value.scrollingPages.current=true;value.baseline.current=new Set(['old'])});

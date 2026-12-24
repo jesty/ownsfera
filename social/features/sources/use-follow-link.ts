@@ -1,5 +1,5 @@
 import {useCallback,useEffect} from 'react';
-import {api,watchApi} from '../../api/client';
+import {api} from '../../api/client';
 import {t} from '../../shared/i18n';
 import {profilePath} from '../../shared/navigation';
 import {bandcampArtistUrl} from '../../../src/shared/bandcamp';
@@ -18,12 +18,6 @@ export function useFollowLink({page,nav,reload,setCandidates,setSharedChoice,set
   const draft=(duplicate=false)=>{setAlreadyFollowingNotice(duplicate);setKind('post');setAdv(false);setAiGenerated(false);setAgeRating(undefined);setAdProviderId('');setTitle('');setContent(note);setFile(null);setLink(link);nav('/social/create')};
   const done=async()=>{setUrl('');setSourceName('');setCandidates([]);await reload();nav('/social')};
   try{
-   if(classified.kind==='unsupported-vinted'){setError(t('Share a Vinted catalog or brand search, not an item page'));return}
-   if(classified.kind==='search'){
-    if(preview){setSharedChoice({url:link,note,reason:'multiple'});return}
-    try{await watchApi('watches','POST',{url:link});await done()}catch(e){setError((e as Error).message)}
-    return;
-   }
    const homepage=['','/','/index.html'].includes(new URL(link).pathname);
    try{
     const found=await api<{candidates:{url:string;name:string}[]}>('discover','POST',{url:link});
