@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-export function useTimelineScope(activeFeed:string|null,filter:{feed:boolean;auction:boolean},page:string){
+export function useTimelineScope(activeFeed:string|null,filter:{feed:boolean},page:string){
  const [visibleCount,setVisibleCount]=useState(40);
  const [newPosts,setNewPosts]=useState(0);
  const baseline=useRef<Set<string>|null>(null);

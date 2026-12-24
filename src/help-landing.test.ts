@@ -173,3 +173,5 @@ test('login icons distinguish passkey, access key and device while preserving lo
  assert.match(server,/href="\/devices\/add">Add this device<\/a>/);
  for(const label of ['Sign in with a passkey','Create account with a passkey','Sign in with access key','Create account with access key','Add this device'])assert.ok(lang.includes('["'+label+'",'));
 });
+
+test('Help no longer exposes retired searches as active UI controls',async()=>{for(const html of [await help(),await readFile(new URL('../site/help.html',import.meta.url),'utf8')]){assert.match(html,/The RSS icon at the top toggles the feed and stories/);assert.match(html,/no longer appear in the feed, stories or Followed/);assert.doesNotMatch(html,/The two icons at the top|You can rename or remove saved searches|Check both filters/);}});

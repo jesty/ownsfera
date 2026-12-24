@@ -5,7 +5,6 @@ import {renderToString} from 'react-dom/server';
 import {filterFollowedRows} from '../social/features/sources/filter.ts';
 import {FollowedList} from '../social/features/sources/followed-list.tsx';
 import {InterestPicker} from '../social/features/sources/interest-picker.tsx';
-import {searchRows} from '../social/features/sources/followed-rows.ts';
 import {NotificationBell} from '../social/features/sources/notification-bell.tsx';
 const rows=[{id:'a',name:'Alpha',url:'https://example.com/a'},{id:'b',name:'Beta',url:'https://example.com/b',error:'Timeout',priority:'high',notify:true,local:true,extra:'Local feed'}];
 test('followed filtering searches fields, prioritizes failures and preserves input',()=>{
@@ -31,17 +30,3 @@ test('followed list renders failures, priorities, notification states and empty 
  }finally{for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 });
 
-test('saved search rows show collection stopped and preserve historical errors',()=>{
- const now=Date.parse('2026-12-19T10:00:00Z');
- const watches=[{id:'a',name:'Pending',url:'https://www.vinted.it/catalog',initialized:false,estimatedNextFetchMinutes:2},{id:'b',name:'Blocked',url:'https://www.vinted.it/catalog',initialized:true,error:'HTTP 403',retryAt:now+300000,estimatedNextFetchMinutes:5},{id:'c',name:'Ready',url:'https://www.vinted.de/catalog',initialized:true,retryAt:now-1,estimatedNextFetchMinutes:null}];
- const old=new Map(['window','location'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
- Object.defineProperty(globalThis,'window',{configurable:true,value:{}});
- Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:'https://instance.example'}});
- try{
-  const rows=searchRows(watches,[],{});
-  assert.ok(rows.every(row=>row.status==='Collection stopped'&&row.next===undefined&&row.notify===undefined));
-  assert.equal(rows[1].error,'HTTP 403');
-  const html=renderToString(React.createElement(FollowedList,{heading:'Followed searches',searchLabel:'Search',empty:'Nothing followed',working:false,rows,onEdit:()=>{},onRemove:()=>{},onPriority:()=>{}}));
-  assert.match(html,/Collection stopped/);assert.doesNotMatch(html,/Waiting for first scan|Marketplace cooldown/);assert.match(html,/HTTP 403/);
- }finally{for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
-});

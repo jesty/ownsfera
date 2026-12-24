@@ -1,4 +1,4 @@
-import type {Source,Feed,FollowedWatch} from '../../model/types';
+import type {Source,Feed} from '../../model/types';
 import type {Priority} from '../../../src/shared/feed-algorithm';
 import type {FollowedRow} from './filter';
 import {t,date} from '../../shared/i18n';
@@ -11,7 +11,4 @@ export function sourceRows(sources:Source[],feeds:Feed[],priorities:Record<strin
   if(own){row.local=s.type==='user';ownRows.push(row)}else otherRows.push(row);
  }
  return {ownRows,otherRows};
-}
-export function searchRows(watches:FollowedWatch[],feeds:Feed[],priorities:Record<string,Priority>):FollowedRow[]{
- return watches.map(w=>({id:w.id,name:w.name,url:w.url,last:w.lastChecked,status:t('Collection stopped'),error:w.error,priority:priorities[feeds.find(f=>f.watchId===w.id)?.slug||'']||'normal'}));
 }

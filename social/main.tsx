@@ -29,7 +29,6 @@ import {useTimeline} from './features/feed/use-timeline';
 import {useNavigation,sectionForPage,messagePeerFromSearch} from './hooks/use-navigation';
 import {useOverlayDismissal} from './hooks/use-overlay-dismissal';
 import {usePushPreferences} from './features/notifications/use-push-preferences';
-import {useFollowedWatches} from './features/sources/use-followed-watches';
 import {useBlacklistEditable} from './features/sources/use-blacklist-editable';
 import {useProfileDraft} from './features/profiles/use-profile-draft';
 import {usePublicationDraft} from './features/publications/use-publication-draft';
@@ -80,7 +79,7 @@ export function App(){
  const [darkMode,setDarkMode]=useTheme();
  const [activeFeed,setActiveFeed]=useState<string|null>(feedFromPath(route()));
  const [viewer,setViewer]=useState<{feeds:Feed[];start:number}|null>(null);
- const [filter,setFilter]=useState<{feed:boolean;auction:boolean}>({feed:true,auction:true});
+ const [filter,setFilter]=useState<{feed:boolean}>({feed:true});
  const {visibleCount,setVisibleCount,newPosts,setNewPosts,baseline,pageBusy,setPageBusy,pageRequest,scrollingPages,scopeVersion,timelineEnd,refreshTimeline,loadMore}=useTimelineScope(activeFeed,filter,page);
  const [createPicker,setCreatePicker]=useState(false);
  const [sharePost,setSharePost]=useState<SharePost|null>(null);
@@ -101,7 +100,6 @@ export function App(){
  const documentInput=useRef<HTMLInputElement|null>(null);
  const {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview}=usePublicationDraft(page,messageInput,setError);
  const {nick,setNick,bio,setBio,homepage,setHomepage,editingProfile,setEditingProfile,profileCommentDraft,setProfileCommentDraft,publicationTab,setPublicationTab,myPublications}=useProfileDraft(state);
- const {followedWatches,reloadWatches}=useFollowedWatches(page,setError);
  const [url,setUrl]=useState(''),[sourceName,setSourceName]=useState('');
  const [candidates,setCandidates]=useState<{url:string;name:string}[]>([]);
  const [sharedChoice,setSharedChoice]=useState<{url:string;note:string;reason:'multiple'|'uncertain'}|null>(null);
@@ -154,7 +152,7 @@ export function App(){
    {section==='blacklist'&&<Blacklist t={t}/>}
    {state&&section==='advertising'&&<>{state.canManageAds&&<AdSensePlatformSettings refresh={reload}/>}<AdvertisingSettings providers={state.adProviders||[]} profileProvider={state.profileAdProviderId} enabled={!!state.adsEnabled} refresh={reload}/></>}
    {state&&section==='algorithm'&&<AlgorithmPage algorithm={algorithm} working={working} nav={nav} updateAlgorithm={updateAlgorithm} saveAlgorithm={saveAlgorithm}/>}
-   {state&&section==='settings'&&<FollowedPage state={state} followedWatches={followedWatches} algorithm={algorithm} pushSettings={pushSettings} working={working} pushBusy={pushBusy} blacklistEditable={blacklistEditable} changePush={changePush} setPriority={setPriority} doAction={doAction} reloadWatches={reloadWatches}/>}
+   {state&&section==='settings'&&<FollowedPage state={state} algorithm={algorithm} pushSettings={pushSettings} working={working} pushBusy={pushBusy} blacklistEditable={blacklistEditable} changePush={changePush} setPriority={setPriority} doAction={doAction}/>}
   </main>
   <PhotoEditingOverlays avatarInput={avatarInput} selectAvatar={selectAvatar} photoToEdit={photoToEdit} avatarSaving={avatarSaving} cancel={()=>setPhotoToEdit(null)} apply={photoApplyAction({photoToEdit,saveAvatar,galleryFiles,setGalleryFiles,setPhotoToEdit,setPrimaryFile,messageInput})}/>
   {showProfileQr&&state&&<ProfileQr url={state.publicUrl} onClose={()=>setShowProfileQr(false)} t={t}/>}

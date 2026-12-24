@@ -366,7 +366,7 @@ async function main(){ensureAuthConfig();
    if(await handlePushRoutes(req,res,url,identity,principal,GUEST))return;
    if(url.pathname==='/api/social/media'&&req.method==='POST'){await uploadMedia(req,res,identity.id);return}
    let auctions:ReturnType<typeof auctionFeeds>=[];
-   if(req.method==='GET'&&url.pathname==='/api/social/state'||req.method==='POST'&&url.pathname==='/api/social/bookmarks'){
+   if((req.method==='GET'&&url.pathname==='/api/social/state'&&url.searchParams.get('auctions')!=='0')||(req.method==='POST'&&url.pathname==='/api/social/bookmarks')){
     let account=users.get(identity.id);if(!account){account=await loadUser(identity.id);users.set(identity.id,account)}
     auctions=auctionFeeds(userWatches(account,shared).filter(w=>!urlBlocked(identity!.id,w.url)));
    }

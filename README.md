@@ -9,8 +9,8 @@ ownsfera is a personal feed for news, creators, podcasts, public profiles and yo
 - Use **+ → Follow a source**, scan a URL QR code, share a link from Android or use the bookmarklet. All use the same link recognition flow.
 - **Menu → My algorithm** configures order, source balancing, diversity and read-post visibility; set individual source/search priorities in Followed. Preferences are saved per account. Mark read/unread explicitly on posts. Default order is chronological. **Favor less active sources** (off by default) optionally gives sources with fewer observed timeline posts in the last seven days a virtual recency bonus of up to 12 hours, without changing publication dates or hiding posts. Counts include read posts and are estimates from the available, bounded feed cache rather than complete publication histories. Existing priority/read groups and source diversity remain in effect.
 - The two header icons independently show or hide feeds and searches, including stories. Both start enabled.
-- Existing results from a saved search are displayed as historical posts and stories with their cached photos when available. They are no longer refreshed. Story previews without usable images show source initials; the full-screen story uses a plain background.
-- **Menu → Followed** contains searchable lists of sources and any historical saved searches, clickable URLs, name editing, removal and individual update errors. Active feeds show estimated next fetch; retired searches show that collection has stopped. Use + to add new sources.
+- Historical saved searches and their cached results remain in storage, but are no longer displayed in the main timeline or stories. Story previews without usable images show source initials; the full-screen story uses a plain background.
+- **Menu → Followed** contains searchable lists of active sources, clickable URLs, name editing, removal and individual update errors. Active feeds show estimated next fetch. Use + to add new sources.
 - The timeline refreshes while open and renders more cached posts as you scroll. Phone push notifications are not yet implemented.
 - The story viewer requests a screen wake lock on supported browsers (including public profiles). It releases the lock on close or when the page is hidden, and requests it again when visible. Browser or battery restrictions may prevent the lock.
 - Share a story using its Share button in the authenticated viewer; playback pauses while the sharing or chat destination dialog is open.
@@ -103,7 +103,7 @@ ${WATCH_DATA_DIR:-<legacy-data-directory>}/
 
 ## Historical saved searches
 
-Automated marketplace collection and new search subscriptions are retired. Saved search subscriptions, stored settings, listing and photo caches, and the original source URLs remain available. No server-side scraper browser is installed or launched, no new marketplace photos are downloaded, and historical cached images are not automatically evicted. Legacy `SCAN_*` environment variables no longer affect application startup; the new-watch, manual-scan and cache-clear endpoints return HTTP 410.
+Automated marketplace collection and new search subscriptions are retired. Saved search subscriptions, stored settings, listing and photo caches, and the original source URLs remain stored for historical API compatibility. No server-side scraper browser is installed or launched, no new marketplace photos are downloaded, and historical cached images are not automatically evicted. Legacy `SCAN_*` environment variables no longer affect application startup; the new-watch, manual-scan and cache-clear endpoints return HTTP 410.
 
 Historical URL canonicalization remains in memory when reading existing data so that previously equivalent filters continue to resolve to their stored results. Normal startup does not rewrite saved search settings or delete stored results. Legacy imports remain supported.
 
