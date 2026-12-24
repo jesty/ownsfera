@@ -504,3 +504,5 @@ The marketplace runtime has no Playwright dependency, image-download path or bro
 
 ### Retired search UI follow-up
 The test deployment revealed legacy search controls still visible. Remove the search toggle and Saved searches management from the authenticated React UI; the RSS toggle and all active sources remain. The frontend explicitly requests `auctions=0` for initial state, refresh and pagination; the server skips historical auction feed construction for that request. Old watch subscriptions, cached items, cached images, bookmark compatibility and existing API routes remain persisted and unchanged. No deletion, schema change or feed-source integration change.
+
+The user subsequently removed the remaining RSS icon because the feed is always active. The authenticated timeline always requests `feeds=1&auctions=0`; back navigation remains available on scoped feeds and other screens. No server/API, source integration, video asset or stored data changes.

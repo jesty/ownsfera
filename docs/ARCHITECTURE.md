@@ -216,3 +216,5 @@ New marketplace subscriptions and automated collection are disabled. Existing su
 The retired marketplace image cache is a read-only historical resource. Its inventory is sampled without trimming files, modifying schema, or fetching remote listings. The legacy scraper status in administrator health is always paused; stale database status is retained for compatibility but no longer read by the health report. Container runtime is Node.js 22 with media tools and non-root execution; the `/data` path and authorization are unchanged.
 
 The authenticated React app uses the normal-feed-only scope (`auctions=0`) and no longer polls `/api/state` for saved watches. The HTTP state route skips auction feed construction in that scope; legacy callers that request historical auctions and existing bookmark contracts keep their historical compatibility. Persistent data and account isolation are unchanged.
+
+The normal React timeline uses a fixed `feeds=1&auctions=0` scope; it no longer exposes toggles for feed/search visibility. Scoped feeds and pagination retain their existing behavior.
