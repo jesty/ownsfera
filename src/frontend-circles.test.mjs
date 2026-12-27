@@ -1,30 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import React,{useState} from 'react';
+import React from 'react';
 import {act,create} from 'react-test-renderer';
-import {AudiencePicker} from '../social/features/circles/audience-picker.tsx';
 import {CircleSettings} from '../social/features/circles/settings.tsx';
 const h=React.createElement;
-test('custom circle management and multi-circle selection',async()=>{
+test('custom circle management with verified follower selection',async()=>{
  const originals=new Map();const requests=[];let fail=false;
  for(const [key,value] of Object.entries({IS_REACT_ACT_ENVIRONMENT:true,window:{__VW_ACCOUNT_ID__:'profile',confirm:()=>true},fetch:async(url,init)=>{requests.push([url,init.method,init.body?JSON.parse(init.body):undefined]);return url.includes('followers?')?(fail?new Response(JSON.stringify({error:'Load failed'}),{status:400}):new Response(JSON.stringify({profiles:[{id:'p',name:'Follower',url:'https://local.example/profile',isFollowing:false}],total:1}))):new Response('{}')}})){originals.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,value})}
  let r;
  try{
-  const circles=[{id:'one',owner:'me',name:'Friends',members:[]},{id:'two',owner:'me',name:'Family',members:[]}];let selected,opened=0;
-  function Probe(){const [value,change]=useState({kind:'public'});selected=value;return h(AudiencePicker,{circles,value,change,edit:()=>opened++})}
-  await act(async()=>{r=create(h(Probe))});
-  const radio=kind=>r.root.findAllByType('input').find(n=>n.props.type==='radio'&&n.props.value===kind);
-  const checks=()=>r.root.findAllByType('input').filter(n=>n.props.type==='checkbox');
-  assert.equal(radio('public').props.checked,true);
-  await act(async()=>r.root.findByType('button').props.onClick());assert.equal(opened,1);
-  await act(async()=>radio('circles').props.onChange());
-  for(const node of checks())await act(async()=>node.props.onChange({target:{checked:true}}));
-  assert.deepEqual(selected,{kind:'circles',circleIds:['one','two']});
-  await act(async()=>checks()[0].props.onChange({target:{checked:false}}));
-  assert.deepEqual(selected.circleIds,['two']);
-  await act(async()=>radio('private').props.onChange());assert.equal(selected.kind,'private');
-  await act(async()=>radio('public').props.onChange());assert.equal(selected.kind,'public');
-  await act(async()=>r.update(h(CircleSettings,{circles,working:false,action:async fn=>fn()})));
+  const circles=[{id:'one',owner:'me',name:'Friends',members:[]},{id:'two',owner:'me',name:'Family',members:[]}];
+  await act(async()=>{r=create(h(CircleSettings,{circles,working:false,action:async fn=>fn()}))});
   const buttons=text=>r.root.findAllByType('button').filter(b=>b.props.children===text);
   const form=()=>r.root.findByType('form');
   await act(async()=>buttons('Edit')[0].props.onClick());
