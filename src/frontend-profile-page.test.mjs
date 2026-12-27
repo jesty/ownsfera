@@ -77,3 +77,20 @@ test('visibility icon shows public, only me and circles, supports multiple circl
  assert.equal(icon().props['data-visibility'],'private');
  assert.match(icon().props.title,/Only me/);
 }));
+test('profile shows publications heading and create action only when the selected tab is empty',async()=>fixture(async({mount,state,props,events})=>{
+ const createdAt=new Date().toISOString();
+ const post={id:'p',type:'post',title:'Post',text:'Content',createdAt,image:null,link:null};
+ const story={...post,id:'s',type:'story',title:'Story'};
+ function Probe({posts}){const full={...state,posts};const draft=useProfileDraft(full);return h(ProfilePage,{...props,state:full,draft})}
+ const r=await mount(h(Probe,{posts:[]}));
+ const heading=()=>r.root.findAllByType('h2').some(n=>n.props.children==='Your publications');
+ const createButton=()=>r.root.findAllByType('button').find(n=>Array.isArray(n.props.children)&&n.props.children.includes('Create'));
+ assert.equal(heading(),true);assert.ok(createButton());
+ await act(async()=>createButton().props.onClick());assert.deepEqual(events,[['create',true]]);
+ await act(async()=>r.update(h(Probe,{posts:[post]})));
+ assert.equal(heading(),false);assert.equal(createButton(),undefined);
+ await click(r,'Stories');assert.equal(heading(),true);assert.ok(createButton());
+ await act(async()=>r.update(h(Probe,{posts:[post,story]})));
+ assert.equal(heading(),false);assert.equal(createButton(),undefined);
+ await click(r,'Posts');assert.equal(heading(),false);assert.equal(createButton(),undefined);
+}));
