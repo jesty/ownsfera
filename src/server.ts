@@ -343,7 +343,7 @@ async function main(){ensureAuthConfig();
    json(res,200,{ok:true,...approveDeviceLink(String(input.id||''),{...identity,...target,profileScope:scope},target.id!==identity.id?{managerId:identity.id,method}:undefined)});return;
   }
   if(['/social/settings/health','/social/settings/system'].includes(url.pathname)&&!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
-  if(req.method==='GET'&&(url.pathname==='/social'||url.pathname==='/social/'||/^\/social\/(me|create|follow|settings(?:\/(?:algorithm|advertising|health|system|blacklist|notifications|federation))?|devices|family|bookmarks|preferences|notifications|messages)$/.test(url.pathname)||/^\/social\/f\/[a-z0-9-]{1,100}$/.test(url.pathname)||/^\/social\/post\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(url.pathname))){
+  if(req.method==='GET'&&(url.pathname==='/social'||url.pathname==='/social/'||url.pathname==='/social/create/circles'||/^\/social\/(me|create|follow|settings(?:\/(?:algorithm|advertising|health|system|blacklist|notifications|federation))?|devices|family|bookmarks|preferences|notifications|messages)$/.test(url.pathname)||/^\/social\/f\/[a-z0-9-]{1,100}$/.test(url.pathname)||/^\/social\/post\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(url.pathname))){
    if(!identity){
     const shared=url.pathname==='/social/follow'?getSharedWebLink(new URLSearchParams({url:url.searchParams.get('add')||''})):null;
     redirect(res,shared?'/?feedShare='+encodeURIComponent(shared):'/');return;

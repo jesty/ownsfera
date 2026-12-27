@@ -13,7 +13,7 @@ async function fixture(fn){
  const loc={origin:'https://instance.example',pathname:'/social/me',href:'https://instance.example/social/me'};win.location=loc;
  for(const [k,v] of Object.entries({window:win,location:loc,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);return new Response(JSON.stringify(url.includes('stats')?{followers:0,following:0,reads24h:0}:{}),{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
  const mount=async(element)=>{let r;await act(async()=>{r=create(element)});roots.push(r);return r};
- const state={profile:{nick:'Alice',bio:'Biography',link:'https://example.com'},publicUrl,stats:{followers:0,following:0,reads24h:0},commentPolicy:commentPolicy(undefined),posts:[]};
+ const state={circles:[],profile:{nick:'Alice',bio:'Biography',link:'https://example.com'},publicUrl,stats:{followers:0,following:0,reads24h:0},commentPolicy:commentPolicy(undefined),posts:[]};
  const props={state,avatarInput:{current:{click:()=>events.push(['avatar'])}},setShowProfileQr:v=>events.push(['qr',v]),reload:async()=>{},doAction:async f=>{await f()},working:false,setCreatePicker:v=>events.push(['create',v]),nav:v=>events.push(['nav',v]),commentCounts:{},setCommentTarget:v=>events.push(['comment',v]),openShare:async v=>events.push(['share',v])};
  try{await fn({mount,state,props,requests,events,win})}finally{for(const r of roots)await act(async()=>r.unmount());for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 }
@@ -22,6 +22,7 @@ const click=async(r,label)=>{const b=button(r,label);assert.ok(b,label);await ac
 test('profile page preserves edit, interaction policy, cancel and QR actions',async()=>fixture(async({mount,state,props,requests,events})=>{
  function Probe(){const draft=useProfileDraft(state);return h(ProfilePage,{...props,draft})}
  const r=await mount(h(Probe));
+ assert.doesNotMatch(JSON.stringify(r.toJSON()),/Trusted circles/);
  await click(r,'Change profile photo');await click(r,'QRcode');await click(r,'Edit');
  const form=r.root.findByType('form'),inputs=form.findAllByType('input');
  await act(async()=>inputs[0].props.onChange({target:{value:'New nickname'}}));
