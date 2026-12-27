@@ -1,3 +1,4 @@
+import {remoteAuthor,readRemotePrivate,remoteDisplayItem} from '../circles/remote-sync.js';
 import {privateItems} from '../circles/static-feeds.js';
 import {baseUrl} from './public-urls.js';
 import {circlesEnabled} from '../circles/routes.js';
@@ -25,6 +26,6 @@ export async function feedsFor(user:SocialUser,id?:string):Promise<Feed[]>{
    const otherId='u_'+match[1];const other=await load(otherId);
    return {...source,name:source.customName&&source.name!=='ownsfera author'?source.name:other.profile.nick,handle:other.profile.nick,bio:other.profile.bio,avatar:other.profile.avatar,authorProfile:{nick:other.profile.nick,displayName:other.profile.displayName,link:other.profile.link,avatar:other.profile.avatar,followers:followersOf(otherId)?.size||0,following:followingOf(otherId)?.size||0},items:[...postItems(otherId,other),...(id&&circlesEnabled()?await privateItems(otherId,baseUrl(id)):[])].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,40),checkedAt:new Date().toISOString()};
   }
-  const result=await externalItems(source);const ownsfera=result.ownsfera??source.ownsfera??false;return {...source,...result,ownsfera,items:withArticleImages(result.items.filter(i=>!id||!urlBlocked(id,i.link,i.externalUrl))),...(ownsfera||result.items.some(i=>i.commentsUrl)?{type:'user' as const}:{})};
+  const result=await externalItems(source);const ownsfera=result.ownsfera??source.ownsfera??false;const author=id&&remoteAuthor(source);const restricted=author&&id?(await readRemotePrivate(id,author)).map(item=>remoteDisplayItem(id,author,item)):[];return {...source,...result,ownsfera:ownsfera||restricted.length>0,items:restricted.length?[...new Map([...withArticleImages(result.items.filter(i=>!id||!urlBlocked(id,i.link,i.externalUrl))),...restricted].map(i=>[i.link,i])).values()].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)):withArticleImages(result.items.filter(i=>!id||!urlBlocked(id,i.link,i.externalUrl))),...(ownsfera||restricted.length||result.items.some(i=>i.commentsUrl)?{type:'user' as const}:{})};
  }catch(error){return {...source,items:[],error:error instanceof Error?error.message:'Source unavailable'};}}));
 }

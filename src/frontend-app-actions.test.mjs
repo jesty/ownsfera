@@ -48,3 +48,12 @@ test('Bandcamp discovery errors stay on follow screen with original post or stor
  assert.ok(events.some(e=>e[0]==='setSharedChoice'&&e[1]?.url===url&&e[1]?.note==='caption'));
  assert.ok(!events.some(e=>e[0]==='nav'));assert.ok(!requests.some(([url])=>url.endsWith('/sources')));
 }));
+test('circle publications upload media only to the private endpoint and submit explicit audience',async()=>fixture(async({requests,setters,respond})=>{
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const args={...setters,kind:'post',extraPhotos:[],file:photo,preparedFile:photo,previewBusy:false,storyDesign:{},adv:false,aiGenerated:false,adProviderId:'',title:'Private',content:'Text',link:'',doAction:async f=>{await f()}};
+ const visibility={kind:'circles',circleIds:['one','two']};
+ respond(url=>url.includes('/private-media')?{url:'https://example.com/social/private-media/a',kind:'image'}:{});
+ await useSubmitPublication({...args,visibility})({preventDefault(){}});
+ assert.equal(requests[0][0],'/api/social/private-media');assert.deepEqual(JSON.parse(requests[1][1].body).visibility,visibility);
+ await assert.rejects(useSubmitPublication({...args,visibility:{kind:'circles',circleIds:[]}})({preventDefault(){}}),/Choose at least one circle/);
+}));

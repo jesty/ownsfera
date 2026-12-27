@@ -18,14 +18,14 @@ export function useSocialSession({activeFeed,baseline,scrollingPages,setNewPosts
    if(version!==refreshVersion.current)return;
    const keys=(next.updateKeys||next.timeline.map(({feedSlug,item})=>({key:feedSlug+':'+item.id,at:item.publishedAt}))).map(v=>v.key);
    const checking=background&&params.has('updates')&&!!baseline.current;
-   if(checking){setNewPosts(keys.filter(k=>!baseline.current!.has(k)).length);setState(old=>old?{...next,timeline:old.timeline,timelinePage:old.timelinePage,read:[...new Set([...(next.read||[]),...(old.read||[])])]}:next)}
+   if(checking){setNewPosts(keys.filter(k=>!baseline.current!.has(k)).length);setState(old=>old?{...next,timeline:old.timeline.filter(({feedSlug,item})=>!item.restricted||keys.includes(feedSlug+':'+item.id)),timelinePage:old.timelinePage,read:[...new Set([...(next.read||[]),...(old.read||[])])]}:next)}
    else {baseline.current=new Set(keys);setNewPosts(0);setState(next)}
    setNotificationUnread(null);if(!background){setNick(next.profile.nick);setBio(next.profile.bio);setHomepage(next.profile.link)}
    // Authenticated feed data is retained in React memory only.
    setOffline(false);if(!background)setError('');
   }catch(e){
    if(version!==refreshVersion.current)return;
-   setOffline(true);if(background)return;
+   setOffline(true);setState(old=>old?{...old,timeline:old.timeline.filter(({item})=>!item.restricted),feeds:old.feeds.map(feed=>({...feed,items:feed.items.filter(item=>!item.restricted)}))}:old);if(background)return;
    try{
     const cached=null as SocialState|null;
     if(cached?.feeds&&cached?.profile){setState({...cached,seen:[...new Set([...(cached.seen||[]),...sessionSeen.current])]});setNick(cached.profile.nick);setBio(cached.profile.bio);setHomepage(cached.profile.link)}

@@ -1,3 +1,4 @@
+import {publicVisibility,type Visibility} from '../../../src/shared/circles';
 import {useEffect,useState,type RefObject} from 'react';
 import type {AgeRating} from '../../model/types';
 import {defaultStoryDesign,MAX_POST_IMAGES,type StoryDesign} from '../../../src/shared/publication-design';
@@ -6,6 +7,8 @@ import {preparePhoto} from '../media/prepare-photo';
 import {t} from '../../shared/i18n';
 
 export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextAreaElement|null>,setError:(message:string)=>void){
+ const [visibility,setVisibility]=useState<Visibility>(publicVisibility);
+ const restricted=visibility.kind!=='public';
  const [kind,setKind]=useState<'post'|'story'>('post');
  const [title,setTitle]=useState(''),[content,setContent]=useState(''),[link,setLink]=useState('');
  const [file,setPrimaryFile]=useState<File|null>(null);
@@ -49,10 +52,10 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
   void (async()=>{
    try{
     if(file.type.startsWith('video/')){
-     const video=await prepareVideo(file,kind==='story',controller.signal);
+     const video=await prepareVideo(file,kind==='story',controller.signal,undefined,restricted);
      if(cancelled)return;
      if(!video){setFile(null);setPreviewBusy(false);return}
-     setPreparedVideo(video);setPreparedFile(file);setMediaPreview(video.url);setPreviewBusy(false);return;
+     setPreparedVideo(video);setPreparedFile(file);setMediaPreview(restricted?video.url+'?profile='+encodeURIComponent(window.__VW_ACCOUNT_ID__||''):video.url);setPreviewBusy(false);return;
     }
     const prepared=await preparePhoto(file);
     if(cancelled)return;
@@ -81,6 +84,6 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
    }
   })();
   return ()=>{cancelled=true;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
- },[file,kind]);
- return {kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
+ },[file,kind,restricted]);
+ return {visibility,setVisibility,kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
 }

@@ -1,3 +1,5 @@
+import {repairPublicFiles} from './modules/publications/public-files.js';
+import {recoverPrivateSnapshot} from './modules/circles/static-feeds.js';
 import {handleCircles} from './modules/circles/routes.js';
 import {handleFederationKeys,handleInteractions} from './modules/federation/routes.js';
 export {publicComments} from './modules/federation/routes.js';
@@ -40,7 +42,7 @@ let statsReady:Promise<void>|undefined;
 export function initializeSocialStats(){
  if(!statsReady)statsReady=(async()=>{
   await initializeAdvertising();
-  for(const name of storageReady()?socialIds().map(id=>id+'.json'):await readdir(USERS).catch((e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return [];throw e})){const id=name.slice(0,-5);if(name.endsWith('.json')&&validId(id)){const user=await load(id);syncEdges(id,targetIds(user));indexAds(id,user)}}
+  for(const name of storageReady()?socialIds().map(id=>id+'.json'):await readdir(USERS).catch((e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return [];throw e})){const id=name.slice(0,-5);if(name.endsWith('.json')&&validId(id)){const user=await load(id);syncEdges(id,targetIds(user));indexAds(id,user);await repairPublicFiles(id,user);await recoverPrivateSnapshot(id,user)}}
   await initializeFeedReads(DIR,atomicText);
  })();
  return statsReady;

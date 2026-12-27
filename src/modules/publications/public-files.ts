@@ -1,8 +1,10 @@
-import {readFile} from 'node:fs/promises';
+import {readFile,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT} from '../../multi-store.js';
 import {baseUrl} from '../feed/public-urls.js';
-import {load} from '../profiles/repository.js';
+import type {SocialUser} from '../feed/types.js';
+import {restrictedPost} from '../circles/static-feeds.js';
+import {isPublic} from '../circles/repository.js';
 import {socialStats} from '../profiles/stats.js';
 import {publicAdMarkup} from '../advertising/service.js';
 import {listComments} from '../../comment-federation.js';
@@ -18,10 +20,10 @@ export async function publicFile(pathname:string):Promise<{content:Buffer,type:s
  const match=/^\/social\/u\/([a-f0-9]{40})(?:\/(rss\.xml|atom\.xml|feed\.json|index\.html|post\/[a-f0-9-]{36})?)?\/?$/.exec(pathname);
  if(!match)return null;
  const id='u_'+match[1];const name=match[2]||'index.html';
+ if(name.startsWith('post/')&&restrictedPost(id,name.slice(5)))return null;
  const file=join(PUBLIC,match[1],name.startsWith('post/')?name+'.html':name);
  try{
   let content=await readFile(file);
-  if(name==='index.html'&&!content.toString('utf8').includes(publicProfileVersion)){const user=await load(id);await generatePublicFiles(id,user,user);content=await readFile(file)}
   if(name==='index.html'){const stats=socialStats(id);const controls='<p aria-label="Profile statistics">'+stats.followers+' Followers · '+stats.following+' Following · '+stats.reads24h+' Feed reads / 24h</p><p><a href="/social/follow?add='+encodeURIComponent(baseUrl(id))+'">Follow on ownsfera</a></p>';content=Buffer.from(content.toString('utf8').replace('</header>',controls+'</header>'))}
 
   if(name.startsWith('post/')){const canonical=new URL(name,baseUrl(id)).href;content=Buffer.from(content.toString('utf8').replace('</head>','<link rel="alternate" type="application/json+oembed" href="'+escapeHtml(canonical+'/oembed')+'"></head>'))}
@@ -30,7 +32,14 @@ export async function publicFile(pathname:string):Promise<{content:Buffer,type:s
   return {content,type};
  }catch(error){
   if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;
-  // Repair a missing generated page from the persistent source record, never generate per normal read.
-  try{const user=await load(id);if(!user.posts.length&&!user.sources.length&&user.profile.nick==='ownsfera user')return null;await generatePublicFiles(id,user);await readFile(file);return publicFile(pathname)}catch{return null}
+  return null;
  }
+}
+
+/** Startup repair only: a normal HTTP read must never trigger generation. */
+export async function repairPublicFiles(id:string,user:SocialUser){
+ const dir=join(PUBLIC,id.slice(2));
+ const html=await readFile(join(dir,'index.html'),'utf8').catch(()=>null);
+ const names=['rss.xml','atom.xml','feed.json',...user.posts.filter(isPublic).map(p=>'post/'+p.id+'.html')];
+ if(!html?.includes(publicProfileVersion)||(await Promise.all(names.map(name=>stat(join(dir,name)).then(s=>s.isFile()).catch(()=>false)))).some(ok=>!ok))await generatePublicFiles(id,user);
 }

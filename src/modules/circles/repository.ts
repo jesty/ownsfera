@@ -5,8 +5,8 @@ import {baseUrl,publicBase} from '../feed/public-urls.js';
 import type {Post} from '../feed/types.js';
 
 export const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export type Visibility={kind:'public'}|{kind:'private'}|{kind:'circles';circleIds:string[]};
-export type Circle={id:string;owner:string;name:string;members:string[]};
+import type {Circle,Visibility} from '../../shared/circles.js';
+export type {Circle,Visibility} from '../../shared/circles.js';
 export function isPublic(post:Post){return post.visibility===undefined||post.visibility?.kind==='public'}
 export function canonicalMember(value:unknown){
  if(typeof value!=='string'||value.length>512)throw Error('Invalid member');
@@ -38,7 +38,7 @@ export function createCircle(owner:string,name:unknown){
 }
 export function changeCircle(owner:string,id:string,name:unknown,members:unknown){
  const title=typeof name==='string'?name.trim():'';
- if(!title||title.length>80||!Array.isArray(members))throw Error('Invalid circle');
+ if(!title||title.length>80||!Array.isArray(members)||members.length>500)throw Error('Invalid circle');
  const unique=[...new Set(members.map(canonicalMember))];
  transaction(()=>{
   const db=database();

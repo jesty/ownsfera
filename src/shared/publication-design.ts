@@ -42,13 +42,13 @@ export function transformStoryImage(base:StoryImageTransform,start:GesturePoint[
  }
  return {x:clamp(base.x+dx/width*100,-50,150),y:clamp(base.y+dy/height*100,-50,150),scale,rotation};
 }
-export function validateGallery(value:unknown,owner:string,origin:string):string[]{
+export function validateGallery(value:unknown,owner:string,origin:string,restricted=false):string[]{
  if(!Array.isArray(value)||!value.length||value.length>MAX_POST_IMAGES)throw Error('Invalid photo gallery');
- const prefix='/social/media/'+owner.slice(2)+'/';
+ const prefix=(restricted?'/social/private-media/':'/social/media/')+owner.slice(2)+'/';
  return value.map(v=>{
   if(typeof v!=='string')throw Error('Invalid gallery image');
   let u:URL;try{u=new URL(v)}catch{throw Error('Invalid gallery image')}
-  if(u.origin!==origin||u.username||u.password||u.search||u.hash||!u.pathname.startsWith(prefix)||!/^\/social\/media\/[a-f0-9]{40}\/[a-f0-9]{64}\.webp$/.test(u.pathname))throw Error('Invalid gallery image');
+  if(u.origin!==origin||u.username||u.password||u.search||u.hash||!u.pathname.startsWith(prefix)||!(/^[a-f0-9]{64}\.webp$/.test(u.pathname.slice(prefix.length))))throw Error('Invalid gallery image');
   return u.href;
  });
 }
