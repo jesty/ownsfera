@@ -41,3 +41,17 @@ test('timeline screen preserves refresh, empty state, pagination and feed warnin
  assert.deepEqual(events,[['refreshTimeline'],['loadMore']]);
  await act(async()=>r.update(h(TimelinePage,{...props,activeFeed:'me',timeline:[{feed,item}],hasMore:false,newPosts:0})));assert.match(markup(r),/Example article/);assert.doesNotMatch(markup(r),/Load more/);
 }));
+
+test('personal profile shows a story preview instead of avatar and allows reopening already seen stories',async()=>fixture(async({mount,events,callbacks})=>{
+ const story={...item,id:'story',type:'story',mediaKind:'image',image:'https://example.org/story.webp'};
+ const person={...feed,slug:'person',avatar:'https://example.org/avatar.webp',items:[item,story]};
+ const props={state:{sources:[],read:[]},activeFeed:'person',feeds:[person],stories:[],timeline:[],algorithm:defaultAlgorithm(),working:false,pushBusy:false,pushSettings:null,messagingAvailable:false,newPosts:0,visibleCount:40,hasMore:false,timelineEnd:{current:null},pageBusy:false,readingPaused:true,autoMarkRead:async()=>{},ownMenu:()=>null,openShare:async()=>{},postBookmark:()=>null,reactionButton:()=>null,commentButton:()=>null,...callbacks('setPriority,changePush,openMessages,nav,setViewer,switchFeed,refreshTimeline,loadMore,setPublicationMenuOpen')};
+ const r=await mount(h(TimelinePage,props));
+ assert.equal(r.root.findAllByProps({className:'sw-feed-profile-avatar'}).length,0);
+ assert.equal(r.root.findAllByProps({className:'sw-stories'}).length,0);
+ assert.match(markup(r),/story.webp/);assert.doesNotMatch(markup(r),/avatar.webp/);
+ await click(r.root.findByProps({className:'sw-profile-story-preview'}));
+ assert.deepEqual(events[0],['setViewer',{feeds:[{...person,items:[story]}],start:0}]);
+ await act(async()=>r.update(h(TimelinePage,{...props,feeds:[{...person,items:[item]}]})));
+ assert.match(markup(r),/avatar.webp/);assert.equal(r.root.findAllByProps({className:'sw-profile-story-preview'}).length,0);
+}));

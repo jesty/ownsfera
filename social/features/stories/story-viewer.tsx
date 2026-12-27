@@ -11,6 +11,7 @@ import LinkPreview from '../../link-preview';
 import {StoryArt} from '../../publication-editor';
 import {storyEmbed} from '../../../src/shared/story-embed';
 import {useStoryWakeLock} from './use-story-wake-lock';
+import {storyPreviewImage} from '../../../src/shared/publication-placement';
 import {storyVideoProgress} from '../../../src/shared/publication-design';
 export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublication,commentsOpen,sharingOpen=false,renderComments,renderMenu,publicMode=false}:{feeds:Feed[];feedStart:number;close:()=>void;markSeen:(v:string[])=>void;openFeed:(s:string)=>void;openPublication:(path:string)=>void;commentsOpen:boolean;sharingOpen?:boolean;renderComments:(feed:Feed,item:Entry,onOpen:(v:boolean)=>void)=>React.ReactNode;renderMenu:(id:string,onOpen:(v:boolean)=>void)=>React.ReactNode;publicMode?:boolean}){
  const [f,setF]=useState(feedStart),[i,setI]=useState(0),[progress,setProgress]=useState(0);
@@ -99,8 +100,12 @@ export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublica
   </div>
  </div>;
 }
+export function StoryProfilePreview({feed,onOpen}:{feed:Feed;onOpen:()=>void}){
+ const first=feed.items[0];const name=t('Stories of')+' '+feed.name;
+ return <button type="button" className="sw-profile-story-preview" aria-label={name} title={name} onClick={onOpen}><span className="sw-story-ring"><Img src={storyPreviewImage(first)} alt="" fallback={first?.mediaKind==='video'?'▶':sourceInitials(feed.name)}/></span></button>;
+}
 export function StoryStrip({feeds,onStory,onFeed}:{feeds:Feed[];onStory:(feed:Feed,index:number)=>void;onFeed:(slug:string)=>void}){
- return <div className="sw-stories">{feeds.map((f,i)=><div className="sw-story" key={f.slug}><button type="button" onClick={()=>onStory(f,i)} aria-label={t('Stories of')+' '+f.name}><span className="sw-story-ring"><Img src={f.items[0]?.mediaKind==='file'||f.items[0]?.mediaKind==='video'||f.items[0]?.ageRating?null:f.items[0]?.image} alt={f.name} fallback={sourceInitials(f.name)}/></span></button><button type="button" className="sw-story-label" onClick={()=>onFeed(f.slug)}>{f.name}</button></div>)}</div>
+ return <div className="sw-stories">{feeds.map((f,i)=><div className="sw-story" key={f.slug}><button type="button" onClick={()=>onStory(f,i)} aria-label={t('Stories of')+' '+f.name}><span className="sw-story-ring"><Img src={storyPreviewImage(f.items[0])} alt={f.name} fallback={sourceInitials(f.name)}/></span></button><button type="button" className="sw-story-label" onClick={()=>onFeed(f.slug)}>{f.name}</button></div>)}</div>
 }
 export function PublicStories({feed}:{feed:Feed}){
  const [open,setOpen]=useState(false);const opened=useRef(false);
@@ -108,5 +113,5 @@ export function PublicStories({feed}:{feed:Feed}){
  useEffect(()=>{const pop=()=>{opened.current=Boolean(history.state?.swPublicStory);setOpen(opened.current)};window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)},[]);
  useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[open]);
  const show=()=>{if(opened.current)return;history.pushState({...history.state,swPublicStory:true},'',location.href);opened.current=true;setOpen(true)};
- return <><StoryStrip feeds={[feed]} onStory={show} onFeed={show}/>{open&&<StoryScreen publicMode feeds={[feed]} feedStart={0} close={close} markSeen={()=>{}} openFeed={()=>{}} openPublication={path=>location.assign(path)} commentsOpen={false} renderComments={()=>null} renderMenu={()=>null}/>}</>
+ return <><StoryProfilePreview feed={feed} onOpen={show}/>{open&&<StoryScreen publicMode feeds={[feed]} feedStart={0} close={close} markSeen={()=>{}} openFeed={()=>{}} openPublication={path=>location.assign(path)} commentsOpen={false} renderComments={()=>null} renderMenu={()=>null}/>}</>
 }

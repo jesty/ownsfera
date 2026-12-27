@@ -138,10 +138,25 @@ test('Spotify directory matching requires exact show titles and public podcast R
 });
 test('public author page includes an uploaded profile photo when one is saved',async()=>{
  const avatar='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
- await generatePublicFiles(id,{...user,profile:{...user.profile,avatar}});
+ await generatePublicFiles(id,{...user,posts:user.posts.filter(p=>p.type!=='story'),profile:{...user.profile,avatar}});
  const html=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
  assert.ok(html.includes('class="profile-avatar"'));
  assert.ok(html.includes(avatar));
+ assert.ok(!html.includes('id="public-stories-root"'));
+});
+test('public profile replaces avatar with safe story thumbnail inside the header',async()=>{
+ const avatar='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
+ const thumb='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'e'.repeat(64)+'.webp';
+ const story={...user.posts[1],image:thumb,mediaKind:'image'};
+ await generatePublicFiles(id,{...user,profile:{...user.profile,avatar},posts:[user.posts[0],story]});
+ const html=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
+ const header=html.match(/<header[^>]*>[\s\S]*?<\/header>/)[0];
+ assert.match(header,/id="public-stories-root"/);
+ assert.ok(header.includes(thumb));assert.ok(!header.includes('class="profile-avatar"'));
+ assert.equal((html.match(/id="public-stories-root"/g)||[]).length,1);
+ await generatePublicFiles(id,{...user,profile:{...user.profile,avatar},posts:[user.posts[0],{...story,ageRating:18}]});
+ const restricted=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
+ assert.ok(!restricted.match(/<a class="sw-profile-story-preview"[\s\S]*?<\/a>/)[0].includes(thumb));
 });
 test('a public profile QR encodes a readable, exact follower URL',async()=>{
  const [{default:QRCode},{default:decodeQR},{default:sharp}]=await Promise.all([import('qrcode'),import('jsqr'),import('sharp')]);
