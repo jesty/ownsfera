@@ -22,6 +22,7 @@ test('composer preserves validation, labels, attachments and publish action',asy
  const props={draft,editCircles:()=>{},adProviders:[{id:'p',name:'Partner',type:'affiliate'}],working:false,submitPost:async()=>events.push(['submit']),messageInput:{current:null},cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')};
  const r=await mount(h(ComposerPage,props));const publish=()=>r.root.findAllByType('button').find(b=>b.props.className==='sw-primary sw-publication-publish');
  assert.equal(publish().props.disabled,true);
+ assert.ok(r.root.findAllByProps({className:'sw-hint'}).some(n=>n.props.children==='Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.'));
  await act(async()=>r.root.findByType('textarea').props.onChange({target:{value:'Message'}}));
  const dropdown=label=>r.root.findAllByType('select').find(b=>b.props['aria-label']===label);
  assert.equal(dropdown('Labels').props.title,'No labels');assert.equal(dropdown('Audience').props.title,'Public');assert.equal(dropdown('Ad provider').props.title,'No ADV');

@@ -41,7 +41,7 @@ export function ComposerPage({editCircles,circles,visibility,setVisibility,draft
      {kind==='post'&&<button type="button" className="sw-secondary" onClick={()=>documentInput.current?.click()} aria-label={t('Files')} title={t('Files')}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg>{t('Files')}</button>}
     </div>
     {kind==='story'&&previewBusy&&file?.type.startsWith('video/')&&<p role="status">{t('Preparing video…')}</p>}
-    <p className="sw-hint">{t('Videos up to 60 MB are prepared automatically. Other files: up to 15 MB.')}</p>
+    <p className="sw-hint">{t('Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.')}</p>
     
     <p className="sw-hint">{t(visibility&&visibility.kind!=='public'?'Only your selected audience can read this publication.':'Your posts and stories will be published to your personal RSS feed.')}</p>
     <button className="sw-primary sw-publication-publish" disabled={working||invalidAudience||previewBusy||(!!file&&!preparedFile)||(!title.trim()&&!content.trim()&&!file&&!link.trim()&&!(kind==='story'&&storyDesign.layers.some(l=>l.text.trim())))}>{working?t('Publishing…'):t('Publish')}</button>
