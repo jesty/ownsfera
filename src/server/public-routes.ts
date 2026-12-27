@@ -1,17 +1,26 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {createHash} from 'node:crypto';
 import {localIdentity,session} from '../auth.js';
-import {profileAllowed} from '../family-store.js';
-import {serveMedia} from '../social-media.js';
+import {defaultProfile,profileAllowed} from '../family-store.js';
+import {serveMedia,servePrivateMedia} from '../social-media.js';
 import {federationMessages} from '../messaging.js';
 import {publicFile,publicComments,recordFeedRead,adSenseAdsTxt} from '../social.js';
 import {applyPublicPageTheme} from './public-page-theme.js';
 import {json} from './http.js';
+import {baseUrl} from '../modules/feed/public-urls.js';
+import {circlesEnabled} from '../modules/circles/routes.js';
+import {readPrivateFile,restrictedPost} from '../modules/circles/static-feeds.js';
+import {serveRemoteAsset} from '../modules/circles/remote-assets.js';
 import {privateFederation} from '../modules/circles/federation.js';
 
 const defaults={localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt};
 export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,url:URL,GUEST:boolean,DEMO:boolean,dependencies:typeof defaults=defaults):Promise<boolean>{
  const {localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt}=dependencies;
+  if(req.method==='GET'&&(url.pathname.startsWith('/social/private-media/')||url.pathname.startsWith('/social/private-remote/'))){
+   const viewer=!GUEST&&circlesEnabled()?session(req,res):null;
+   if(viewer&&viewer.provider!=='anonymous'){const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);if(profileAllowed(viewer.id,profile,viewer.profileScope)&&await (url.pathname.startsWith('/social/private-remote/')?serveRemoteAsset(req,res,url.pathname,profile):servePrivateMedia(req,res,url.pathname,baseUrl(profile))))return true}
+   json(res,404,{error:'Media not found'});return true;
+  }
   // Static user media is public, bounded and cached independently of the Actions image cache.
   if(req.method==='GET'&&url.pathname.startsWith('/social/media/')){
    const owner='u_'+url.pathname.split('/')[3];const viewer=GUEST?localIdentity():session(req,res);const own=!!viewer&&(GUEST?viewer.id===owner:profileAllowed(viewer.id,owner,viewer.profileScope));
@@ -24,6 +33,12 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
   if(await publicComments(req,res,url))return true;
   // Public social profiles and RSS/Atom/JSON feeds are independent of login.
   if(req.method==='GET'&&/^\/social\/u\/([a-f0-9]{40})(?:\/|$)/.test(url.pathname)){
+   const post=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})$/.exec(url.pathname);
+   if(post&&restrictedPost('u_'+post[1],post[2])){
+    const viewer=!GUEST&&circlesEnabled()?session(req,res):null;
+    if(viewer&&viewer.provider!=='anonymous'){const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);const bytes=profileAllowed(viewer.id,profile,viewer.profileScope)?await readPrivateFile('u_'+post[1],'post-'+post[2],baseUrl(profile)):null;if(bytes){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'});res.end(bytes);return true}}
+    json(res,404,{error:'Profile not found'});return true;
+   }
    const asset=await publicFile(url.pathname);
    if(!asset){json(res,404,{error:'Profile not found'});return true;}
    const content=asset.type==='text/html'?Buffer.from(applyPublicPageTheme(asset.content.toString('utf8'))):asset.content;

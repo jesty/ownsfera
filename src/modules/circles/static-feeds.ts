@@ -1,12 +1,16 @@
 import {randomUUID,createHash} from 'node:crypto';
-import {readFile,rm} from 'node:fs/promises';
+import {readFile,rm,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {ROOT} from '../../multi-store.js';
 import {database,storageReady} from '../../sqlite-store.js';
 import {atomicText} from '../../infrastructure/atomic-text.js';
 import {baseUrl} from '../feed/public-urls.js';
+import {displayPrivateMedia} from './media-access.js';
+import {escapeHtml} from '../publications/render.js';
+import {ageAllowed} from '../../age-rating.js';
+import {profileAge,urlBlocked} from '../../family-store.js';
 import type {Item,Post,SocialUser} from '../feed/types.js';
-import {circles,canReadCircle,isPublic,uuidPattern} from './repository.js';
+import {circles,canReadCircle,canReadPost,isPublic,uuidPattern} from './repository.js';
 
 const root=join(ROOT,'social','private');
 const validOwner=(owner:string)=>/^u_[a-f0-9]{40}$/.test(owner);
@@ -39,20 +43,32 @@ export async function generatePrivateFiles(owner:string,user:SocialUser){
  const members=new Map<string,string[]>();
  for(const group of groups){
   const entries=posts.filter(p=>p.visibility?.kind==='circles'&&p.visibility.circleIds.includes(group.id)).map(p=>item(owner,user.profile.nick,p));
-  await atomicText(join(dir,group.id+'.json'),JSON.stringify({version:1,owner:baseUrl(owner),items:entries}));
+  await atomicText(join(dir,group.id+'.json'),JSON.stringify({version:1,revision:version,owner:baseUrl(owner),items:entries}));
   for(const member of group.members){const ids=members.get(member)||[];ids.push(group.id);members.set(member,ids)}
  }
- await atomicText(join(dir,'personal.json'),JSON.stringify({version:1,owner:baseUrl(owner),items:own}));
- for(const [member,ids] of members)await atomicText(join(dir,manifestName(member)),JSON.stringify({version:1,owner:baseUrl(owner),recipient:member,feeds:ids}));
+ await atomicText(join(dir,'personal.json'),JSON.stringify({version:1,revision:version,owner:baseUrl(owner),items:own}));
+ for(const post of posts){if(!uuidPattern.test(post.id))continue;const i=item(owner,user.profile.nick,post);await atomicText(join(dir,'post-'+post.id+'.html'),'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex,nofollow,noarchive"><title>'+escapeHtml(i.title)+'</title></head><body><main><p>'+escapeHtml(user.profile.nick)+' <span title="Restricted publication">&#128274;</span></p><h1>'+escapeHtml(i.title)+'</h1><p style="white-space:pre-wrap">'+escapeHtml(i.description)+'</p><p><a href="/social/post/'+owner+'/'+post.id+'">Open in ownsfera</a></p></main></body></html>');}
+ for(const [member,ids] of members)await atomicText(join(dir,manifestName(member)),JSON.stringify({version:1,revision:version,owner:baseUrl(owner),recipient:member,feeds:ids}));
  database().prepare('UPDATE private_feed_versions SET ready=1 WHERE owner=? AND version=?').run(owner,version);
- if(prior?.version&&prior.version!==version)await rm(folder(owner,String(prior.version)),{recursive:true,force:true});
+ for(const old of await readdir(join(root,owner)).catch(()=>[]))if(old!==version&&uuidPattern.test(old))await rm(folder(owner,old),{recursive:true,force:true});
+}
+export function restrictedPost(owner:string,id:string){
+ if(!storageReady()||!validOwner(owner)||!uuidPattern.test(id))return undefined;
+ const row=database().prepare('SELECT data FROM publications WHERE owner=? AND id=?').get(owner,id);
+ const post=row?JSON.parse(String(row.data)) as Post:undefined;return post&&!isPublic(post)?post:undefined;
+}
+export function canReadPrivatePost(owner:string,id:string,viewer:string){
+ const post=restrictedPost(owner,id);if(!post||!canReadPost(owner,post,viewer))return false;
+ const u=new URL(viewer);if(u.origin!==new URL(baseUrl(owner)).origin)return true;
+ const actor='u_'+u.pathname.split('/')[3];return ageAllowed(profileAge(actor),post)&&!urlBlocked(actor,post.link,post.image,...(post.images||[]));
 }
 export async function readPrivateFile(owner:string,kind:string,viewer:string):Promise<Buffer|null>{
  if(!validOwner(owner))return null;
- const authorized=()=>kind==='personal'?viewer===baseUrl(owner):kind==='manifest'?circles(owner).some(c=>c.members.includes(viewer)):uuidPattern.test(kind)&&canReadCircle(owner,kind,viewer);
+ const postId=kind.startsWith('post-')?kind.slice(5):null;
+ const authorized=()=>postId?canReadPrivatePost(owner,postId,viewer):kind==='personal'?viewer===baseUrl(owner):kind==='manifest'?circles(owner).some(c=>c.members.includes(viewer)):uuidPattern.test(kind)&&canReadCircle(owner,kind,viewer);
  if(!authorized())return null;
  const rev=revision(owner);if(!rev||!rev.ready)return null;
- const name=kind==='manifest'?manifestName(viewer):kind+'.json';
+ const name=kind==='manifest'?manifestName(viewer):kind+(postId?'.html':'.json');
  const bytes=await readFile(join(folder(owner,String(rev.version)),name)).catch(()=>null);
  // Reject stale bytes if a write or membership change raced the disk read.
  const after=revision(owner);
@@ -67,5 +83,12 @@ export async function privateItems(owner:string,viewer:string):Promise<Item[]>{
   if(bytes)for(const value of (JSON.parse(bytes.toString()) as {items:Item[]}).items)map.set(value.id,value);
  }
  const after=revision(owner);if(!after?.ready||after.version!==before.version)return [];
- return [...map.values()].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));
+ const actor=new URL(viewer).origin===new URL(baseUrl(owner)).origin?'u_'+new URL(viewer).pathname.split('/')[3]:null;
+ return [...map.values()].map(item=>actor?displayPrivateMedia(item,actor):item).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));
+}
+
+export async function recoverPrivateSnapshot(owner:string,user:SocialUser){
+ const rev=revision(owner);
+ if(rev){const personal=await readFile(join(folder(owner,String(rev.version)),'personal.json'),'utf8').then(s=>JSON.parse(s)).catch(()=>null);if(!rev.ready||personal?.revision!==rev.version)await generatePrivateFiles(owner,user)}
+ else if(circles(owner).length||user.posts.some(p=>!isPublic(p)))await generatePrivateFiles(owner,user);
 }

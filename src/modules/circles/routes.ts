@@ -15,7 +15,7 @@ export async function handleCircles(req:IncomingMessage,res:ServerResponse,path:
  const owner=identity.id;
  if(path.startsWith('private-feed/')){
   const [,target,kind,...rest]=path.split('/');
-  const bytes=method==='GET'&&!rest.length&&profileAge(owner)>=18?await readPrivateFile(target,kind,baseUrl(owner)):null;
+  const bytes=method==='GET'&&!rest.length&&!!kind&&!kind.startsWith('post-')&&profileAge(owner)>=18?await readPrivateFile(target,kind,baseUrl(owner)):null;
   if(bytes){res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'});res.end(bytes)}
   else send(res,404,{error:'Feed not found'});
   return true;
@@ -30,7 +30,6 @@ export async function handleCircles(req:IncomingMessage,res:ServerResponse,path:
  if(!uuidPattern.test(id)||!['PUT','DELETE'].includes(method)){send(res,404,{error:'Circle not found'});return true}
  const input=method==='PUT'?await body(req):null;
  await mutate(owner,identity,()=>{
-  
   if(method==='PUT')changeCircle(owner,id,input.name,input.members);
   else if(!deleteCircle(owner,id))throw Error('Circle not found');
  });

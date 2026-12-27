@@ -1,3 +1,4 @@
+import {isPrivateMediaUrl} from '../circles/media-access.js';
 import {validateVisibility} from '../circles/repository.js';
 import {circlesEnabled} from '../circles/routes.js';
 import {privateItems} from '../circles/static-feeds.js';
@@ -23,7 +24,7 @@ import type {Post} from '../feed/types.js';
 export async function handlePublicationDetail(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate):Promise<boolean>{
  const id=identity.id;
   if(method==='GET'&&/^publication\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(path)){
-   const [,owner,pid]=path.split('/');const user=await load(owner);const item=postItems(owner,user).find(p=>p.id===pid)||(circlesEnabled()?(await privateItems(owner,baseUrl(id))).find(p=>p.id===pid):undefined);if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
+   const [,owner,pid]=path.split('/');const user=await load(owner);const item=postItems(owner,user).find(p=>p.id===pid)||(circlesEnabled()&&identity.provider!=='local'&&identity.provider!=='anonymous'?(await privateItems(owner,baseUrl(id))).find(p=>p.id===pid):undefined);if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
    send(res,200,{item,profile:user.profile,owner,adHtml:item.restricted?'':publicAdMarkup(owner,pid)});return true
   }
  return false;
@@ -33,16 +34,16 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
   if(method==='POST'&&path==='posts'){
    const input=await body(req);const type=input.type==='story'?'story':'post';
    const visibility=validateVisibility(id,input.visibility);
-   if(visibility.kind!=='public'&&(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous'||input.image||input.images?.length||input.adProviderId))throw Error('Private publication media or feature unavailable');
+   if(visibility.kind!=='public'&&(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous'||input.adProviderId))throw Error('Private publication media or feature unavailable');
    const text=clean(input.text,5000),title=clean(input.title,200);
-   const images=input.images===undefined?undefined:validateGallery(input.images,id,publicBase().origin);
+   const images=input.images===undefined?undefined:validateGallery(input.images,id,publicBase().origin,visibility.kind!=='public');
    const storyDesign=input.storyDesign===undefined?undefined:validateStoryDesign(input.storyDesign);
    if(type==='story'&&images&&images.length>1)throw Error('A story supports one image or video');
    if(type==='post'&&storyDesign)throw Error('Invalid story design for post');
    if(type==='story'&&input.mediaKind==='file')throw Error('Invalid story attachment');
    if(images&&input.mediaKind&&input.mediaKind!=='image')throw Error('Invalid gallery media type');
    const image=images?.[0]||validMedia(input.image);
-   for(const value of [image,...(images||[])])if(value){const u=new URL(value);if(u.origin===publicBase().origin&&u.pathname.startsWith('/social/media/')&&!u.pathname.startsWith('/social/media/'+id.slice(2)+'/'))throw Error('Invalid media owner')}
+   for(const value of [image,...(images||[])])if(value){const u=new URL(value);if(visibility.kind!=='public'&&!isPrivateMediaUrl(value,id)||visibility.kind==='public'&&u.pathname.startsWith('/social/private-media/'))throw Error('Invalid media visibility');if(u.origin===publicBase().origin&&u.pathname.startsWith('/social/media/')&&!u.pathname.startsWith('/social/media/'+id.slice(2)+'/'))throw Error('Invalid media owner')}
    if(!text&&!title&&!image&&!validMedia(input.link)&&!storyDesign?.layers.length)throw Error('Post cannot be empty');
    if(input.adv!==undefined&&typeof input.adv!=='boolean')throw Error('Invalid ADV flag');
    if(input.aiGenerated!==undefined&&typeof input.aiGenerated!=='boolean')throw Error('Invalid AI Generated flag');
