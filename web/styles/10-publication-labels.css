@@ -22,3 +22,6 @@
 
 .sw-affiliate-ad{margin:12px 0;padding:14px 16px;background:var(--paper);color:var(--ink);border:1px solid var(--stroke);border-radius:12px}.sw-affiliate-ad small{color:var(--sub);font-weight:650}.sw-affiliate-ad p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.sw-affiliate-ad a{color:var(--purple-deep);font-weight:650;overflow-wrap:anywhere}:root[data-ownsfera-theme="dark"] .sw-affiliate-ad a{color:#d4beff}
 
+
+/* Composer audience controls and independent circle management dialog. */
+.sw-audience-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.sw-form .sw-audience-options .sw-adv-option{min-height:44px;overflow-wrap:anywhere;max-width:100%}.sw-audience-options .sw-audience-edit{margin-left:auto;min-height:44px}.sw-audience-options .sw-hint{margin:0;width:100%}.sw-circle-dialog .sw-card{padding:0!important;margin:0 0 16px!important;border:0;box-shadow:none;background:transparent}.sw-circle-dialog .sw-form{padding:12px 0;border-bottom:1px solid var(--stroke)}.sw-circle-dialog .sw-form textarea{background:var(--bg);color:var(--ink);border-color:var(--stroke)}
