@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import React from 'react';
+import React,{useState} from 'react';
 import {act,create} from 'react-test-renderer';
 import {ComposerPage} from '../social/pages/composer.tsx';
 import {FollowPage} from '../social/pages/follow.tsx';
@@ -10,14 +10,14 @@ async function fixture(fn){
  const old=new Map(),roots=[],events=[],requests=[];
  const win={__VW_ACCOUNT_ID__:'profile'};
  for(const [k,v] of Object.entries({window:win,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);return new Response('{}',{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
- const mount=async(element)=>{let r;await act(async()=>{r=create(element)});roots.push(r);return r};
+ const mount=async(element,options)=>{let r;await act(async()=>{r=create(element,options)});roots.push(r);return r};
  const setters=names=>Object.fromEntries(names.split(',').map(k=>[k,(...v)=>events.push([k,...v])]));
  try{await fn({mount,events,requests,setters})}finally{for(const r of roots)await act(async()=>r.unmount());for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 }
 test('composer preserves validation, labels, attachments and publish action',async()=>fixture(async({mount,events,setters})=>{
  const draft={kind:'post',file:null,galleryFiles:[],storyDesign:defaultStoryDesign(),previewBusy:false,preparedFile:null,mediaPreview:null,content:'',link:'',title:'',adv:false,aiGenerated:false,adProviderId:'',...setters('changeKind,setStoryDesign,setPrimaryFile,setGalleryFiles,setMediaPreview,setPreparedFile,setFile,setContent,setLink,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles')};
  const ref={current:{click:()=>events.push(['file-picker'])}};
- const props={draft,adProviders:[{id:'p',name:'Partner',type:'affiliate'}],working:false,submitPost:async()=>events.push(['submit']),messageInput:{current:null},cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')};
+ const props={draft,doAction:async f=>f(),adProviders:[{id:'p',name:'Partner',type:'affiliate'}],working:false,submitPost:async()=>events.push(['submit']),messageInput:{current:null},cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')};
  const r=await mount(h(ComposerPage,props));const publish=()=>r.root.findAllByType('button').find(b=>b.props.className==='sw-primary sw-publication-publish');
  assert.equal(publish().props.disabled,true);
  await act(async()=>r.root.findByType('textarea').props.onChange({target:{value:'Message'}}));
@@ -45,4 +45,40 @@ test('follow screen preserves ambiguous choices, candidate selection and busy gu
  await act(async()=>r.root.findAllByType('button')[2].props.onClick());assert.ok(events.some(e=>e[0]==='createPost'&&e[2]==='story'));
  await act(async()=>r.root.findAllByType('button')[3].props.onClick());assert.equal(JSON.parse(requests.at(-1)[1].body).url,props.candidates[0].url);
  await act(async()=>r.update(h(FollowPage,{...props,working:true,sharedChoice:null,candidates:[]})));const count=events.length;await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));assert.equal(events.length,count);assert.equal(r.root.findByType('button').props.disabled,true);
+}));
+
+test('composer audience follows labels; edit dialog preserves draft and never publishes after deleting selected circles',async()=>fixture(async({mount,events,setters,requests})=>{
+ const circles=[{id:'one',owner:'me',name:'Friends',members:[]},{id:'two',owner:'me',name:'Family',members:[]}];
+ const draft={kind:'post',file:null,galleryFiles:[],storyDesign:defaultStoryDesign(),previewBusy:false,preparedFile:null,mediaPreview:null,content:'Private draft',link:'',title:'',adv:false,aiGenerated:false,adProviderId:'',...setters('changeKind,setStoryDesign,setPrimaryFile,setGalleryFiles,setMediaPreview,setPreparedFile,setFile,setContent,setLink,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles')};
+ const ref={current:null};let selected,opened=0,closed=0;
+ window.confirm=()=>true;
+ function Probe(){
+  const [available,setAvailable]=useState(circles),[visibility,setVisibility]=useState({kind:'public'});
+  selected=visibility;
+  return h(ComposerPage,{draft,circles:available,visibility,setVisibility,doAction:async fn=>{await fn();if(requests.at(-1)[1].method==='DELETE')setAvailable(old=>old.filter(c=>!requests.at(-1)[0].endsWith('/'+c.id)))},adProviders:[],working:false,submitPost:async()=>events.push(['submit']),messageInput:ref,cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')});
+ }
+ const r=await mount(h(Probe),{createNodeMock:element=>element.type==='dialog'?{showModal:()=>opened++,close:()=>closed++}:null});
+ const publication=()=>r.root.findAllByType('form').find(n=>n.props.className.includes('sw-publication-form'));
+ const legends=publication().findAllByType('legend').map(n=>n.props.children);
+ assert.deepEqual(legends,['Labels','Audience']);
+ const radio=kind=>publication().findAllByType('input').find(n=>n.props.type==='radio'&&n.props.value===kind);
+ await act(async()=>radio('circles').props.onChange());
+ const audience=()=>publication().findAllByType('fieldset')[1];
+ for(const input of audience().findAllByType('input').filter(n=>n.props.type==='checkbox'))await act(async()=>input.props.onChange({target:{checked:true}}));
+ assert.deepEqual(selected.circleIds,['one','two']);
+ const publish=()=>publication().findAllByType('button').find(n=>n.props.className==='sw-primary sw-publication-publish');
+ assert.equal(publish().props.disabled,false);
+ await act(async()=>audience().findByType('button').props.onClick());assert.equal(opened,1);
+ const dialog=r.root.findByType('dialog');assert.equal(publication().findAllByType('dialog').length,0);
+ for(const id of ['one','two']){
+  const form=dialog.findAllByType('form')[0];await act(async()=>form.findAllByType('button')[1].props.onClick());
+  assert.equal(requests.at(-1)[0],'/api/social/circles/'+id);
+ }
+ assert.deepEqual(selected,{kind:'circles',circleIds:[]});assert.equal(publish().props.disabled,true);
+ let prevented=0;await act(async()=>publication().props.onSubmit({preventDefault:()=>prevented++}));assert.equal(prevented,1);
+ assert.equal(events.some(e=>e[0]==='submit'),false);
+ await act(async()=>dialog.findAllByType('button').find(n=>n.props.children==='Close').props.onClick());assert.equal(closed,1);
+ assert.equal(publication().findByType('textarea').props.value,'Private draft');
+ assert.equal(radio('circles').props.disabled,true);
+ await act(async()=>radio('private').props.onChange());assert.equal(selected.kind,'private');assert.equal(publish().props.disabled,false);
 }));

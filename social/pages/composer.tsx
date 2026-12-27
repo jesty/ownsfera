@@ -1,6 +1,7 @@
+import {CircleManagerDialog,type CircleAction} from '../features/circles/settings';
 import {AudiencePicker} from '../features/circles/audience-picker';
 import type {Circle,Visibility} from '../../src/shared/circles';
-import React,{type RefObject,type FormEvent} from 'react';
+import React,{useEffect,useRef,type RefObject,type FormEvent} from 'react';
 import {AdvMedia} from '../components/disclosure-badges';
 import {StoryComposer,GalleryDraft} from '../publication-editor';
 import {preparePhoto} from '../features/media/prepare-photo';
@@ -8,12 +9,18 @@ import LinkPreview from '../link-preview';
 import {t} from '../shared/i18n';
 import type {AdProvider} from '../model/types';
 import type {usePublicationDraft} from '../features/publications/use-publication-draft';
-type Props={circles?:Circle[];visibility?:Visibility;setVisibility?:(v:Visibility)=>void;draft:Pick<ReturnType<typeof usePublicationDraft>,'kind'|'changeKind'|'file'|'galleryFiles'|'ageRating'|'aiGenerated'|'adv'|'adProviderId'|'storyDesign'|'setStoryDesign'|'mediaPreview'|'setPrimaryFile'|'setGalleryFiles'|'previewBusy'|'preparedFile'|'setMediaPreview'|'setPreparedFile'|'setFile'|'content'|'setContent'|'link'|'setLink'|'title'|'setTitle'|'setAdv'|'setAiGenerated'|'setAgeRating'|'setAdProviderId'|'chooseFiles'>;adProviders:AdProvider[];working:boolean;submitPost:(e:FormEvent)=>Promise<void>;messageInput:RefObject<HTMLTextAreaElement|null>;cameraInput:RefObject<HTMLInputElement|null>;videoCameraInput:RefObject<HTMLInputElement|null>;libraryInput:RefObject<HTMLInputElement|null>;documentInput:RefObject<HTMLInputElement|null>;setPhotoToEdit:(v:{file:File;target:'post'|'gallery';index?:number})=>void;setError:(v:string)=>void};
-export function ComposerPage({circles,visibility,setVisibility,draft,adProviders,working,submitPost,messageInput,cameraInput,videoCameraInput,libraryInput,documentInput,setPhotoToEdit,setError}:Props){
+type Props={doAction:CircleAction;circles?:Circle[];visibility?:Visibility;setVisibility?:(v:Visibility)=>void;draft:Pick<ReturnType<typeof usePublicationDraft>,'kind'|'changeKind'|'file'|'galleryFiles'|'ageRating'|'aiGenerated'|'adv'|'adProviderId'|'storyDesign'|'setStoryDesign'|'mediaPreview'|'setPrimaryFile'|'setGalleryFiles'|'previewBusy'|'preparedFile'|'setMediaPreview'|'setPreparedFile'|'setFile'|'content'|'setContent'|'link'|'setLink'|'title'|'setTitle'|'setAdv'|'setAiGenerated'|'setAgeRating'|'setAdProviderId'|'chooseFiles'>;adProviders:AdProvider[];working:boolean;submitPost:(e:FormEvent)=>Promise<void>;messageInput:RefObject<HTMLTextAreaElement|null>;cameraInput:RefObject<HTMLInputElement|null>;videoCameraInput:RefObject<HTMLInputElement|null>;libraryInput:RefObject<HTMLInputElement|null>;documentInput:RefObject<HTMLInputElement|null>;setPhotoToEdit:(v:{file:File;target:'post'|'gallery';index?:number})=>void;setError:(v:string)=>void};
+export function ComposerPage({doAction,circles,visibility,setVisibility,draft,adProviders,working,submitPost,messageInput,cameraInput,videoCameraInput,libraryInput,documentInput,setPhotoToEdit,setError}:Props){
  const {kind,changeKind,file,galleryFiles,ageRating,aiGenerated,adv,adProviderId,storyDesign,setStoryDesign,mediaPreview,setPrimaryFile,setGalleryFiles,previewBusy,preparedFile,setMediaPreview,setPreparedFile,setFile,content,setContent,link,setLink,title,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles}=draft;
- return <form className={'sw-form sw-card sw-publication-form'+(kind==='post'?' sw-post-composer':'')} onSubmit={submitPost}>
+ const circleDialog=useRef<HTMLDialogElement>(null);
+ const invalidAudience=visibility?.kind==='circles'&&(!visibility.circleIds.length||!circles||visibility.circleIds.some(id=>!circles.some(c=>c.id===id)));
+ useEffect(()=>{
+  if(visibility?.kind!=='circles'||!circles||!setVisibility)return;
+  const circleIds=visibility.circleIds.filter(id=>circles.some(c=>c.id===id));
+  if(circleIds.length!==visibility.circleIds.length)setVisibility({kind:'circles',circleIds});
+ },[circles,visibility,setVisibility]);
+ return <><form className={'sw-form sw-card sw-publication-form'+(kind==='post'?' sw-post-composer':'')} onSubmit={e=>{if(invalidAudience){e.preventDefault();return}void submitPost(e)}}>
     <div className="sw-choice"><button type="button" className={kind==='post'?'selected':''} onClick={()=>changeKind('post')}>{t('Post')}</button><button type="button" className={kind==='story'?'selected':''} onClick={()=>changeKind('story')}>{t('Story')}</button></div>
-    {circles&&visibility&&setVisibility&&<AudiencePicker circles={circles} value={visibility} change={v=>{setVisibility(v);if(v.kind!=='public')setAdProviderId('')}}/>}
     <AdvMedia age={kind==='story'||file||galleryFiles.length?ageRating:undefined} ai={aiGenerated&&Boolean(kind==='story'||file||galleryFiles.length)} adv={(adv||!!adProviderId)&&Boolean(kind==='story'||file||galleryFiles.length)} visual={true}>{kind==='story'?<StoryComposer link={link} design={storyDesign} onChange={setStoryDesign} file={file} preview={mediaPreview} onRemove={()=>{setPrimaryFile(null);setStoryDesign(old=>({...old,imageTransform:undefined}))}} t={t}/>:galleryFiles.length>0?<GalleryDraft files={galleryFiles} onChange={setGalleryFiles} onEdit={index=>setPhotoToEdit({file:galleryFiles[index],target:'gallery',index})} prepare={preparePhoto} t={t}/>:file&&<div className="sw-editor-preview">
      {previewBusy?<div className="sw-preview-loading" role="status">{t('Preparing attachment…')}</div>:preparedFile&&!preparedFile.type.startsWith('image/')&&!preparedFile.type.startsWith('video/')?<div className="sw-shared-document"><strong><svg className="sw-ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg> {preparedFile.name}</strong><span>{(preparedFile.size/1048576).toFixed(1)} MB</span></div>:mediaPreview&&(preparedFile?.type.startsWith('video/')?<video src={mediaPreview} controls playsInline preload="metadata"/>:<img src={mediaPreview} alt={t('Selected photo preview')} onError={()=>{setError(t('Unable to display this photo. Please select another image.'));setMediaPreview(null);setPreparedFile(null)}}/>)}
      <button type="button" className="sw-preview-remove" onClick={()=>setFile(null)} aria-label={t('Remove photo')} title={t('Remove photo')}>✕</button>
@@ -25,6 +32,7 @@ export function ComposerPage({circles,visibility,setVisibility,draft,adProviders
     {kind==='post'&&link&&<LinkPreview url={link} t={t}/>}
     <label>{t('Title')}<input maxLength={200} value={title} onChange={e=>setTitle(e.target.value)} placeholder={t('Optional title')}/></label>
     <fieldset className="sw-publication-labels"><legend>{t('Labels')}</legend><div className="sw-label-options"><label className="sw-adv-option"><input type="checkbox" checked={adv||!!adProviderId} disabled={!!adProviderId} onChange={e=>setAdv(e.target.checked)}/><span>ADV</span></label><label className="sw-adv-option"><input type="checkbox" checked={aiGenerated} onChange={e=>setAiGenerated(e.target.checked)}/><span>AI Generated</span></label>{([13,16,18] as const).map(age=><label className="sw-adv-option" key={age}><input type="checkbox" checked={ageRating===age} onChange={e=>setAgeRating(e.target.checked?age:undefined)}/><span>{age}+</span></label>)}</div></fieldset>
+    {circles&&visibility&&setVisibility&&<AudiencePicker circles={circles} value={visibility} change={v=>{setVisibility(v);if(v.kind!=='public')setAdProviderId('')}} edit={()=>circleDialog.current?.showModal()} working={working}/>}
     <label>{t('Ad provider')}<select disabled={visibility?.kind!==undefined&&visibility.kind!=='public'} value={adProviderId} onChange={e=>setAdProviderId(e.target.value)}><option value="">{t('None')}</option>{adProviders.map(p=><option key={p.id} value={p.id}>{p.name} · {p.type==='adsense'?'Google AdSense':'Affiliate'}</option>)}</select></label>
     <div className={"sw-camera-controls"+(kind==='post'?' sw-camera-controls-files':'')}>
      <input ref={cameraInput} className="sw-file-hidden" type="file" accept="image/*" capture="environment" aria-label={t('Take a photo')} onChange={e=>{chooseFiles(Array.from(e.target.files||[]));e.target.value=''}}/>
@@ -40,6 +48,6 @@ export function ComposerPage({circles,visibility,setVisibility,draft,adProviders
     <p className="sw-hint">{t('Videos up to 60 MB are prepared automatically. Other files: up to 15 MB.')}</p>
     
     <p className="sw-hint">{t(visibility&&visibility.kind!=='public'?'Only your selected audience can read this publication.':'Your posts and stories will be published to your personal RSS feed.')}</p>
-    <button className="sw-primary sw-publication-publish" disabled={working||visibility?.kind==='circles'&&!visibility.circleIds.length||previewBusy||(!!file&&!preparedFile)||(!title.trim()&&!content.trim()&&!file&&!link.trim()&&!(kind==='story'&&storyDesign.layers.some(l=>l.text.trim())))}>{working?t('Publishing…'):t('Publish')}</button>
-   </form>;
+    <button className="sw-primary sw-publication-publish" disabled={working||invalidAudience||previewBusy||(!!file&&!preparedFile)||(!title.trim()&&!content.trim()&&!file&&!link.trim()&&!(kind==='story'&&storyDesign.layers.some(l=>l.text.trim())))}>{working?t('Publishing…'):t('Publish')}</button>
+   </form>{circles&&<CircleManagerDialog dialog={circleDialog} circles={circles} working={working} action={doAction}/>}</>;
 }
