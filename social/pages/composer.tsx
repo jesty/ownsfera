@@ -1,7 +1,7 @@
 import {PublicationOptions} from '../features/publications/publication-options';
 import type {Circle,Visibility} from '../../src/shared/circles';
 import React,{useEffect,type RefObject,type FormEvent} from 'react';
-import {AdvMedia} from '../components/disclosure-badges';
+import {AdvMedia,DisclosureBadges} from '../components/disclosure-badges';
 import {StoryComposer,GalleryDraft} from '../publication-editor';
 import {preparePhoto} from '../features/media/prepare-photo';
 import LinkPreview from '../link-preview';
@@ -19,11 +19,11 @@ export function ComposerPage({editCircles,circles,visibility,setVisibility,draft
  },[circles,visibility,setVisibility]);
  return <form className={'sw-form sw-card sw-publication-form'+(kind==='post'?' sw-post-composer':'')} onSubmit={e=>{if(invalidAudience){e.preventDefault();return}void submitPost(e)}}>
     <div className="sw-choice"><button type="button" className={kind==='post'?'selected':''} onClick={()=>changeKind('post')}>{t('Post')}</button><button type="button" className={kind==='story'?'selected':''} onClick={()=>changeKind('story')}>{t('Story')}</button></div>
-    <AdvMedia age={kind==='story'||file||galleryFiles.length?ageRating:undefined} ai={aiGenerated&&Boolean(kind==='story'||file||galleryFiles.length)} adv={(adv||!!adProviderId)&&Boolean(kind==='story'||file||galleryFiles.length)} visual={true}>{kind==='story'?<StoryComposer link={link} design={storyDesign} onChange={setStoryDesign} file={file} preview={mediaPreview} onRemove={()=>{setPrimaryFile(null);setStoryDesign(old=>({...old,imageTransform:undefined}))}} t={t}/>:galleryFiles.length>0?<GalleryDraft files={galleryFiles} onChange={setGalleryFiles} onEdit={index=>setPhotoToEdit({file:galleryFiles[index],target:'gallery',index})} prepare={preparePhoto} t={t}/>:file&&<div className="sw-editor-preview">
+    {kind==='story'?<StoryComposer badges={<DisclosureBadges age={ageRating} ai={aiGenerated} adv={adv||!!adProviderId}/>} link={link} design={storyDesign} onChange={setStoryDesign} file={file} preview={mediaPreview} onRemove={()=>{setPrimaryFile(null);setStoryDesign(old=>({...old,imageTransform:undefined}))}} t={t}/>:<AdvMedia age={file||galleryFiles.length?ageRating:undefined} ai={aiGenerated&&Boolean(file||galleryFiles.length)} adv={(adv||!!adProviderId)&&Boolean(file||galleryFiles.length)} visual={true}>{galleryFiles.length>0?<GalleryDraft files={galleryFiles} onChange={setGalleryFiles} onEdit={index=>setPhotoToEdit({file:galleryFiles[index],target:'gallery',index})} prepare={preparePhoto} t={t}/>:file&&<div className="sw-editor-preview">
      {previewBusy?<div className="sw-preview-loading" role="status">{t('Preparing attachment…')}</div>:preparedFile&&!preparedFile.type.startsWith('image/')&&!preparedFile.type.startsWith('video/')?<div className="sw-shared-document"><strong><svg className="sw-ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg> {preparedFile.name}</strong><span>{(preparedFile.size/1048576).toFixed(1)} MB</span></div>:mediaPreview&&(preparedFile?.type.startsWith('video/')?<video src={mediaPreview} controls playsInline preload="metadata"/>:<img src={mediaPreview} alt={t('Selected photo preview')} onError={()=>{setError(t('Unable to display this photo. Please select another image.'));setMediaPreview(null);setPreparedFile(null)}}/>)}
      <button type="button" className="sw-preview-remove" onClick={()=>setFile(null)} aria-label={t('Remove photo')} title={t('Remove photo')}>✕</button>
      {!previewBusy&&preparedFile?.type.startsWith('image/')&&<button type="button" className="sw-preview-edit" onClick={()=>setPhotoToEdit({file:preparedFile,target:'post'})}>{t('Edit photo')}</button>}
-    </div>}</AdvMedia>
+    </div>}</AdvMedia>}
     
     <label className="sw-publication-message">{t('Your message')}<textarea ref={messageInput} value={content} maxLength={5000} rows={6} onChange={e=>setContent(e.target.value)} placeholder={t('What would you like to share?')}/></label>
     <label>{t('Link URL')}<input type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://…"/></label>

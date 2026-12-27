@@ -109,3 +109,19 @@ test('native selects fetch the latest custom affiliate and AdSense providers wit
  const fallback=await mount(h(PublicationOptions,{circles:[],visibility:{kind:'public'},setVisibility:()=>{},editCircles:()=>{},working:false,adv:false,aiGenerated:false,adProviders:[custom],adProviderId:'',setAdv:()=>{},setAiGenerated:()=>{},setAgeRating:()=>{},setAdProviderId:()=>{}}));
  assert.ok(fallback.root.findAllByType('option').some(o=>o.props.value==='custom'));
 }));
+
+test('all story disclosure badges are anchored to the canvas stage, not the emoji toolbar',async()=>fixture(async({mount,setters})=>{
+ const draft={kind:'story',file:null,galleryFiles:[],storyDesign:defaultStoryDesign(),previewBusy:false,preparedFile:null,mediaPreview:null,content:'',link:'',title:'',adv:true,aiGenerated:true,ageRating:16,adProviderId:'',...setters('changeKind,setStoryDesign,setPrimaryFile,setGalleryFiles,setMediaPreview,setPreparedFile,setFile,setContent,setLink,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles')};
+ const ref={current:null};
+ const props={draft,editCircles:()=>{},adProviders:[],working:false,submitPost:async()=>{},messageInput:ref,cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')};
+ const r=await mount(h(ComposerPage,props));
+ const stage=()=>r.root.findByProps({className:'sw-story-stage'});
+ const badges=()=>stage().findAllByType('span').filter(n=>n.props.className?.includes('sw-adv-badge'));
+ const composer=r.root.findByProps({className:'sw-story-composer'});
+ assert.deepEqual(badges().map(n=>n.props.children),['ADV','AI Generated', [16,'+']]);
+ assert.equal(composer.findByProps({className:'sw-emoji-picker'}).findAllByType('span').length,0);
+ assert.equal(r.root.findAllByProps({className:'sw-adv-media'}).length,0);
+ await act(async()=>r.update(h(ComposerPage,{...props,draft:{...draft,adv:false,aiGenerated:false,ageRating:undefined}})));
+ assert.equal(badges().length,0);
+ assert.equal(stage().findAllByProps({className:'sw-story-art sw-story-art-edit'}).length,1);
+}));
