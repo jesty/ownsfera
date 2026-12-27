@@ -8,7 +8,7 @@ import {profileAge} from '../../family-store.js';
 import {circles,createCircle,changeCircle,deleteCircle,uuidPattern} from './repository.js';
 import {readPrivateFile} from './static-feeds.js';
 
-export const circlesEnabled=()=>process.env.OWNSFERA_EXPERIMENTAL_CIRCLES==='1'&&!DEMO;
+export const circlesEnabled=()=>!DEMO&&(process.env.OWNSFERA_EXPERIMENTAL_CIRCLES===undefined||process.env.OWNSFERA_EXPERIMENTAL_CIRCLES==='1');
 export async function handleCircles(req:IncomingMessage,res:ServerResponse,path:string,method:string,identity:Identity,mutate:SocialMutate){
  if(path!=='circles'&&!path.startsWith('circles/')&&!path.startsWith('private-feed/'))return false;
  if(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous'){send(res,404,{error:'Feature unavailable'});return true}

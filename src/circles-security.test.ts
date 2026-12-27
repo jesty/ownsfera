@@ -99,6 +99,10 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   async function localRequest(method:string,path:string,identity=principal,data:unknown={}){
    const f=request(method,data);assert.equal(await handleCircles(f.req,f.res,path,method,identity,mutate),true);return f;
   }
+  delete process.env.OWNSFERA_EXPERIMENTAL_CIRCLES;
+  assert.equal((await localRequest('GET','circles')).status(),200);
+  process.env.OWNSFERA_EXPERIMENTAL_CIRCLES='invalid';
+  assert.equal((await localRequest('GET','circles')).status(),404);
   process.env.OWNSFERA_EXPERIMENTAL_CIRCLES='0';
   assert.equal((await localRequest('GET','circles')).status(),404);
   process.env.OWNSFERA_EXPERIMENTAL_CIRCLES='1';
