@@ -1,3 +1,4 @@
+import {generatePrivateFiles,invalidatePrivate} from '../circles/static-feeds.js';
 import {readFile,mkdir,writeFile,rename} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -19,10 +20,10 @@ export async function load(id:string,identity?:Identity):Promise<SocialUser>{
  try{const parsed=storageReady()?(readSocial<SocialUser>(id)||blank(identity)):JSON.parse(await readFile(userPath(id),'utf8'));return { ...blank(identity),...parsed,algorithm:normalizeAlgorithm(parsed.algorithm),read:Array.isArray(parsed.read)?parsed.read.filter((x:unknown)=>typeof x==='string').slice(-5000):[] }}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return blank(identity);throw error}
 }
 export async function save(id:string,record:SocialUser,regeneratePublic=true,previous?:SocialUser){
- requireDemoActive(id);if(storageReady())transaction(()=>writeSocial(id,record));else{const target=userPath(id);await mkdir(dirname(target),{recursive:true,mode:0o700});
+ requireDemoActive(id);if(storageReady())transaction(()=>{if(regeneratePublic)invalidatePrivate(id);writeSocial(id,record)});else{const target=userPath(id);await mkdir(dirname(target),{recursive:true,mode:0o700});
  const tmp=target+'.'+randomUUID()+'.tmp';
  await writeFile(tmp,JSON.stringify(record),{mode:0o600});await rename(tmp,target);}
- if(regeneratePublic)await generatePublicFiles(id,record,previous);
+ if(regeneratePublic){await generatePublicFiles(id,record,previous);await generatePrivateFiles(id,record)}
 }
 export async function mutateSocial<T>(id:string,identity:Identity,fn:(x:SocialUser)=>Promise<T>|T,regeneratePublic:boolean,afterSave:(id:string,user:SocialUser)=>void):Promise<T>{
  const prior=queues.get(id)||Promise.resolve();

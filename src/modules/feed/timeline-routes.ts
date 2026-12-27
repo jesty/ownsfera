@@ -1,3 +1,6 @@
+import {privateItems} from '../circles/static-feeds.js';
+import {circlesEnabled} from '../circles/routes.js';
+import {canReadPost} from '../circles/repository.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Identity} from '../../auth.js';
 import {send,body} from '../../server/social-http.js';
@@ -26,6 +29,9 @@ export async function handleTimeline(req:IncomingMessage,res:ServerResponse,url:
    const scope=JSON.stringify([url.searchParams.get('feed')||'',url.searchParams.get('feeds')!=='0',url.searchParams.get('auctions')!=='0',profileAge(id),blacklistFor(id)]);
    const cursor=parseCursor(url.searchParams.get('cursor')||'');
    const result=cursor&&timelinePage<Item>(id,scope,cursor.token,cursor.offset);
+   if(result&&result.items.some(({item})=>item.restricted)){
+    for(const {item} of result.items){if(!item.restricted)continue;const match=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})$/.exec(new URL(item.link).pathname);const owner=match?'u_'+match[1]:'';const current=owner&&(await load(owner)).posts.find(p=>p.id===item.id);if(!circlesEnabled()||!current||!canReadPost(owner,current,baseUrl(id))){send(res,409,{error:'Timeline expired',reset:true});return true}}
+   }
    if(!result){send(res,409,{error:'Timeline expired',reset:true});return true}send(res,200,result);return true;
   }
   if(method==='GET'&&path==='state'){
@@ -38,7 +44,7 @@ export async function handleTimeline(req:IncomingMessage,res:ServerResponse,url:
    const resolvedSources=user.sources.map(normalizeRssSource).map(source=>{const feed=feeds.find(f=>f.slug===source.slug);return {...source,ownsfera:source.type==='user'||(feed?.ownsfera??source.ownsfera??false),...(source.type==='user'&&feed&&!feed.error?{name:feed.name,handle:feed.handle,bio:feed.bio}:{})}});
    const classified=resolvedSources.filter(source=>source.type==='rss'&&source.ownsfera!==user.sources.find(old=>old.slug===source.slug)?.ownsfera&&feeds.some(feed=>feed.slug===source.slug&&!feed.error&&feed.ownsfera!==undefined));
    if(classified.length)await mutate(id,identity,current=>{for(const source of classified){const saved=current.sources.find(old=>old.slug===source.slug&&old.url===source.url);if(saved)saved.ownsfera=source.ownsfera}},false);
-   const personal:Feed={slug:'me',name:user.profile.nick,handle:user.profile.nick,bio:user.profile.bio,avatar:user.profile.avatar,url:baseUrl(id),type:'user',items:postItems(id,user)};
+   const personal:Feed={slug:'me',name:user.profile.nick,handle:user.profile.nick,bio:user.profile.bio,avatar:user.profile.avatar,url:baseUrl(id),type:'user',items:[...postItems(id,user),...(circlesEnabled()?await privateItems(id,baseUrl(id)):[])].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt))};
    const age=profileAge(id);const all=[personal,...feeds,...auctions].filter(f=>!urlBlocked(id,f.url)).map(f=>({...f,items:f.items.filter(raw=>{const item:Item=raw;return ageAllowed(age,item)&&!urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))})}));
    if(storageReady()&&url.searchParams.get('paged')==='1'){
     const slug=url.searchParams.get('feed')||'',showFeeds=url.searchParams.get('feeds')!=='0',showAuctions=url.searchParams.get('auctions')!=='0';

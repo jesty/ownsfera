@@ -1,3 +1,4 @@
+import {isPublic} from '../circles/repository.js';
 import {join} from 'node:path';
 import {readdir,unlink} from 'node:fs/promises';
 import {ROOT} from '../../multi-store.js';
@@ -13,7 +14,7 @@ const PUBLIC=join(ROOT,'social','public');
 export const escapeHtml=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const escapeXml=escapeHtml;
 function postUrl(id:string,p:Post){return new URL('post/'+encodeURIComponent(p.id),baseUrl(id)).href}
-export function postItems(id:string,user:SocialUser):Item[]{return user.posts.map(p=>({ageRating:p.ageRating,aiGenerated:p.aiGenerated===true,adProvider:user.adProviders?.find(a=>a.id===p.adProviderId),adv:p.adv===true||!!p.adProviderId,commentsUrl:commentEndpoint(postUrl(id,p)),reactionsUrl:reactionEndpoint(postUrl(id,p)),commentPolicy:effectiveCommentPolicy(user.commentPolicy,p.commentPolicy),id:p.id,title:p.title||p.text.slice(0,90)||'Update',description:p.text,image:p.image,link:postUrl(id,p),externalUrl:p.link||undefined,publishedAt:p.createdAt,type:p.type,author:user.profile.nick,mediaKind:p.mediaKind,images:p.images,storyDesign:p.storyDesign}))}
+export function postItems(id:string,user:SocialUser):Item[]{return user.posts.filter(isPublic).map(p=>({ageRating:p.ageRating,aiGenerated:p.aiGenerated===true,adProvider:user.adProviders?.find(a=>a.id===p.adProviderId),adv:p.adv===true||!!p.adProviderId,commentsUrl:commentEndpoint(postUrl(id,p)),reactionsUrl:reactionEndpoint(postUrl(id,p)),commentPolicy:effectiveCommentPolicy(user.commentPolicy,p.commentPolicy),id:p.id,title:p.title||p.text.slice(0,90)||'Update',description:p.text,image:p.image,link:postUrl(id,p),externalUrl:p.link||undefined,publishedAt:p.createdAt,type:p.type,author:user.profile.nick,mediaKind:p.mediaKind,images:p.images,storyDesign:p.storyDesign}))}
 function publicationMedia(i:Item):string{
  const media=publicationMediaContent(i);
  if(!i.adv&&!i.aiGenerated&&!i.ageRating)return media;
@@ -63,7 +64,7 @@ export async function generatePublicFiles(id:string,user:SocialUser,previous?:So
  for(const p of articlePages)await atomicText(p.file,p.body);
  // A deleted publication must not remain reachable through an old static permalink.
  // Retain old permalink files for still-published posts outside the RSS window.
- const active=new Set(user.posts.map(p=>p.id+'.html'));
+ const active=new Set(user.posts.filter(isPublic).map(p=>p.id+'.html'));
  const postDir=join(root,'post');
  for(const name of await readdir(postDir).catch(()=>[])){
   if(/^[a-f0-9-]{36}\.html$/.test(name)&&!active.has(name))await unlink(join(postDir,name)).catch(()=>{});
