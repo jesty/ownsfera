@@ -45,3 +45,11 @@ test('draft gallery limits, image previews, focus and processing failure',async(
   await act(async()=>get().setFile(pictures[1]));assert.equal(get().file,null);assert.match(errors.at(-1),/photo could not be processed/);
  }finally{if(prev)Object.defineProperty(globalThis,'createImageBitmap',prev);else Reflect.deleteProperty(globalThis,'createImageBitmap');if(doc)Object.defineProperty(globalThis,'document',doc);else Reflect.deleteProperty(globalThis,'document')}
 }));
+
+test('a masked draft cannot switch to a post or video until its masks are removed',async()=>fixture(async({get,errors})=>{
+ await act(async()=>get().changeKind('story'));
+ await act(async()=>get().setStoryDesign({...get().storyDesign,faceMask:{circleId:'one',stickers:[{id:'a',x:50,y:50,size:30}]}}));
+ await act(async()=>get().changeKind('post'));assert.equal(get().kind,'story');
+ await act(async()=>get().chooseFiles([file('video/mp4')]));assert.equal(get().file,null);
+ assert.equal(errors.filter(e=>e==='Remove face masks before changing media type').length,2);
+}));

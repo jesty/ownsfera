@@ -1,4 +1,6 @@
-import {privateMediaPattern,privateMediaReferenced,canReadPrivateMedia} from './modules/circles/media-access.js';
+import {renderMaskedStory} from './modules/publications/masked-story.js';
+import type {StoryDesign} from './shared/publication-design.js';
+import {isPrivateMediaUrl,privateMediaPattern,privateMediaReferenced,canReadPrivateMedia} from './modules/circles/media-access.js';
 import {isPublic} from './modules/circles/repository.js';
 import {prepareVideo} from './modules/publications/video-preparation.js';
 import {MAX_VIDEO_INPUT} from './shared/video-quality.js';
@@ -86,7 +88,12 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
    }
    extension=kind;bytes=raw;
   }
-  await serialized(async()=>{
+  const url=await storeMediaBytes(id,restricted,extension,bytes);
+  result(res,201,{url,kind:extension==='webp'?'image':['mp4','webm'].includes(extension)?'video':'file',size:bytes.length,...(duration===undefined?{}:{duration})});
+ }catch(error){const message=error instanceof Error?error.message:'Media upload failed';result(res,/unsupported|invalid|limit|empty|exceeds|could not be processed/i.test(message)?400:500,{error:message})}
+}
+async function storeMediaBytes(id:string,restricted:boolean,extension:string,bytes:Buffer){
+ return serialized(async()=>{
   requireDemoActive(id);
   const folder=directory(id,restricted);
   await mkdir(folder,{recursive:true,mode:0o700});
@@ -102,10 +109,18 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
    await writeFile(tmp,bytes,{mode:0o600,flag:'wx'});
    await rename(tmp,target);
   }
-  const origin=(process.env.PUBLIC_URL||'http://localhost:3000').replace(/\/$/,'');
-  result(res,201,{url:origin+(restricted?'/social/private-media/':'/social/media/')+id.slice(2)+'/'+key+'.'+extension,kind:extension==='webp'?'image':['mp4','webm'].includes(extension)?'video':'file',size:bytes.length,...(duration===undefined?{}:{duration})});
-  });
- }catch(error){const message=error instanceof Error?error.message:'Media upload failed';result(res,/unsupported|invalid|limit|empty|exceeds|could not be processed/i.test(message)?400:500,{error:message})}
+  return new URL((restricted?'/social/private-media/':'/social/media/')+id.slice(2)+'/'+key+'.'+extension,publicBase()).href;
+ });
+}
+/** Source must already be in the owner's protected upload namespace; no public original is ever written. */
+export async function prepareMaskedStory(id:string,source:string,design:StoryDesign){
+ if(!isPrivateMediaUrl(source,id)||!source.endsWith('.webp'))throw Error('Invalid masked story photo');
+ const match=privateMediaPattern.exec(new URL(source).pathname)!;
+ const input=await readFile(join(directory(id,true),match[2]+'.webp'));
+ const {masked,unmasked}=await imageGate.run(()=>renderMaskedStory(input,design));
+ const privateImage=await storeMediaBytes(id,true,'webp',unmasked);
+ const publicImage=await storeMediaBytes(id,false,'webp',masked);
+ return {privateImage,publicImage};
 }
 /** Copy only locally owned immutable attachments to the target ACL namespace. */
 export async function rehomePublicationMedia(id:string,post:Post,restricted:boolean){

@@ -101,7 +101,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   const mutate:SocialMutate=async(_owner,_identity,fn)=>{const result=await fn(user);writeSocial(owner,user);await generatePrivateFiles(owner,user);return result};
   function request(method:string,data:unknown={},headers:Record<string,string>={}){
    let status=0,body:Buffer|undefined,returnedHeaders:Record<string,string>={};
-   const req=Object.assign(Readable.from([Buffer.from(JSON.stringify(data))]),{method,headers}) as unknown as IncomingMessage;
+   const req=Object.assign(Readable.from([Buffer.isBuffer(data)?data:Buffer.from(JSON.stringify(data))]),{method,headers}) as unknown as IncomingMessage;
    const res={writeHead:(code:number,h:Record<string,string>)=>{status=code;returnedHeaders=h},end:(value?:Buffer|string)=>{if(value)body=Buffer.from(value)}} as unknown as ServerResponse;
    return {req,res,status:()=>status,body:()=>body?.toString(),headers:()=>returnedHeaders};
   }
@@ -160,11 +160,11 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   const localId='u_'+'b'.repeat(40),remoteSource={slug:'remote',name:'Remote',handle:'Remote',bio:'',url:remote+'rss.xml',type:'rss' as const};
   const follower=blank();follower.sources=[remoteSource];writeSocial(localId,follower);
   const author=remoteAuthor(remoteSource)!;assert.ok(author);assert.equal(remoteAuthor({...remoteSource,url:'http://remote.example/social/u/'+'c'.repeat(40)+'/rss.xml'}),null);
-  const rev=randomUUID(),remotePost=randomUUID(),item={id:remotePost,link:remote+'post/'+remotePost,restricted:true,title:'Private remote',description:'remote text',image:remote.replace('/social/u/','/social/private-media/')+'a'.repeat(64)+'.webp',publishedAt:new Date().toISOString(),type:'post'};
+  const rev=randomUUID(),remotePost=randomUUID(),item={id:remotePost,link:remote+'post/'+remotePost,restricted:true,maskedStory:true,title:'Private remote',description:'remote text',image:remote.replace('/social/u/','/social/private-media/')+'a'.repeat(64)+'.webp',publishedAt:new Date().toISOString(),type:'post'};
   const manifest={version:1,revision:rev,owner:remote,recipient:local,feeds:[a,b]};
   const fetchSnapshot=async(_viewer:string,_author:typeof author,kind:string,_maxBytes?:number)=>({contentType:'application/json',body:Buffer.from(JSON.stringify(kind==='manifest'?manifest:{version:1,revision:rev,owner:remote,items:[item]}))});
   await syncRemotePrivate(localId,author,fetchSnapshot);
-  const cached=await readRemotePrivate(localId,author);assert.equal(cached.length,1);
+  const cached=await readRemotePrivate(localId,author);assert.equal(cached.length,1);assert.equal(cached[0].maskedStory,true);
   const projected=remoteDisplayItem(localId,author,cached[0]);assert.match(projected.image!,/private-remote/);assert.match(projected.privateDetailUrl!,/post-/);
   const hash=new URL(projected.privateDetailUrl!).pathname.split('/')[3];assert.equal(followedRemoteAuthor(localId,hash)?.url,remote);
   assert.deepEqual(await readRemotePrivate(owner,author),[]);
@@ -256,5 +256,96 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
   for(const name of aggregates)assert.match((await publicFile(prefix+name))!.content.toString(),/VISIBILITY TRANSITION/);
   assert.ok(await publicFile(permalink));
+
+  // Masked photo story: upload original to private storage, generate two immutable rasters,
+  // keep the same publication ID, leak neither source nor protected URL in public files.
+  const sharp=(await import('sharp')).default;
+  const rawPhoto=await sharp({create:{width:720,height:1280,channels:3,background:'#ff0000'}}).jpeg().toBuffer();
+  const original=request('POST',rawPhoto,{'content-type':'image/jpeg'});
+  await uploadMedia(original.req,original.res,editor,true);assert.equal(original.status(),201);
+  const originalUrl=JSON.parse(original.body()!).url as string;
+  const design={background:'#000000',layers:[],faceMask:{circleId:group1,stickers:[{id:'one',x:50,y:50,size:30},{id:'two',x:20,y:25,size:20}]}};
+  const maskedInput={type:'story',text:'MASKED PHOTO',mediaKind:'image',image:originalUrl,storyDesign:design};
+  const writeMasked=async(data:unknown,who=editorIdentity)=>{const f=request('POST',data);await handlePublicationWrites(f.req,f.res,new URL('https://owner.example/api/social/posts'),'posts','POST',who,realMutate);return f};
+  await assert.rejects(writeMasked({...maskedInput,storyDesign:{...design,faceMask:{...design.faceMask,circleId:a}}}),/circle ownership/);
+  await assert.rejects(writeMasked({...maskedInput,image:originalUrl.replace('/private-media/','/media/')}),/Invalid masked story photo/);
+  await assert.rejects(writeMasked({...maskedInput,mediaKind:'video'}),/public photo story/);
+  await assert.rejects(writeMasked({...maskedInput,visibility:{kind:'private'}}),/public photo story/);
+  await assert.rejects(writeMasked({...maskedInput,storyDesign:{...design,faceMask:{...design.faceMask,stickers:[{id:'x',x:50,y:50,size:101}]}}}),/Invalid face sticker/);
+  await assert.rejects(writeMasked({...maskedInput,storyDesign:{...design,faceMask:{...design.faceMask,stickers:[]}}}),/Invalid face mask/);
+  const maskedResponse=await writeMasked(maskedInput);assert.equal(maskedResponse.status(),201);
+  const maskedPost=JSON.parse(maskedResponse.body()!).post as Post;assert.ok(maskedPost.maskedVariant);
+  const variant=maskedPost.maskedVariant!, publicMaskPath=new URL(maskedPost.image!).pathname, privateMaskPath=new URL(variant.image).pathname;
+  assert.notEqual(maskedPost.image,variant.image);
+  assert.equal(maskedPost.storyDesign?.faceMask,undefined);
+  assert.ok(mediaPublished(publicMaskPath));
+  assert.equal(mediaPublished(privateMaskPath),false);
+  assert.equal(privateMediaReferenced(new URL(originalUrl).pathname,readerActor),false);
+  assert.ok(privateMediaReferenced(privateMaskPath,readerActor));
+  assert.equal(privateMediaReferenced(privateMaskPath,outsider),false);
+  for(const name of [...aggregates,'post/'+maskedPost.id]){
+   const content=(await publicFile(prefix+name))!.content.toString();
+   assert.ok(content.includes(maskedPost.image!));
+   assert.ok(!content.includes(variant.image)&&!content.includes(originalUrl)&&!content.includes(group1)&&!content.includes('faceMask'));
+  }
+  const rss=(await publicFile(prefix+'rss.xml'))!.content.toString();
+  const {parseFeed}=await import('./modules/feed/parser.js');
+  assert.equal(parseFeed(rss,baseUrl(editor)+'rss.xml').find(i=>i.link.endsWith(maskedPost.id))?.maskedStory,true);
+  const pubJson=JSON.parse((await publicFile(prefix+'feed.json'))!.content.toString());assert.equal(pubJson.items.find((i:any)=>i.url.endsWith(maskedPost.id))._ownsfera_masked_story,true);
+  const pixel=async(path:string,x:number,y:number)=>{
+   const m=new URL(path).pathname.split('/');const file=join(root,'social','media',(m[2]==='private-media'?'private-':'')+m[3],m[4]);
+   const {data,info}=await sharp(await readFile(file)).removeAlpha().raw().toBuffer({resolveWithObject:true});
+   assert.equal(info.width,720);assert.equal(info.height,1280);return [...data.subarray((y*720+x)*3,(y*720+x)*3+3)];
+  };
+  assert.deepEqual(await pixel(maskedPost.image!,360,640),[87,53,30]);
+  assert.ok((await pixel(variant.image,360,640))[0]>240);
+  assert.ok((await pixel(maskedPost.image!,10,10))[0]>240);
+  const entries=await privateItems(editor,readerActor);
+  assert.equal(entries.filter(i=>i.id===maskedPost.id).length,1);
+  assert.equal(entries.find(i=>i.id===maskedPost.id)?.maskedStory,true);
+  assert.ok(entries.find(i=>i.id===maskedPost.id)?.image?.startsWith(variant.image));
+  assert.equal((await privateItems(editor,outsider)).some(i=>i.id===maskedPost.id),false);
+  const {feedsFor}=await import('./modules/feed/service.js');
+  const followerLocal=blank();followerLocal.sources=[{slug:'masked-owner',type:'user',name:'Editor',url:baseUrl(editor),handle:'Editor',bio:''}];
+  const localEntries=(await feedsFor(followerLocal,reader))[0].items.filter(i=>i.id===maskedPost.id);
+  assert.equal(localEntries.length,1);assert.equal(localEntries[0].restricted,true);
+  assert.ok(localEntries[0].image?.startsWith(variant.image));
+  const publicEntries=(await feedsFor(followerLocal,'u_'+'d'.repeat(40)))[0].items.filter(i=>i.id===maskedPost.id);
+  assert.equal(publicEntries.length,1);assert.equal(publicEntries[0].image,maskedPost.image);
+
+  const maskedHtml=await readPrivateFile(editor,'post-'+maskedPost.id,readerActor);assert.ok(maskedHtml?.toString().includes(variant.image));
+  assert.equal(await readPrivateFile(editor,'post-'+maskedPost.id,outsider),null);
+  const maskedPage=new URL('post/'+maskedPost.id,baseUrl(editor));
+  const maskDeps={...deps,publicFile};
+  const publicView=request('GET');await handlePublicRoutes(publicView.req,publicView.res,maskedPage,false,false,maskDeps);
+  assert.equal(publicView.status(),200);assert.ok(publicView.body()?.includes(maskedPost.image!));assert.ok(!publicView.body()?.includes(variant.image));
+  const authorizedView=request('GET');await handlePublicRoutes(authorizedView.req,authorizedView.res,maskedPage,false,false,{...maskDeps,session:()=>({...editorIdentity,id:reader}),profileAllowed:()=>true});
+  assert.equal(authorizedView.status(),200);assert.equal(authorizedView.headers()['Cache-Control'],'private, no-store');assert.ok(authorizedView.body()?.includes(variant.image));
+
+  const {handlePublicationDetail}=await import('./modules/publications/routes.js');
+  for(const [member,expected] of [[reader,variant.image],['u_'+'d'.repeat(40),maskedPost.image!]]){
+   const f=request('GET');const route='publication/'+editor+'/'+maskedPost.id;
+   await handlePublicationDetail(f.req,f.res,new URL('https://owner.example/api/social/'+route),route,'GET',{...editorIdentity,id:member},realMutate);
+   assert.equal(f.status(),200);assert.ok(JSON.parse(f.body()!).item.image.startsWith(expected));
+  }
+  await assert.rejects(edit({kind:'private'},editorIdentity,'posts/'+maskedPost.id+'/visibility'),/Masked stories must remain public/);
+  // A federated member gets the same static entry through signed requests, and loses it immediately on revocation.
+  database().prepare('INSERT INTO trusted_circle_members VALUES(?,?)').run(group1,remote);
+  await realMutate(editor,editorIdentity,()=>{});
+  const maskTarget='https://owner.example/federation/private/'+editor+'/'+group1;
+  const signedMask=request('GET',{},signPrivateGet(maskTarget,remote,key));
+  await privateFederation(signedMask.req,signedMask.res,new URL(maskTarget),remoteFetch);
+  assert.equal(signedMask.status(),200);assert.ok(signedMask.body()?.includes(variant.image));assert.ok(!signedMask.body()?.includes(originalUrl));
+  changeCircle(editor,group1,'First',[]);
+  assert.equal(privateMediaReferenced(privateMaskPath,readerActor),false);
+  assert.equal(privateMediaReferenced(privateMaskPath,remote),false);
+  assert.equal(await readPrivateFile(editor,group1,remote),null);
+  const revokedMask=request('GET',{},signPrivateGet(maskTarget,remote,key));
+  await privateFederation(revokedMask.req,revokedMask.res,new URL(maskTarget),remoteFetch);
+  assert.equal(revokedMask.status(),404);
+  await realMutate(editor,editorIdentity,()=>{});
+  assert.ok(await publicFile(prefix+'post/'+maskedPost.id));
+  assert.equal((await privateItems(editor,readerActor)).some(i=>i.id===maskedPost.id),false);
+  assert.ok((await privateItems(editor,baseUrl(editor))).some(i=>i.id===maskedPost.id));
  }finally{closeStorage();await rm(root,{recursive:true,force:true})}
 });

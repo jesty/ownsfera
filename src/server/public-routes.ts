@@ -34,10 +34,12 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
   // Public social profiles and RSS/Atom/JSON feeds are independent of login.
   if(req.method==='GET'&&/^\/social\/u\/([a-f0-9]{40})(?:\/|$)/.test(url.pathname)){
    const post=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})$/.exec(url.pathname);
-   if(post&&restrictedPost('u_'+post[1],post[2])){
+   const privatePost=post?restrictedPost('u_'+post[1],post[2],true):undefined;
+   if(post&&privatePost){
     const viewer=!GUEST&&circlesEnabled()?session(req,res):null;
     if(viewer&&viewer.provider!=='anonymous'){const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);const bytes=profileAllowed(viewer.id,profile,viewer.profileScope)?await readPrivateFile('u_'+post[1],'post-'+post[2],baseUrl(profile)):null;if(bytes){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'});res.end(bytes);return true}}
-    json(res,404,{error:'Profile not found'});return true;
+    // A masked story has a safe public fallback, unlike an entirely private publication.
+    if(!privatePost.maskedVariant){json(res,404,{error:'Profile not found'});return true}
    }
    const asset=await publicFile(url.pathname);
    if(!asset){json(res,404,{error:'Profile not found'});return true;}

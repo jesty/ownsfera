@@ -5,7 +5,7 @@ import {act,create} from 'react-test-renderer';
 import {PublicationOptions} from '../social/features/publications/publication-options.tsx';
 import {CircleSettings} from '../social/features/circles/settings.tsx';
 import {ComposerPage} from '../social/pages/composer.tsx';
-import {StoryComposer} from '../social/publication-editor.tsx';
+import {StoryArt,StoryComposer} from '../social/publication-editor.tsx';
 import {FollowPage} from '../social/pages/follow.tsx';
 import {defaultStoryDesign} from '../src/shared/publication-design.ts';
 const h=React.createElement;
@@ -172,7 +172,7 @@ test('story toolbar keeps text, emoji and color inline and reveals emoji choices
  const toggle=()=>toolbar().findByProps({'aria-label':'Add emoji',type:'button'});
  const panel=()=>toolbar().findAllByProps({className:'sw-emoji-picker'});
  const click=async node=>act(async()=>node.props.onClick());
- assert.deepEqual(toolbar().children.map(n=>n.props['aria-label']),['Add text','Add emoji','Background color']);
+ assert.deepEqual(toolbar().children.map(n=>n.props['aria-label']),['Add text','Add emoji','Background color','Add face mask']);
  assert.equal(toolbar().findAllByType('label').length,0);
  assert.equal(toggle().props['aria-expanded'],false);
  assert.equal(panel().length,0);
@@ -205,4 +205,37 @@ test('story toolbar keeps text, emoji and color inline and reveals emoji choices
  }
  assert.equal(current.layers.length,12);assert.equal(toggle().props.disabled,true);
  assert.equal(panel().length,0);
+}));
+
+test('face-mask editor uses one circle for every opaque sticker and has no text editor',async()=>fixture(async({mount})=>{
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const circles=[{id:'one',owner:'me',name:'Friends',members:[]},{id:'two',owner:'me',name:'Family',members:[]}];
+ let current;
+ function Probe(){
+  const [design,setDesign]=useState(defaultStoryDesign());
+  current=design;
+  return h(StoryComposer,{design,onChange:setDesign,file:photo,preview:'data:image/jpeg;base64,AA',onRemove:()=>{},circles,t:s=>s});
+ }
+ const r=await mount(h(Probe));
+ const button=()=>r.root.findByProps({'aria-label':'Add face mask'});
+ const panel=()=>r.root.findByProps({className:'sw-story-context sw-story-mask-context'});
+ const choose=async value=>act(async()=>panel().findByType('select').props.onChange({target:{value}}));
+ const add=()=>act(async()=>button().props.onClick());
+ assert.equal(button().props.disabled,false);
+ await add();assert.equal(current.faceMask.stickers.length,1);assert.equal(current.faceMask.circleId,'');
+ assert.equal(panel().findAllByType('textarea').length,0);
+ await choose('one');
+ await act(async()=>panel().findByProps({type:'range'}).props.onChange({target:{value:'45'}}));
+ const id=current.faceMask.stickers[0].id;
+ await act(async()=>r.root.findByType(StoryArt).props.onMove(id,25,30));
+ assert.deepEqual(current.faceMask.stickers[0],{id,x:25,y:30,size:45});
+ await add();assert.equal(current.faceMask.stickers.length,2);assert.equal(panel().findByType('select').props.value,'one');
+ await choose('two');assert.equal(current.faceMask.circleId,'two');
+ await act(async()=>r.root.findByType(StoryArt).props.onSelect(id));
+ assert.equal(panel().findByType('select').props.value,'two');
+ for(let i=0;i<2;i++){
+  await act(async()=>r.root.findByType(StoryArt).props.onSelect(current.faceMask.stickers[0].id));
+  await act(async()=>panel().findAllByType('button').find(b=>b.props.children==='Remove overlay').props.onClick());
+ }
+ assert.equal(current.faceMask,undefined);
 }));

@@ -12,7 +12,9 @@ export function useSubmitPublication({visibility=publicVisibility,setVisibility,
   const restricted=visibility.kind!=='public';
   if(visibility.kind==='circles'&&!visibility.circleIds.length)throw Error(t('Choose at least one circle'));
   if(restricted&&adProviderId)throw Error(t('Private publications cannot use ad providers'));
-  const uploadPath=restricted?'/api/social/private-media':'/api/social/media';
+  const masked=!!storyDesign.faceMask;
+  if(masked&&(kind!=='story'||restricted||!file?.type.startsWith('image/')||!storyDesign.faceMask?.circleId))throw Error(t('Choose a circle for the face mask on a public photo story.'));
+  const uploadPath=restricted||masked?'/api/social/private-media':'/api/social/media';
   let media:string|null=null;let mediaKind:'image'|'video'|'file'='image';const images:string[]=[];let design=storyDesign;
   if(kind==='story')design={...design,linkTransform:link.trim()?(design.linkTransform||defaultImageTransform()):undefined};
   if(kind==='story'){if(extraPhotos.length||file&&!/^(image|video)\//.test(file.type))throw Error(t('A story supports one image or video'));if(file?.type.startsWith('video/'))design={...design,duration:preparedVideo?.duration};else design={...design,duration:undefined};}

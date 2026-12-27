@@ -82,3 +82,9 @@ export function canReadPost(owner:string,post:Post,viewer:string|null){
  if(viewer===baseUrl(owner))return true;
  return post.visibility?.kind==='circles'&&Array.isArray(post.visibility.circleIds)&&post.visibility.circleIds.some(id=>canReadCircle(owner,id,viewer));
 }
+
+/** A public masked story has a separate restricted projection, never a public reference to its original. */
+export function restrictedVersion(post:Post):Post|undefined{
+ if(post.maskedVariant)return {...post,visibility:{kind:'circles',circleIds:[post.maskedVariant.circleId]},image:post.maskedVariant.image,images:undefined};
+ return isPublic(post)?undefined:post;
+}

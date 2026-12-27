@@ -1,6 +1,6 @@
 import {database,storageReady} from '../../sqlite-store.js';
 import {baseUrl,publicBase} from '../feed/public-urls.js';
-import {canReadPost,isPublic} from './repository.js';
+import {canReadPost,restrictedVersion} from './repository.js';
 import {ageAllowed} from '../../age-rating.js';
 import {profileAge,urlBlocked} from '../../family-store.js';
 import type {Post} from '../feed/types.js';
@@ -14,8 +14,8 @@ export function privateMediaReferenced(path:string,viewer?:string){
  const owner='u_'+match[1],url=new URL(path,publicBase()).href;
  const actor=viewer&&new URL(viewer).origin===publicBase().origin?'u_'+new URL(viewer).pathname.split('/')[3]:undefined;
  for(const row of database().prepare('SELECT data FROM publications WHERE owner=?').iterate(owner)){
-  const post=JSON.parse(String(row.data)) as Post;
-  if(isPublic(post)||!(post.image===url||post.images?.includes(url)))continue;
+  const post=restrictedVersion(JSON.parse(String(row.data)) as Post);
+  if(!post||!(post.image===url||post.images?.includes(url)))continue;
   if(!viewer||canReadPost(owner,post,viewer)&&(!actor||ageAllowed(profileAge(actor),post)&&!urlBlocked(actor,url,post.link)))return true;
  }
  return false;

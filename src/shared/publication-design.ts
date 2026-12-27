@@ -3,7 +3,12 @@ export const MAX_POST_IMAGES=10, MAX_STORY_SECONDS=30;
 export function storyVideoProgress(currentTime:number,duration:number):number{return Number.isFinite(currentTime)&&Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(1,currentTime/duration)):0;}
 export type StoryLayer={id:string;text:string;x:number;y:number;size:number;color:string};
 export type StoryImageTransform={x:number;y:number;scale:number;rotation:number};
-export type StoryDesign={background:string;layers:StoryLayer[];duration?:number;imageTransform?:StoryImageTransform;linkTransform?:StoryImageTransform};
+export type FaceSticker={id:string;x:number;y:number;size:number};
+export type FaceMask={circleId:string;stickers:FaceSticker[]};
+// A solid, opaque tile, shared by the editor and server rasterizer. No transparent holes.
+export const FACE_STICKER_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#57351e"/><circle cx="18" cy="46" r="13" fill="#bf8150"/><circle cx="82" cy="46" r="13" fill="#bf8150"/><ellipse cx="50" cy="51" rx="34" ry="39" fill="#996034"/><ellipse cx="50" cy="58" rx="27" ry="29" fill="#f3c58f"/><ellipse cx="50" cy="70" rx="10" ry="5" fill="#693b26"/><rect x="22" y="35" width="27" height="29" rx="11" fill="#edb576" stroke="#57351e" stroke-width="2"/><rect x="51" y="35" width="27" height="29" rx="11" fill="#edb576" stroke="#57351e" stroke-width="2"/><path d="M29 40v13m8-13v13m26-13v13m8-13v13" stroke="#a56a40" stroke-width="3" stroke-linecap="round"/></svg>';
+export const FACE_STICKER_SRC='data:image/svg+xml,'+encodeURIComponent(FACE_STICKER_SVG);
+export type StoryDesign={background:string;layers:StoryLayer[];duration?:number;imageTransform?:StoryImageTransform;linkTransform?:StoryImageTransform;faceMask?:FaceMask};
 export const defaultImageTransform=():StoryImageTransform=>({x:50,y:50,scale:1,rotation:0});
 export function validateImageTransform(value:unknown):StoryImageTransform{
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid story image transform');
@@ -23,8 +28,17 @@ export function validateStoryDesign(value:unknown):StoryDesign{
   if(!l||typeof l.id!=='string'||!/^[-a-z0-9]{1,60}$/i.test(l.id)||ids.has(l.id)||typeof l.text!=='string'||!l.text.trim()||l.text.length>200||!bounded(l.x,5,95)||!bounded(l.y,5,95)||!bounded(l.size,3,18)||!color(l.color))throw Error('Invalid story layer');
   ids.add(l.id);return {id:l.id,text:l.text,x:l.x,y:l.y,size:l.size,color:l.color};
  });
+ let faceMask:FaceMask|undefined;
+ if(v.faceMask!==undefined){
+  const m=v.faceMask;
+  if(!m||typeof m.circleId!=='string'||!/^[-a-f0-9]{36}$/.test(m.circleId)||!Array.isArray(m.stickers)||!m.stickers.length||m.stickers.length+layers.length>12)throw Error('Invalid face mask');
+  faceMask={circleId:m.circleId,stickers:m.stickers.map(a=>{
+   if(!a||typeof a.id!=='string'||!/^[-a-z0-9]{1,60}$/i.test(a.id)||ids.has(a.id)||!bounded(a.x,5,95)||!bounded(a.y,5,95)||!bounded(a.size,5,100))throw Error('Invalid face sticker');
+   ids.add(a.id);return {id:a.id,x:a.x,y:a.y,size:a.size};
+  })};
+ }
  if(v.duration!==undefined&&!bounded(v.duration,0.1,MAX_STORY_SECONDS))throw Error('Story video must be 30 seconds or shorter');
- return {background:v.background,layers,...(v.duration===undefined?{}:{duration:v.duration}),...(v.imageTransform===undefined?{}:{imageTransform:validateImageTransform(v.imageTransform)}),...(v.linkTransform===undefined?{}:{linkTransform:validateImageTransform(v.linkTransform)})};
+ return {background:v.background,layers,...(faceMask?{faceMask}:{}),...(v.duration===undefined?{}:{duration:v.duration}),...(v.imageTransform===undefined?{}:{imageTransform:validateImageTransform(v.imageTransform)}),...(v.linkTransform===undefined?{}:{linkTransform:validateImageTransform(v.linkTransform)})};
 }
 export type GesturePoint={x:number;y:number};
 export function transformStoryImage(base:StoryImageTransform,start:GesturePoint[],end:GesturePoint[],width:number,height:number):StoryImageTransform{

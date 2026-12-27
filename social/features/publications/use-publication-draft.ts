@@ -23,11 +23,11 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
  const setGalleryFiles=(files:File[])=>{setPrimaryFile(files[0]||null);setExtraPhotos(files.slice(1));};
  const chooseFiles=(files:File[])=>{
   if(!files.length)return;
-  if(kind==='story'){if(!/^(image|video)\//.test(files[0].type)){setError(t('A story supports one image or video'));return}setPrimaryFile(files[0]);setExtraPhotos([]);setStoryDesign(old=>({...old,imageTransform:undefined}));return}
+  if(kind==='story'){if(storyDesign.faceMask&&!files[0].type.startsWith('image/')){setError(t('Remove face masks before changing media type'));return}if(!/^(image|video)\//.test(files[0].type)){setError(t('A story supports one image or video'));return}setPrimaryFile(files[0]);setExtraPhotos([]);setStoryDesign(old=>({...old,imageTransform:undefined}));return}
   if(files.every(f=>f.type.startsWith('image/'))&&(!file||file.type.startsWith('image/'))){const all=[...galleryFiles,...files];if(all.length>MAX_POST_IMAGES)setError(t('Up to 10 photos per post'));setGalleryFiles(all.slice(0,MAX_POST_IMAGES));}
   else {if(files.length>1){setError(t('Choose photos or one attachment'));return}setPrimaryFile(files[0]);setExtraPhotos([])}
  };
- const changeKind=(next:'post'|'story')=>{if(next==='story'&&(extraPhotos.length>0||(file&&!/^(image|video)\//.test(file.type)))){setError(t('A story supports one image or video'));return}setKind(next);};
+ const changeKind=(next:'post'|'story')=>{if(next==='post'&&storyDesign.faceMask){setError(t('Remove face masks before changing media type'));return}if(next==='story'&&(extraPhotos.length>0||(file&&!/^(image|video)\//.test(file.type)))){setError(t('A story supports one image or video'));return}setKind(next);};
  const [preparedVideo,setPreparedVideo]=useState<PreparedVideo|null>(null);
  const [preparedFile,setPreparedFile]=useState<File|null>(null);
  const [mediaPreview,setMediaPreview]=useState<string|null>(null);

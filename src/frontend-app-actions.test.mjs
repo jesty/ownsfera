@@ -57,3 +57,19 @@ test('circle publications upload media only to the private endpoint and submit e
  assert.equal(requests[0][0],'/api/social/private-media');assert.deepEqual(JSON.parse(requests[1][1].body).visibility,visibility);
  await assert.rejects(useSubmitPublication({...args,visibility:{kind:'circles',circleIds:[]}})({preventDefault(){}}),/Choose at least one circle/);
 }));
+
+test('masked public stories always upload the source privately, and reject incomplete masks before upload',async()=>fixture(async({requests,setters,respond})=>{
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const storyDesign={background:'#000000',layers:[],faceMask:{circleId:'one',stickers:[{id:'mask',x:50,y:50,size:30}]}};
+ const args={...setters,kind:'story',extraPhotos:[],file:photo,preparedFile:photo,previewBusy:false,storyDesign,adv:false,aiGenerated:false,adProviderId:'',title:'',content:'Photo',link:'',doAction:async f=>{await f()}};
+ const go=overrides=>useSubmitPublication({...args,...overrides})({preventDefault(){}});
+ await assert.rejects(go({kind:'post'}),/Choose a circle/);
+ await assert.rejects(go({visibility:{kind:'private'}}),/Choose a circle/);
+ await assert.rejects(go({storyDesign:{...storyDesign,faceMask:{...storyDesign.faceMask,circleId:''}}}),/Choose a circle/);
+ assert.equal(requests.length,0);
+ respond(url=>url.includes('/private-media')?{url:'https://example.com/social/private-media/a',kind:'image'}:{});
+ await go({});
+ assert.equal(requests[0][0],'/api/social/private-media');
+ assert.deepEqual(JSON.parse(requests[1][1].body).storyDesign.faceMask,storyDesign.faceMask);
+ assert.equal(JSON.parse(requests[1][1].body).visibility,undefined);
+}));
