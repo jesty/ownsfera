@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React,{useState} from 'react';
 import {act,create} from 'react-test-renderer';
+import {PublicationOptions} from '../social/features/publications/publication-options.tsx';
 import {CircleSettings} from '../social/features/circles/settings.tsx';
 import {ComposerPage} from '../social/pages/composer.tsx';
 import {FollowPage} from '../social/pages/follow.tsx';
 import {defaultStoryDesign} from '../src/shared/publication-design.ts';
 const h=React.createElement;
 async function fixture(fn){
- const old=new Map(),roots=[],events=[],requests=[];
+ const old=new Map(),roots=[],events=[],requests=[];let providerResponse;
  const win={__VW_ACCOUNT_ID__:'profile'};
- for(const [k,v] of Object.entries({window:win,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);return new Response('{}',{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
+ for(const [k,v] of Object.entries({window:win,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);if(url==='/api/social/ad-providers'&&providerResponse)return providerResponse();return new Response('{}',{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
  const mount=async(element,options)=>{let r;await act(async()=>{r=create(element,options)});roots.push(r);return r};
  const setters=names=>Object.fromEntries(names.split(',').map(k=>[k,(...v)=>events.push([k,...v])]));
- try{await fn({mount,events,requests,setters})}finally{for(const r of roots)await act(async()=>r.unmount());for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
+ try{await fn({mount,events,requests,setters,setProviderResponse:fn=>providerResponse=fn})}finally{for(const r of roots)await act(async()=>r.unmount());for(const [k,d] of old){if(d)Object.defineProperty(globalThis,k,d);else Reflect.deleteProperty(globalThis,k)}}
 }
 test('composer preserves validation, labels, attachments and publish action',async()=>fixture(async({mount,events,setters})=>{
  const draft={kind:'post',file:null,galleryFiles:[],storyDesign:defaultStoryDesign(),previewBusy:false,preparedFile:null,mediaPreview:null,content:'',link:'',title:'',adv:false,aiGenerated:false,adProviderId:'',...setters('changeKind,setStoryDesign,setPrimaryFile,setGalleryFiles,setMediaPreview,setPreparedFile,setFile,setContent,setLink,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles')};
@@ -22,11 +23,11 @@ test('composer preserves validation, labels, attachments and publish action',asy
  const r=await mount(h(ComposerPage,props));const publish=()=>r.root.findAllByType('button').find(b=>b.props.className==='sw-primary sw-publication-publish');
  assert.equal(publish().props.disabled,true);
  await act(async()=>r.root.findByType('textarea').props.onChange({target:{value:'Message'}}));
- const dropdown=label=>r.root.findAllByType('button').find(b=>String(b.props['aria-label']).startsWith(label+':'));
- assert.equal(dropdown('Labels').props['aria-label'],'Labels: No labels');assert.equal(dropdown('Audience').props['aria-label'],'Audience: Public');assert.equal(dropdown('Ad provider').props['aria-label'],'Ad provider: No ad');
- await act(async()=>dropdown('Labels').props.onClick());
- const labels=r.root.findAllByType('input').filter(i=>i.props.type==='checkbox');await act(async()=>labels[0].props.onChange({target:{checked:true}}));await act(async()=>labels[1].props.onChange({target:{checked:true}}));await act(async()=>labels[2].props.onChange({target:{checked:true}}));
- await act(async()=>dropdown('Ad provider').props.onClick());await act(async()=>r.root.findAllByType('input').filter(i=>i.props.name==='publication-ad')[1].props.onChange());
+ const dropdown=label=>r.root.findAllByType('select').find(b=>b.props['aria-label']===label);
+ assert.equal(dropdown('Labels').props.title,'No labels');assert.equal(dropdown('Audience').props.title,'Public');assert.equal(dropdown('Ad provider').props.title,'No ad');
+ for(const value of ['adv','ai','13','clear'])await act(async()=>dropdown('Labels').props.onChange({target:{value}}));
+ assert.equal(dropdown('Ad provider').findAllByType('option').some(o=>o.props.value==='p'),true);
+ await act(async()=>dropdown('Ad provider').props.onChange({target:{value:'p'}}));
  const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
  const input=r.root.findAllByType('input').find(i=>i.props.type==='file');await act(async()=>input.props.onChange({target:{files:[photo],value:'chosen'}}));
  await act(async()=>r.root.findAllByType('button').find(b=>b.props['aria-label']==='Take a photo').props.onClick());
@@ -64,15 +65,13 @@ test('composer options and separate circle screen preserve draft after deleting 
  }
  const r=await mount(h(Probe));
  const publication=()=>r.root.findByType('form');
- const dropdown=label=>publication().findAllByType('button').find(b=>String(b.props['aria-label']).startsWith(label+':'));
- const radio=kind=>publication().findAllByType('input').find(n=>n.props.type==='radio'&&n.props.value===kind);
- await act(async()=>dropdown('Audience').props.onClick());await act(async()=>radio('circles').props.onChange());
- const audience=()=>publication().findByType('fieldset');
- for(const input of audience().findAllByType('input').filter(n=>n.props.type==='checkbox'))await act(async()=>input.props.onChange({target:{checked:true}}));
- assert.deepEqual(selected.circleIds,['one','two']);assert.equal(dropdown('Audience').props['aria-label'],'Audience: Friends, Family');
+ const dropdown=label=>publication().findAllByType('select').find(b=>b.props['aria-label']===label);
+ const choose=value=>act(async()=>dropdown('Audience').props.onChange({target:{value}}));
+ await choose('circle:one');await choose('circle:two');await choose('circle:one');assert.deepEqual(selected.circleIds,['two']);await choose('circle:one');
+ assert.deepEqual(selected.circleIds,['two','one']);assert.equal(dropdown('Audience').props.title,'Friends, Family');
  const publish=()=>publication().findAllByType('button').find(n=>n.props.className==='sw-primary sw-publication-publish');
  assert.equal(publish().props.disabled,false);assert.equal(dropdown('Ad provider').props.disabled,true);
- await act(async()=>audience().findByType('button').props.onClick());
+ await choose('edit');
  for(const id of ['one','two']){
   await act(async()=>r.root.findAllByType('button').find(b=>b.props.children==='Delete').props.onClick());
   assert.equal(requests.at(-1)[0],'/api/social/circles/'+id);
@@ -82,7 +81,31 @@ test('composer options and separate circle screen preserve draft after deleting 
  let prevented=0;await act(async()=>publication().props.onSubmit({preventDefault:()=>prevented++}));assert.equal(prevented,1);
  assert.equal(events.some(e=>e[0]==='submit'),false);
  assert.equal(publication().findByType('textarea').props.value,'Private draft');
- await act(async()=>dropdown('Audience').props.onClick());assert.equal(radio('circles').props.disabled,true);
- await act(async()=>radio('private').props.onChange());assert.equal(selected.kind,'private');assert.equal(publish().props.disabled,false);
- await act(async()=>r.root.findByProps({className:'sw-publication-options'}).props.onKeyDown({key:'Escape'}));assert.equal(dropdown('Audience').props['aria-expanded'],false);
+ assert.equal(dropdown('Audience').findAllByType('option').some(o=>String(o.props.value).startsWith('circle:')),false);
+ await choose('private');assert.equal(selected.kind,'private');assert.equal(publish().props.disabled,false);
+ await choose('public');assert.equal(selected.kind,'public');assert.equal(dropdown('Ad provider').props.disabled,false);
+}));
+
+test('native selects fetch the latest custom affiliate and AdSense providers without filtering them by delivery settings',async()=>fixture(async({mount,requests,setProviderResponse})=>{
+ const custom={id:'custom',name:'Custom affiliate advert',type:'affiliate',url:'https://example.test',bannerText:'Custom'};
+ const adsense={id:'google',name:'Google provider',type:'adsense',publisherId:'ca-pub-1234567890123456',slotId:'1234567890'};
+ setProviderResponse(()=>new Response(JSON.stringify({providers:[custom,adsense]})));
+ function Probe(){
+  const [adv,setAdv]=useState(false),[aiGenerated,setAiGenerated]=useState(false),[ageRating,setAgeRating]=useState(),[adProviderId,setAdProviderId]=useState(''),[visibility,setVisibility]=useState({kind:'public'});
+  return h(PublicationOptions,{circles:[{id:'one',owner:'me',name:'Friends',members:[]}],visibility,setVisibility,editCircles:()=>{},working:false,adv,aiGenerated,ageRating,adProviderId,adProviders:[],setAdv,setAiGenerated,setAgeRating,setAdProviderId});
+ }
+ const r=await mount(h(Probe));const select=label=>r.root.findAllByType('select').find(n=>n.props['aria-label']===label);
+ assert.equal(r.root.findAllByType('select').length,3);assert.equal(requests[0][0],'/api/social/ad-providers');
+ const ads=()=>select('Ad provider').findAllByType('option').map(o=>o.props.children);
+ assert.deepEqual(ads(),['No ad',custom.name,adsense.name]);
+ const choose=async(label,value)=>act(async()=>select(label).props.onChange({target:{value}}));
+ await choose('Ad provider','custom');assert.equal(select('Ad provider').props.value,'custom');assert.equal(select('Labels').props.title,'ADV');
+ assert.equal(select('Labels').findAllByType('option').find(o=>o.props.value==='adv').props.disabled,true);
+ await choose('Labels','ai');await choose('Labels','16');assert.equal(select('Labels').props.title,'ADV, AI Generated, 16+');
+ await choose('Labels','16');assert.equal(select('Labels').props.title,'ADV, AI Generated');
+ await choose('Audience','circle:one');assert.equal(select('Ad provider').props.value,'');assert.equal(select('Ad provider').props.disabled,true);
+ await choose('Audience','public');assert.equal(select('Ad provider').props.disabled,false);assert.deepEqual(ads(),['No ad',custom.name,adsense.name]);
+ setProviderResponse(()=>new Response(JSON.stringify({error:'Network error'}),{status:500}));
+ const fallback=await mount(h(PublicationOptions,{circles:[],visibility:{kind:'public'},setVisibility:()=>{},editCircles:()=>{},working:false,adv:false,aiGenerated:false,adProviders:[custom],adProviderId:'',setAdv:()=>{},setAiGenerated:()=>{},setAgeRating:()=>{},setAdProviderId:()=>{}}));
+ assert.ok(fallback.root.findAllByType('option').some(o=>o.props.value==='custom'));
 }));

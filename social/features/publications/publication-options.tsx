@@ -1,19 +1,56 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
+import {api} from '../../api/client';
 import {t} from '../../shared/i18n';
-import {AudiencePicker} from '../circles/audience-picker';
 import type {Circle,Visibility} from '../../../src/shared/circles';
 import type {AdProvider,AgeRating} from '../../model/types';
 type Props={circles?:Circle[];visibility?:Visibility;setVisibility?:(v:Visibility)=>void;editCircles:()=>void;working:boolean;adv:boolean;aiGenerated:boolean;ageRating?:AgeRating;adProviderId:string;adProviders:AdProvider[];setAdv:(v:boolean)=>void;setAiGenerated:(v:boolean)=>void;setAgeRating:(v:AgeRating|undefined)=>void;setAdProviderId:(v:string)=>void};
+const marked=(checked:boolean,label:string)=>(checked?'✓ ':'')+label;
 export function PublicationOptions({circles,visibility,setVisibility,editCircles,working,adv,aiGenerated,ageRating,adProviderId,adProviders,setAdv,setAiGenerated,setAgeRating,setAdProviderId}:Props){
- const [open,setOpen]=useState<'labels'|'audience'|'ad'|null>(null);
- const labels=[adv||adProviderId?'ADV':'',aiGenerated?'AI Generated':'',ageRating?ageRating+'+':''].filter(Boolean).join(', ')||t('No labels');
- const audience=visibility?.kind==='private'?t('Only me'):visibility?.kind==='circles'?(circles||[]).filter(c=>visibility.circleIds.includes(c.id)).map(c=>c.name).join(', ')||t('Trusted circles'):t('Public');
- const ad=adProviders.find(p=>p.id===adProviderId)?.name||t('No ad');
+ const [freshProviders,setFreshProviders]=useState<AdProvider[]|null>(null);
+ useEffect(()=>{
+  let active=true;
+  // Fetch the profile's actual configured providers on entering the composer.
+  void api<{providers:AdProvider[]}>('ad-providers').then(result=>{if(active&&Array.isArray(result.providers))setFreshProviders(result.providers)}).catch(()=>{});
+  return()=>{active=false};
+ },[]);
+ const providers=freshProviders??adProviders;
+ const hasAdv=adv||!!adProviderId;
+ const labels=[hasAdv?'ADV':'',aiGenerated?'AI Generated':'',ageRating?ageRating+'+':''].filter(Boolean).join(', ')||t('No labels');
+ const circleIds=visibility?.kind==='circles'?visibility.circleIds:[];
+ const audience=visibility?.kind==='private'?t('Only me'):visibility?.kind==='circles'?(circles||[]).filter(c=>circleIds.includes(c.id)).map(c=>c.name).join(', ')||t('Trusted circles'):t('Public');
  const restricted=!!visibility&&visibility.kind!=='public';
- return <div className="sw-publication-options" onKeyDown={e=>{if(e.key==='Escape')setOpen(null)}}>
-  {([['labels','Labels',labels],['audience','Audience',audience],['ad','Ad provider',ad]] as const).map(([id,label,value])=><button type="button" key={id} className="sw-publication-option" aria-label={t(label)+': '+value} title={value} aria-expanded={open===id} aria-controls={'sw-options-'+id} disabled={working||id==='audience'&&!circles||id==='ad'&&restricted} onClick={()=>setOpen(old=>old===id?null:id)}><span>{value}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m3 6 5 5 5-5"/></svg></button>)}
-  {open==='labels'&&<fieldset id="sw-options-labels" className="sw-publication-labels sw-options-panel"><legend>{t('Labels')}</legend><div className="sw-audience-options"><label className="sw-adv-option"><input type="checkbox" checked={adv||!!adProviderId} disabled={!!adProviderId} onChange={e=>setAdv(e.target.checked)}/>ADV</label><label className="sw-adv-option"><input type="checkbox" checked={aiGenerated} onChange={e=>setAiGenerated(e.target.checked)}/>AI Generated</label>{([13,16,18] as const).map(age=><label className="sw-adv-option" key={age}><input type="checkbox" checked={ageRating===age} onChange={e=>setAgeRating(e.target.checked?age:undefined)}/>{age}+</label>)}</div></fieldset>}
-  {open==='audience'&&circles&&visibility&&setVisibility&&<div id="sw-options-audience" className="sw-options-panel"><AudiencePicker circles={circles} value={visibility} change={v=>{setVisibility(v);if(v.kind!=='public')setAdProviderId('')}} edit={editCircles} working={working}/></div>}
-  {open==='ad'&&!restricted&&<fieldset id="sw-options-ad" className="sw-publication-labels sw-options-panel"><legend>{t('Ad provider')}</legend><label className="sw-adv-option"><input type="radio" name="publication-ad" checked={!adProviderId} onChange={()=>{setAdProviderId('');setOpen(null)}}/>{t('No ad')}</label>{adProviders.map(p=><label className="sw-adv-option" key={p.id}><input type="radio" name="publication-ad" checked={adProviderId===p.id} onChange={()=>{setAdProviderId(p.id);setOpen(null)}}/>{p.name} · {p.type==='adsense'?'Google AdSense':'Affiliate'}</label>)}</fieldset>}
+ const ad=providers.find(p=>p.id===adProviderId)?.name||t('No ad');
+ function changeLabel(value:string){
+  if(value==='clear'){setAdv(false);setAiGenerated(false);setAgeRating(undefined)}
+  else if(value==='adv'&&!adProviderId)setAdv(!adv);
+  else if(value==='ai')setAiGenerated(!aiGenerated);
+  else if(value==='13'||value==='16'||value==='18'){const age=Number(value) as AgeRating;setAgeRating(age===ageRating?undefined:age)}
+ }
+ function changeAudience(value:string){
+  if(value==='edit'){editCircles();return}
+  if(!setVisibility)return;
+  if(value==='public'){setVisibility({kind:'public'});return}
+  if(value==='private'){setVisibility({kind:'private'});setAdProviderId('');return}
+  const id=circles?.find(c=>'circle:'+c.id===value)?.id;
+  if(!id)return;
+  setVisibility({kind:'circles',circleIds:circleIds.includes(id)?circleIds.filter(v=>v!==id):[...circleIds,id]});setAdProviderId('');
+ }
+ return <div className="sw-publication-options">
+  <select className="sw-publication-option" aria-label={t('Labels')} title={labels} value="summary" disabled={working} onChange={e=>changeLabel(e.target.value)}>
+   <option value="summary" disabled>{labels}</option>
+   {(aiGenerated||ageRating||adv)&&<option value="clear">{t('No labels')}</option>}
+   <option value="adv" disabled={!!adProviderId}>{marked(hasAdv,'ADV')}</option><option value="ai">{marked(aiGenerated,'AI Generated')}</option>
+   {([13,16,18] as const).map(age=><option key={age} value={age}>{marked(ageRating===age,age+'+')}</option>)}
+  </select>
+  <select className="sw-publication-option" aria-label={t('Audience')} title={audience} value={visibility?.kind==='circles'?'summary':visibility?.kind||'public'} disabled={working||!circles} onChange={e=>changeAudience(e.target.value)}>
+   {visibility?.kind==='circles'&&<option value="summary" disabled>{audience}</option>}
+   <option value="public">{t('Public')}</option><option value="private">{t('Only me')}</option>
+   {circles?.map(c=><option key={c.id} value={'circle:'+c.id}>{marked(circleIds.includes(c.id),c.name)}</option>)}
+   <option value="edit">{t('Edit circles')}</option>
+  </select>
+  <select className="sw-publication-option" aria-label={t('Ad provider')} title={restricted?t('Private publications cannot use ad providers'):ad} value={restricted?'':adProviderId} disabled={working||restricted} onChange={e=>setAdProviderId(e.target.value)}>
+   <option value="">{t('No ad')}</option>
+   {providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+  </select>
  </div>
 }
