@@ -1,3 +1,4 @@
+import {storyExpired} from '../../shared/publication-placement.js';
 import {isPublic} from '../circles/repository.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Identity} from '../../auth.js';
@@ -18,7 +19,7 @@ import {readHttp} from '../feed/http-client.js';
 import {publicationPreview} from '../publications/preview.js';
 import type {SocialUser,Feed} from '../feed/types.js';
 import {send,body} from '../../server/social-http.js';
-async function existingPublication(post:string){const u=new URL(canonicalPost(post));if(u.origin!==origin())throw Error('Invalid local publication');const [, , ,owner,,pid]=u.pathname.split('/');const user=await load('u_'+owner);const publication=user.posts.find(p=>p.id===pid);if(!publication||!isPublic(publication))throw Error('Post not found');return {ageRating:publication.ageRating,owner:baseUrl('u_'+owner),policy:effectiveCommentPolicy(user.commentPolicy,publication.commentPolicy)}}
+async function existingPublication(post:string){const u=new URL(canonicalPost(post));if(u.origin!==origin())throw Error('Invalid local publication');const [, , ,owner,,pid]=u.pathname.split('/');const user=await load('u_'+owner);const publication=user.posts.find(p=>p.id===pid);if(!publication||storyExpired(publication)||!isPublic(publication))throw Error('Post not found');return {ageRating:publication.ageRating,owner:baseUrl('u_'+owner),policy:effectiveCommentPolicy(user.commentPolicy,publication.commentPolicy)}}
 export async function publicComments(req:IncomingMessage,res:ServerResponse,url:URL):Promise<boolean>{
  const embedMatch=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})\/oembed$/.exec(url.pathname);
  if(embedMatch&&req.method==='GET'){

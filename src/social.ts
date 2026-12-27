@@ -22,6 +22,7 @@ import {handleProfileGraph,handleProfileUpdate} from './modules/profiles/routes.
 import {handlePublicationDetail,handlePublicationWrites} from './modules/publications/routes.js';
 import {handleTimeline,handleSeen} from './modules/feed/timeline-routes.js';
 import {handleSources} from './modules/feed/source-routes.js';
+import {storyExpired} from './shared/publication-placement.js';
 import {DEMO} from './demo.js';
 import {DEMO_FEEDS} from './demo-presets.js';
 import {profileAge,urlBlocked} from './family-store.js';
@@ -42,7 +43,7 @@ let statsReady:Promise<void>|undefined;
 export function initializeSocialStats(){
  if(!statsReady)statsReady=(async()=>{
   await initializeAdvertising();
-  for(const name of storageReady()?socialIds().map(id=>id+'.json'):await readdir(USERS).catch((e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return [];throw e})){const id=name.slice(0,-5);if(name.endsWith('.json')&&validId(id)){const user=await load(id);syncEdges(id,targetIds(user));indexAds(id,user);await repairPublicFiles(id,user);await recoverPrivateSnapshot(id,user)}}
+  for(const name of storageReady()?socialIds().map(id=>id+'.json'):await readdir(USERS).catch((e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return [];throw e})){const id=name.slice(0,-5);if(name.endsWith('.json')&&validId(id)){let user=await load(id);if(storageReady()&&user.posts.some(p=>storyExpired(p))){await mutate(id,{id,name:user.profile.nick,provider:'local'},()=>{});user=await load(id)}syncEdges(id,targetIds(user));indexAds(id,user);await repairPublicFiles(id,user);await recoverPrivateSnapshot(id,user)}}
   await initializeFeedReads(DIR,atomicText);
  })();
  return statsReady;

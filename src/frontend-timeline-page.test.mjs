@@ -43,7 +43,7 @@ test('timeline screen preserves refresh, empty state, pagination and feed warnin
 }));
 
 test('personal profile shows a story preview instead of avatar and allows reopening already seen stories',async()=>fixture(async({mount,events,callbacks})=>{
- const story={...item,id:'story',type:'story',mediaKind:'image',image:'https://example.org/story.webp'};
+ const story={...item,id:'story',type:'story',publishedAt:new Date().toISOString(),mediaKind:'image',image:'https://example.org/story.webp'};
  const person={...feed,slug:'person',avatar:'https://example.org/avatar.webp',items:[item,story]};
  const props={state:{sources:[],read:[]},activeFeed:'person',feeds:[person],stories:[],timeline:[],algorithm:defaultAlgorithm(),working:false,pushBusy:false,pushSettings:null,messagingAvailable:false,newPosts:0,visibleCount:40,hasMore:false,timelineEnd:{current:null},pageBusy:false,readingPaused:true,autoMarkRead:async()=>{},ownMenu:()=>null,openShare:async()=>{},postBookmark:()=>null,reactionButton:()=>null,commentButton:()=>null,...callbacks('setPriority,changePush,openMessages,nav,setViewer,switchFeed,refreshTimeline,loadMore,setPublicationMenuOpen')};
  const r=await mount(h(TimelinePage,props));

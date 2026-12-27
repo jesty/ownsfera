@@ -1,3 +1,4 @@
+import {useStoryExpiry} from '../stories/use-story-expiry';
 import {useCallback,useEffect,useMemo,useRef,useState,type RefObject,type Dispatch,type SetStateAction} from 'react';
 import type {Feed,SocialState,TimelinePage} from '../../model/types';
 import {api} from '../../api/client';
@@ -6,6 +7,7 @@ import {rankFeed,type FeedAlgorithm} from '../../../src/shared/feed-algorithm';
 type Args={state:SocialState|null;setState:Dispatch<SetStateAction<SocialState|null>>;activeFeed:string|null;algorithm:FeedAlgorithm;page:string;pageRequest:RefObject<boolean>;scrollingPages:RefObject<boolean>;scopeVersion:RefObject<number>;setPageBusy:(v:boolean)=>void;setVisibleCount:Dispatch<SetStateAction<number>>;visibleCount:number;pageBusy:boolean;timelineEnd:RefObject<HTMLDivElement|null>;reload:()=>Promise<unknown>;setError:(v:string)=>void};
 export function useTimeline({state,setState,activeFeed,algorithm,page,pageRequest,scrollingPages,scopeVersion,setPageBusy,setVisibleCount,visibleCount,pageBusy,timelineEnd,reload,setError}:Args){
  const feeds=(state?.feeds||[]).filter(feed=>feed.type!=='auction');
+ useStoryExpiry(feeds.filter(f=>f.type==='user').flatMap(f=>f.items));
  const visible=(feed:Feed)=>(!activeFeed||feed.slug===activeFeed)&&feed.type!=='auction';
  const stories=feeds.filter(visible).map(feed=>({...feed,items:storyItems(feed.type,feed.items).filter(item=>!state?.seen.includes(feed.slug+':'+item.id))})).filter(f=>f.items.length);
  const personal=feeds.find(f=>f.slug==='me');

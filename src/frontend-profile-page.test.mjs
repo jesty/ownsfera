@@ -6,12 +6,12 @@ import {ProfilePage} from '../social/pages/profile.tsx';
 import {useProfileDraft} from '../social/features/profiles/use-profile-draft.ts';
 import {commentPolicy} from '../src/shared/comment-policy.ts';
 const h=React.createElement;
-async function fixture(fn){
+async function fixture(fn,archiveResponse={posts:[],next:null}){
  const old=new Map(),roots=[],events=[],requests=[];
  const publicUrl='https://instance.example/social/u/'+'a'.repeat(40)+'/';
  const win={__VW_ACCOUNT_ID__:'profile',__VW_GUEST_MODE__:true,confirm:()=>true};
  const loc={origin:'https://instance.example',pathname:'/social/me',href:'https://instance.example/social/me'};win.location=loc;
- for(const [k,v] of Object.entries({window:win,location:loc,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);return new Response(JSON.stringify(url.includes('stats')?{followers:0,following:0,reads24h:0}:{}),{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
+ for(const [k,v] of Object.entries({window:win,location:loc,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);return new Response(JSON.stringify(url.includes('stats')?{followers:0,following:0,reads24h:0}:url.includes('stories/archive')?archiveResponse:{}),{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
  const mount=async(element)=>{let r;await act(async()=>{r=create(element)});roots.push(r);return r};
  const state={circles:[],profile:{nick:'Alice',bio:'Biography',link:'https://example.com'},publicUrl,stats:{followers:0,following:0,reads24h:0},commentPolicy:commentPolicy(undefined),posts:[]};
  const props={state,avatarInput:{current:{click:()=>events.push(['avatar'])}},setShowProfileQr:v=>events.push(['qr',v]),reload:async()=>{},doAction:async f=>{await f()},working:false,setCreatePicker:v=>events.push(['create',v]),nav:v=>events.push(['nav',v]),commentCounts:{},setCommentTarget:v=>events.push(['comment',v]),openShare:async v=>events.push(['share',v])};
@@ -94,3 +94,17 @@ test('profile shows publications heading and create action only when the selecte
  assert.equal(heading(),false);assert.equal(createButton(),undefined);
  await click(r,'Posts');assert.equal(heading(),false);assert.equal(createButton(),undefined);
 }));
+
+test('archive is loaded only on Stories and shares the same list without public actions',async()=>{
+ const archived={id:'old-story',type:'story',title:'Archived memory',text:'Private history',createdAt:'2026-01-01T00:00:00Z',archivedAt:'2026-01-03T00:00:00Z',image:null,link:null,visibility:{kind:'private'}};
+ const active={...archived,id:'new-story',title:'Current story',createdAt:new Date().toISOString(),archivedAt:undefined,visibility:undefined};
+ await fixture(async({mount,state,props,requests})=>{
+  function Probe(){const full={...state,posts:[active]};return h(ProfilePage,{...props,state:full,draft:useProfileDraft(full)})}
+  const r=await mount(h(Probe));assert.equal(requests.some(([url])=>url.includes('stories/archive')),false);
+  await click(r,'Stories');const articles=r.root.findAllByType('article');assert.equal(articles.length,2);
+  assert.match(JSON.stringify(r.toJSON()),/Current story/);assert.match(JSON.stringify(r.toJSON()),/Archived memory/);
+  const old=articles[1];assert.equal(old.findAllByType('a').length,0);assert.equal(old.findAllByType('button').length,1);assert.equal(old.findByType('button').props['aria-label'],'Delete');
+  assert.equal(button(r,'Archived'),undefined);
+  await act(async()=>old.findByType('button').props.onClick());assert.equal(r.root.findAllByType('article').length,1);
+ },{posts:[archived],next:null});
+});

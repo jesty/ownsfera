@@ -54,6 +54,7 @@ import {handleShareTarget} from './server/share-target.js';
 import {takeSharedFile} from './share-upload.js';
 import {DEFAULT_SETTINGS,type Database} from './model.js';
 import {IMAGE_DIR,imageCacheStats,inventoryHistoricalImages,readCachedImage,cachedImageMime} from './images.js';
+import {expireStories} from './modules/publications/story-worker.js';
 import {rssCacheStats,handleSocial,initializeSocialStats} from './social.js';
 import {initializeFamilies,signupAllowed,claimFirstAccount,profileAllowed,profileName,familyView,pairingPrincipal,finishFamilyPairing,isPendingPrincipal,allowedProfileScope,defaultProfile,isPrimaryAccount,profileAge,urlBlocked} from './family-store.js';
 import {pollRemotePrivate} from './modules/circles/remote-sync.js';
@@ -128,7 +129,9 @@ async function importLegacyGuest(){
 async function main(){ensureAuthConfig();
  if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
  if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});void inventoryHistoricalImages().catch(e=>console.warn('Unable to inventory historical images:',e));startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning:false,users:users.size,watches:shared.watches.length}));
+ await expireStories();
  await initializeSocialStats();
+ setInterval(()=>void expireStories().catch(console.error),15000).unref();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
  applySecurityHeaders(res);

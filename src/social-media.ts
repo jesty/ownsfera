@@ -1,5 +1,7 @@
 import {renderMaskedStory} from './modules/publications/masked-story.js';
 import type {StoryDesign} from './shared/publication-design.js';
+import {archivedMediaReferenced} from './modules/publications/story-archive.js';
+import {storyExpiry} from './shared/publication-placement.js';
 import {isPrivateMediaUrl,privateMediaPattern,privateMediaReferenced,canReadPrivateMedia} from './modules/circles/media-access.js';
 import {isPublic} from './modules/circles/repository.js';
 import {prepareVideo} from './modules/publications/video-preparation.js';
@@ -27,9 +29,10 @@ const RESERVE=64_000_000;
 const GLOBAL_LIMIT=Number(process.env.MEDIA_GLOBAL_LIMIT_BYTES)||250_000_000;
 let writeQueue=Promise.resolve();
 function serialized<T>(fn:()=>Promise<T>):Promise<T>{const work=writeQueue.then(fn);writeQueue=work.then(()=>{},()=>{});return work}
-export function mediaPublished(path:string){const m=fileFromUrl(path);if(!m)return false;const owner='u_'+m[1];const d=database();const suffix=path;const matches=(v:unknown)=>{if(typeof v!=='string')return false;try{return new URL(v).origin===new URL(process.env.PUBLIC_URL||'http://localhost:3000').origin&&new URL(v).pathname===suffix}catch{return false}};const profile=d.prepare('SELECT data FROM profiles WHERE id=?').get(owner);if(profile&&matches(JSON.parse(String(profile.data)).profile?.avatar))return true;for(const r of d.prepare('SELECT data FROM publications WHERE owner=?').iterate(owner)){const p=JSON.parse(String(r.data));if(isPublic(p)&&(matches(p.image)||Array.isArray(p.images)&&p.images.some(matches)))return true}return false}
+function mediaPublicDeadline(path:string){const m=fileFromUrl(path);if(!m)return 0;const owner='u_'+m[1];const d=database();const suffix=path;const matches=(v:unknown)=>{if(typeof v!=='string')return false;try{return new URL(v).origin===new URL(process.env.PUBLIC_URL||'http://localhost:3000').origin&&new URL(v).pathname===suffix}catch{return false}};const profile=d.prepare('SELECT data FROM profiles WHERE id=?').get(owner);if(profile&&matches(JSON.parse(String(profile.data)).profile?.avatar))return Infinity;let deadline=0;for(const r of d.prepare('SELECT data FROM publications WHERE owner=?').iterate(owner)){const p=JSON.parse(String(r.data));if(isPublic(p)&&(matches(p.image)||Array.isArray(p.images)&&p.images.some(matches)))deadline=Math.max(deadline,storyExpiry(p))}return deadline}
+export function mediaPublished(path:string){return mediaPublicDeadline(path)>Date.now()}
 async function globalOccupied(){let total=0;for(const folder of await readdir(DIR,{withFileTypes:true}).catch(()=>[])){if(!folder.isDirectory()||!/^(?:private-)?[a-f0-9]{40}$/.test(folder.name))continue;for(const entry of await readdir(join(DIR,folder.name),{withFileTypes:true})){if(entry.isFile())total+=(await stat(join(DIR,folder.name,entry.name))).size}}return total}
-export async function pruneOrphanMedia(){await serialized(async()=>{for(const folder of await readdir(DIR,{withFileTypes:true}).catch(()=>[])){if(!folder.isDirectory()||!/^(?:private-)?[a-f0-9]{40}$/.test(folder.name))continue;for(const entry of await readdir(join(DIR,folder.name),{withFileTypes:true})){const restricted=folder.name.startsWith('private-');const path=(restricted?'/social/private-media/':'/social/media/')+folder.name.replace(/^private-/,'')+'/'+entry.name;if(!entry.isFile()||!(restricted?privateMediaPattern.test(path):fileFromUrl(path)))continue;const file=join(DIR,folder.name,entry.name);const info=await stat(file).catch(()=>null);if(info&&Date.now()-info.mtimeMs>7*86400_000&&!(restricted?privateMediaReferenced(path):mediaPublished(path)))await unlink(file).catch(()=>{})}}})}
+export async function pruneOrphanMedia(){await serialized(async()=>{for(const folder of await readdir(DIR,{withFileTypes:true}).catch(()=>[])){if(!folder.isDirectory()||!/^(?:private-)?[a-f0-9]{40}$/.test(folder.name))continue;for(const entry of await readdir(join(DIR,folder.name),{withFileTypes:true})){const restricted=folder.name.startsWith('private-');const path=(restricted?'/social/private-media/':'/social/media/')+folder.name.replace(/^private-/,'')+'/'+entry.name;if(!entry.isFile()||!(restricted?privateMediaPattern.test(path):fileFromUrl(path)))continue;const file=join(DIR,folder.name,entry.name);const info=await stat(file).catch(()=>null);if(info&&Date.now()-info.mtimeMs>7*86400_000&&!(restricted?privateMediaReferenced(path):mediaPublished(path))&&!archivedMediaReferenced('u_'+folder.name.replace(/^private-/,''),new URL(path,process.env.PUBLIC_URL||'http://localhost:3000').href))await unlink(file).catch(()=>{})}}})}
 const validId=(id:string)=>/^u_[a-f0-9]{40}$/.test(id);
 const directory=(id:string,restricted=false)=>{if(!validId(id))throw Error('Invalid account');return join(DIR,(restricted?'private-':'')+id.slice(2))};
 const types:Record<string,string>={webp:'image/webp',mp4:'video/mp4',webm:'video/webm',pdf:'application/pdf',txt:'text/plain',zip:'application/zip',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
@@ -157,21 +160,21 @@ export async function rehomePublicationMedia(id:string,post:Post,restricted:bool
 }
 export async function serveMedia(req:IncomingMessage,res:ServerResponse,path:string,ownerAllowed=false):Promise<boolean>{
  const match=fileFromUrl(path);if(!match)return false;
- const published=mediaPublished(path);if(!published&&!ownerAllowed){res.writeHead(404,{'Cache-Control':'no-store'});res.end();return true}
- return serveStoredMedia(req,res,match,false,published,()=>ownerAllowed||mediaPublished(path));
+ const deadline=mediaPublicDeadline(path),published=deadline>Date.now();if(!published&&!ownerAllowed){res.writeHead(404,{'Cache-Control':'no-store'});res.end();return true}
+ return serveStoredMedia(req,res,match,false,published,()=>ownerAllowed||mediaPublished(path),deadline);
 }
 export async function servePrivateMedia(req:IncomingMessage,res:ServerResponse,path:string,viewer:string):Promise<boolean>{
  const match=privateMediaPattern.exec(path);if(!match)return false;
  if(!canReadPrivateMedia(path,viewer)){res.writeHead(404,{'Cache-Control':'private, no-store'});res.end();return true}
  return serveStoredMedia(req,res,match,true,false,()=>canReadPrivateMedia(path,viewer));
 }
-async function serveStoredMedia(req:IncomingMessage,res:ServerResponse,match:RegExpExecArray,restricted:boolean,published:boolean,authorized=()=>true){
+async function serveStoredMedia(req:IncomingMessage,res:ServerResponse,match:RegExpExecArray,restricted:boolean,published:boolean,authorized=()=>true,deadline=Infinity){
  const file=join(DIR,(restricted?'private-':'')+match[1],match[2]+'.'+match[3]);
  let size:number;
  try{const info=await stat(file);if(!info.isFile())throw Error('Not a file');size=info.size}catch{res.writeHead(404,{'Cache-Control':'no-store'});res.end();return true}
  if(!authorized()){res.writeHead(404,{'Cache-Control':'private, no-store'});res.end();return true}
  const mime=types[match[3]];const etag='"'+match[2]+'"';
- const common={'Content-Type':mime,...(!['webp','mp4','webm'].includes(match[3])?{'Content-Disposition':'attachment; filename="ownsfera-attachment.'+match[3]+'"'}:{}),'Cache-Control':published&&!DEMO?'public, max-age=60, must-revalidate':'private, no-store','X-Content-Type-Options':'nosniff','ETag':etag,'Accept-Ranges':'bytes'};
+ const common={'Content-Type':mime,...(!['webp','mp4','webm'].includes(match[3])?{'Content-Disposition':'attachment; filename="ownsfera-attachment.'+match[3]+'"'}:{}),'Cache-Control':published&&deadline>Date.now()&&!DEMO?'public, max-age='+Math.max(0,Math.min(60,Math.floor((deadline-Date.now())/1000)))+', must-revalidate':'private, no-store','X-Content-Type-Options':'nosniff','ETag':etag,'Accept-Ranges':'bytes'};
  if(req.headers['if-none-match']===etag){res.writeHead(304,common);res.end();return true}
  const range=req.headers.range;
  if(range){

@@ -1,3 +1,4 @@
+import {storyExpired,storyExpiresAt} from '../../shared/publication-placement.js';
 import {createHash} from 'node:crypto';
 import {readFile,rm,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -42,7 +43,7 @@ function checkedItem(value:unknown,author:Author):Item{
  const images=i.images??[];if(!Array.isArray(images)||images.length>10||[i.image,...images].some(v=>v!==null&&(typeof v!=='string'||!isPrivateMediaUrl(v,author.id,author.origin))))throw Error('Invalid private attachment');
  // Select known fields only; never accept remote comments/reactions/ads or arbitrary embeds.
  const externalUrl=typeof i.externalUrl==='string'&&/^https?:\/\//i.test(i.externalUrl)?i.externalUrl:undefined;
- return {maskedStory:i.maskedStory===true?true:undefined,id:i.id,link:i.link,title:i.title,description:i.description,publishedAt:i.publishedAt,restricted:true,type:i.type,image:i.image,images,mediaKind:['image','video','file'].includes(i.mediaKind||'')?i.mediaKind:undefined,author:typeof i.author==='string'?i.author.slice(0,100):undefined,ageRating:[13,16,18].includes(i.ageRating||0)?i.ageRating:undefined,aiGenerated:i.aiGenerated===true,adv:i.adv===true,externalUrl,storyDesign:i.storyDesign===undefined?undefined:validateStoryDesign(i.storyDesign)};
+ return {expiresAt:storyExpiresAt(i),maskedStory:i.maskedStory===true?true:undefined,id:i.id,link:i.link,title:i.title,description:i.description,publishedAt:i.publishedAt,restricted:true,type:i.type,image:i.image,images,mediaKind:['image','video','file'].includes(i.mediaKind||'')?i.mediaKind:undefined,author:typeof i.author==='string'?i.author.slice(0,100):undefined,ageRating:[13,16,18].includes(i.ageRating||0)?i.ageRating:undefined,aiGenerated:i.aiGenerated===true,adv:i.adv===true,externalUrl,storyDesign:i.storyDesign===undefined?undefined:validateStoryDesign(i.storyDesign)};
 }
 async function readJson(fetcher:FetchPrivate,viewer:string,author:Author,kind:string){
  const response=await fetcher(viewer,author,kind);if(!response.contentType.startsWith('application/json'))throw Error('Invalid private response');return JSON.parse(response.body.toString());
@@ -52,7 +53,7 @@ export async function syncRemotePrivate(viewer:string,author:Author,fetcher:Fetc
   const actor=baseUrl(viewer),manifest=await readJson(fetcher,viewer,author,'manifest');
   if(manifest.version!==1||manifest.owner!==author.url||manifest.recipient!==actor||!uuidPattern.test(manifest.revision)||!Array.isArray(manifest.feeds)||!manifest.feeds.length||manifest.feeds.length>3||manifest.feeds.some((id:unknown)=>typeof id!=='string'||!uuidPattern.test(id)))throw Error('Invalid manifest');
   const items=new Map<string,Item>();
-  for(const id of new Set<string>(manifest.feeds)){const feed=await readJson(fetcher,viewer,author,id);if(feed.version!==1||feed.revision!==manifest.revision||feed.owner!==author.url||!Array.isArray(feed.items)||feed.items.length>500)throw Error('Inconsistent snapshot');for(const raw of feed.items){const item=checkedItem(raw,author);items.set(item.link,item)}}
+  for(const id of new Set<string>(manifest.feeds)){const feed=await readJson(fetcher,viewer,author,id);if(feed.version!==1||feed.revision!==manifest.revision||feed.owner!==author.url||!Array.isArray(feed.items)||feed.items.length>1000)throw Error('Inconsistent snapshot');for(const raw of feed.items){const item=checkedItem(raw,author);if(!storyExpired(item))items.set(item.link,item)}}
   const final=await readJson(fetcher,viewer,author,'manifest');
   if(final.revision!==manifest.revision||final.owner!==manifest.owner||final.recipient!==actor||JSON.stringify(final.feeds)!==JSON.stringify(manifest.feeds))throw Error('Manifest changed');
   const snapshot:Snapshot={recipient:actor,owner:author.url,revision:manifest.revision,expires:Date.now()+ttl,items:[...items.values()]};
@@ -63,7 +64,7 @@ export async function readRemotePrivate(viewer:string,author:Author):Promise<Ite
  if(!circlesEnabled()||!storageReady()||urlBlocked(viewer,author.url)||!readSocial<SocialUser>(viewer)?.sources.some(s=>remoteAuthor(s)?.url===author.url))return [];
  try{const snapshot=JSON.parse(await readFile(file(viewer,author),'utf8')) as Snapshot;
   if(snapshot.recipient!==baseUrl(viewer)||snapshot.owner!==author.url||snapshot.expires<=Date.now())return [];
-  return snapshot.items;
+  return snapshot.items.filter(i=>!storyExpired(i));
  }catch{return []}
 }
 let running=false,cursor=0;

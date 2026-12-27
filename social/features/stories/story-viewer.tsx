@@ -11,12 +11,16 @@ import LinkPreview from '../../link-preview';
 import {StoryArt} from '../../publication-editor';
 import {storyEmbed} from '../../../src/shared/story-embed';
 import {useStoryWakeLock} from './use-story-wake-lock';
-import {storyPreviewImage} from '../../../src/shared/publication-placement';
+import {useStoryExpiry} from './use-story-expiry';
+import {storyExpired,storyItems,storyPreviewImage} from '../../../src/shared/publication-placement';
 import {storyVideoProgress} from '../../../src/shared/publication-design';
 export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublication,commentsOpen,sharingOpen=false,renderComments,renderMenu,publicMode=false}:{feeds:Feed[];feedStart:number;close:()=>void;markSeen:(v:string[])=>void;openFeed:(s:string)=>void;openPublication:(path:string)=>void;commentsOpen:boolean;sharingOpen?:boolean;renderComments:(feed:Feed,item:Entry,onOpen:(v:boolean)=>void)=>React.ReactNode;renderMenu:(id:string,onOpen:(v:boolean)=>void)=>React.ReactNode;publicMode?:boolean}){
  const [f,setF]=useState(feedStart),[i,setI]=useState(0),[progress,setProgress]=useState(0);
  const feed=feeds[f],story=feed?.items[i];
  useStoryWakeLock(Boolean(story));
+ useStoryExpiry(feed?.type==='user'&&story?[story]:[]);
+ const expired=!!story&&feed?.type==='user'&&storyExpired(story);
+ useEffect(()=>{if(expired)close()},[expired,close]);
  const hasVideo=story?.mediaKind==='video'||/\.(mp4|webm)(?:\?|$)/i.test(story?.image||'');
  const candidate=story&&!story.maskedStory&&!hasVideo&&!story.storyDesign?.linkTransform?storyEmbed(story.link,story.externalUrl,story.embedUrl):null;
  const embedded=candidate&&new URL(candidate.url).origin!==location.origin?candidate:null;
@@ -86,7 +90,7 @@ export function StoryScreen({feeds,feedStart,close,markSeen,openFeed,openPublica
  useEffect(()=>{if(!moving&&!paused&&!gesturePaused&&progress>=1)next()},[progress,next,moving,paused,gesturePaused]);
  const onVideoTime=(video:HTMLVideoElement)=>setProgress(storyVideoProgress(video.currentTime,video.duration));
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(paused)return;if(e.key==='Escape')close();if(e.key==='ArrowRight')next();if(e.key==='ArrowLeft')prev()};window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)},[close,next,paused]);
- if(!feed||!story)return null;
+ if(!feed||!story||expired)return null;
  return <div className="sw-story-overlay" role="dialog" aria-modal="true" aria-label={t('Story viewer')}>
   <div className={"sw-story-view"+(embedded?" sw-story-embedded":"")} ref={stage} style={{touchAction:'pan-y'}} onTouchStart={onSwipeStart} onTouchMove={onSwipeMove} onTouchEnd={onSwipeEnd} onTouchCancel={cancelSwipe} onClickCapture={e=>{if(Date.now()<suppressClick.current){e.preventDefault();e.stopPropagation()}}}>
    {embedded?<StoryPlayer key={feed.slug+':'+story.id} embed={embedded} paused={paused||gesturePaused} muted={muted} audioCommand={audioCommand} onEnded={next} onPlaybackDelta={onPlaybackDelta} onUnavailable={()=>setUnavailableKey(storyKey)} t={t}/>:story.storyDesign?<StoryArt key={feed.slug+':'+story.id} design={story.storyDesign} link={story.externalUrl} publicMode={publicMode} src={story.image} video={hasVideo} play muted={muted} onEnded={next} onVideoTime={onVideoTime}/>:hasVideo?<video key={feed.slug+':'+story.id} className="sw-story-video" src={story.image||''} muted={muted} autoPlay playsInline onEnded={next} onTimeUpdate={ev=>onVideoTime(ev.currentTarget)} onLoadedMetadata={ev=>onVideoTime(ev.currentTarget)}/>:<Img src={story.mediaKind==='file'?null:story.image} alt={story.title} blankOnError wide/>}
@@ -108,10 +112,11 @@ export function StoryStrip({feeds,onStory,onFeed}:{feeds:Feed[];onStory:(feed:Fe
  return <div className="sw-stories">{feeds.map((f,i)=><div className="sw-story" key={f.slug}><button type="button" onClick={()=>onStory(f,i)} aria-label={t('Stories of')+' '+f.name}><span className="sw-story-ring"><Img src={storyPreviewImage(f.items[0])} alt={f.name} fallback={sourceInitials(f.name)}/></span></button><button type="button" className="sw-story-label" onClick={()=>onFeed(f.slug)}>{f.name}</button></div>)}</div>
 }
 export function PublicStories({feed}:{feed:Feed}){
+ useStoryExpiry(feed.items);const active=storyItems(feed.type,feed.items);
  const [open,setOpen]=useState(false);const opened=useRef(false);
  const close=useCallback(()=>{if(opened.current){opened.current=false;if(history.state?.swPublicStory)history.back()}setOpen(false)},[]);
  useEffect(()=>{const pop=()=>{opened.current=Boolean(history.state?.swPublicStory);setOpen(opened.current)};window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)},[]);
  useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}},[open]);
  const show=()=>{if(opened.current)return;history.pushState({...history.state,swPublicStory:true},'',location.href);opened.current=true;setOpen(true)};
- return <><StoryProfilePreview feed={feed} onOpen={show}/>{open&&<StoryScreen publicMode feeds={[feed]} feedStart={0} close={close} markSeen={()=>{}} openFeed={()=>{}} openPublication={path=>location.assign(path)} commentsOpen={false} renderComments={()=>null} renderMenu={()=>null}/>}</>
+ return <>{active.length?<StoryProfilePreview feed={{...feed,items:active}} onOpen={show}/>:feed.avatar?<img className="profile-avatar" src={feed.avatar} alt={t('Profile photo')}/>:null}{open&&<StoryScreen publicMode feeds={[{...feed,items:active}]} feedStart={0} close={close} markSeen={()=>{}} openFeed={()=>{}} openPublication={path=>location.assign(path)} commentsOpen={false} renderComments={()=>null} renderMenu={()=>null}/>}</>
 }

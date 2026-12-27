@@ -1,3 +1,4 @@
+import {storyExpired} from '../../shared/publication-placement.js';
 import {randomUUID} from 'node:crypto';
 import {database,transaction,storageReady} from '../../sqlite-store.js';
 import {profileId} from '../../profile-federation.js';
@@ -77,6 +78,7 @@ export function canReadCircle(owner:string,id:string,viewer:string){
  (?=? OR EXISTS(SELECT 1 FROM trusted_circle_members m WHERE m.circle=c.id AND m.member=?))`).get(owner,id,viewer,baseUrl(owner),viewer);
 }
 export function canReadPost(owner:string,post:Post,viewer:string|null){
+ if(storyExpired(post))return viewer===baseUrl(owner);
  if(isPublic(post))return true;
  if(!viewer)return false;
  if(viewer===baseUrl(owner))return true;
@@ -85,6 +87,7 @@ export function canReadPost(owner:string,post:Post,viewer:string|null){
 
 /** A public masked story has a separate restricted projection, never a public reference to its original. */
 export function restrictedVersion(post:Post):Post|undefined{
+ if(storyExpired(post))return undefined;
  if(post.maskedVariant)return {...post,visibility:{kind:'circles',circleIds:[post.maskedVariant.circleId]},image:post.maskedVariant.image,images:undefined};
  return isPublic(post)?undefined:post;
 }

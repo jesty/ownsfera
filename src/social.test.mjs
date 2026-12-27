@@ -12,8 +12,8 @@ const {generatePublicFiles,publicFile,parseFeed,sourceFromUrl,spotifyMatches,ver
 const id='u_'+'a'.repeat(40);
 const postId='b'.repeat(8)+'-'+('b'.repeat(4)+'-').repeat(3)+'b'.repeat(12);
 const user={version:1,profile:{nick:'Alice & Bob',bio:'RSS <rocks> & useful',link:'',displayName:'Alice'},sources:[],seen:[],posts:[
- {id:postId,type:'post',title:'A new <post> & more',text:'Hi <script>alert(1)</script> & hello',image:null,link:null,createdAt:'2026-11-29T11:00:00.000Z',updatedAt:'2026-11-29T11:00:00.000Z'},
- {id:'c'.repeat(36),type:'story',title:'A little story',text:'Today is fun',image:null,link:null,createdAt:'2026-11-28T11:00:00.000Z',updatedAt:'2026-11-28T11:00:00.000Z'}
+ {id:postId,type:'post',title:'A new <post> & more',text:'Hi <script>alert(1)</script> & hello',image:null,link:null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()},
+ {id:'c'.repeat(36),type:'story',title:'A little story',text:'Today is fun',image:null,link:null,createdAt:new Date(Date.now()-3600000).toISOString(),updatedAt:new Date(Date.now()-3600000).toISOString()}
 ]};
 
 test('public personal RSS, Atom and JSON feeds are static and parseable',async()=>{

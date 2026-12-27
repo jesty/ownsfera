@@ -22,7 +22,8 @@ test('sharing controls and story strip retain accessible labels',()=>withBrowser
  assert.match(render(ShareDialog,{post:{title:'Example',url:'https://example.com/',image:null},close(){},onCreate(){}}),/Share post/);
  const feed={slug:'example',name:'Example',items:[]};
  assert.match(render(StoryStrip,{feeds:[feed],onStory(){},onFeed(){}}),/Stories of Example/);
- assert.match(render(PublicStories,{feed}),/Stories of Example/);
+ assert.match(render(PublicStories,{feed:{...feed,type:'user',items:[{id:'story',type:'story',publishedAt:new Date().toISOString()}]}}),/Stories of Example/);
+ assert.doesNotMatch(render(PublicStories,{feed}),/Stories of Example/);
  assert.equal(render(StoryScreen,{feeds:[],feedStart:0,close(){},markSeen(){},openFeed(){},openPublication(){},commentsOpen:false,renderComments(){},renderMenu(){}}),'');
 }));
 

@@ -31,6 +31,13 @@ export async function openStorage(root:string){
  CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data)));
  CREATE TABLE IF NOT EXISTS publications(owner TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,created TEXT NOT NULL,kind TEXT NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,id),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE INDEX IF NOT EXISTS publication_order ON publications(owner,kind,created DESC,id);
+ CREATE INDEX IF NOT EXISTS story_expiry_order ON publications(created,owner) WHERE kind='story';
+ CREATE TABLE IF NOT EXISTS archived_stories(owner TEXT NOT NULL,id TEXT NOT NULL,created TEXT NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,id),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
+ CREATE INDEX IF NOT EXISTS archived_story_order ON archived_stories(owner,created DESC,id DESC);
+ CREATE TABLE IF NOT EXISTS archived_story_media(owner TEXT NOT NULL,id TEXT NOT NULL,url TEXT NOT NULL,PRIMARY KEY(owner,id,url),FOREIGN KEY(owner,id) REFERENCES archived_stories(owner,id) ON DELETE CASCADE);
+ CREATE INDEX IF NOT EXISTS archived_story_media_url ON archived_story_media(owner,url);
+ CREATE TABLE IF NOT EXISTS story_regeneration(owner TEXT PRIMARY KEY,FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
+ CREATE TABLE IF NOT EXISTS story_snapshot_deadlines(owner TEXT NOT NULL,kind TEXT NOT NULL,deadline INTEGER,PRIMARY KEY(owner,kind));
  CREATE TABLE IF NOT EXISTS sources(owner TEXT NOT NULL,slug TEXT NOT NULL,position INTEGER NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,slug),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS read_status(owner TEXT NOT NULL,key TEXT NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(owner,key),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE INDEX IF NOT EXISTS read_order ON read_status(owner,position);
