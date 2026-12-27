@@ -8,6 +8,8 @@ import {storageReady,readSocial,writeSocial,transaction} from '../../sqlite-stor
 import {defaultAlgorithm,normalizeAlgorithm} from '../../shared/feed-algorithm.js';
 import type {Identity} from '../../auth.js';
 import type {SocialUser} from '../feed/types.js';
+import {invalidatePublicAggregates} from '../publications/public-invalidation.js';
+import {isPublic} from '../circles/repository.js';
 import {generatePublicFiles} from '../publications/render.js';
 
 const USERS=join(ROOT,'social','users');
@@ -20,7 +22,12 @@ export async function load(id:string,identity?:Identity):Promise<SocialUser>{
  try{const parsed=storageReady()?(readSocial<SocialUser>(id)||blank(identity)):JSON.parse(await readFile(userPath(id),'utf8'));return { ...blank(identity),...parsed,algorithm:normalizeAlgorithm(parsed.algorithm),read:Array.isArray(parsed.read)?parsed.read.filter((x:unknown)=>typeof x==='string').slice(-5000):[] }}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return blank(identity);throw error}
 }
 export async function save(id:string,record:SocialUser,regeneratePublic=true,previous?:SocialUser){
- requireDemoActive(id);if(storageReady())transaction(()=>{if(regeneratePublic)invalidatePrivate(id);writeSocial(id,record)});else{const target=userPath(id);await mkdir(dirname(target),{recursive:true,mode:0o700});
+ requireDemoActive(id);
+ if(regeneratePublic&&previous){
+  const wasPublic=new Set(previous.posts.filter(isPublic).map(p=>p.id));
+  if(record.posts.some(p=>!isPublic(p)&&wasPublic.has(p.id)))await invalidatePublicAggregates(id);
+ }
+ if(storageReady())transaction(()=>{if(regeneratePublic)invalidatePrivate(id);writeSocial(id,record)});else{const target=userPath(id);await mkdir(dirname(target),{recursive:true,mode:0o700});
  const tmp=target+'.'+randomUUID()+'.tmp';
  await writeFile(tmp,JSON.stringify(record),{mode:0o600});await rename(tmp,target);}
  if(regeneratePublic){await generatePublicFiles(id,record,previous);await generatePrivateFiles(id,record)}
