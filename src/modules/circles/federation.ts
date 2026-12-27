@@ -6,7 +6,7 @@ import {circlesEnabled} from './routes.js';
 import {readPrivateFile} from './static-feeds.js';
 import {parsePrivateGet,verifyPrivateGet} from './http-signatures.js';
 
-export async function privateFederation(req:IncomingMessage,res:ServerResponse,url:URL){
+export async function privateFederation(req:IncomingMessage,res:ServerResponse,url:URL,fetchJson:typeof remoteJson=remoteJson){
  if(!url.pathname.startsWith('/federation/private/'))return false;
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'};
  try{
@@ -17,9 +17,9 @@ export async function privateFederation(req:IncomingMessage,res:ServerResponse,u
   if(issuer===origin()||blocked(issuer)||!issuer.startsWith('https:'))throw Error('Invalid issuer');
   if(!(kind==='manifest'?circles(owner).some(c=>c.members.includes(parsed.actor)):canReadCircle(owner,kind,parsed.actor)))throw Error('Not authorized');
   rateLimit('private:'+issuer,60);
-  const identity=await remoteJson(issuer+INSTANCE_DISCOVERY_PATH);
+  const identity=await fetchJson(issuer+INSTANCE_DISCOVERY_PATH);
   if(identity?.origin!==issuer||identity.version!==1||identity.profileKeys!==true||typeof identity.publicKey!=='string'||identity.publicKey.length>512)throw Error('Invalid issuer');
-  const certificate=await remoteJson(parsed.actor+'federation-key.json');
+  const certificate=await fetchJson(parsed.actor+'federation-key.json');
   const key=verifyProfileCertificate(certificate,issuer,parsed.actor,parsed.keyId,identity.publicKey);
   const actor=verifyPrivateGet(parsed,key);
   const bytes=await readPrivateFile(owner,kind,actor);
