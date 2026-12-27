@@ -36,3 +36,11 @@ jobs:
           path: coverage/
           if-no-files-found: warn
       - run: node scripts/smoke-social.mjs
+
+  container-smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/smoke-container.sh

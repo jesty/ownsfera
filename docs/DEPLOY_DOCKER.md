@@ -1,6 +1,6 @@
 # Install ownsfera from its Docker image
 
-ownsfera's GitHub Actions workflow publishes OCI/Docker images to **GitHub Container Registry (GHCR)**. The application provides one feed for following sources and Vinted searches and publishing personal posts.
+ownsfera's GitHub Actions workflow publishes OCI/Docker images to **GitHub Container Registry (GHCR)**. The application provides one feed for following sources and publishing personal posts.
 
 **Image:** `ghcr.io/jesty/ownsfera`
 
@@ -15,7 +15,7 @@ ownsfera's GitHub Actions workflow publishes OCI/Docker images to **GitHub Conta
 | `ghcr.io/jesty/ownsfera:1.2.3` | Stable, version-tagged release once `v1.2.3` is published |
 | `ghcr.io/jesty/ownsfera:latest` | Only updated when a `v*` release is tagged; not updated on feature pushes |
 
-The current build targets **linux/amd64**, using the Playwright browser image already specified by the project's Dockerfile. Other platforms should build from GitHub source until supported by the publisher. Use an explicit release or SHA tag for reproducible installations.
+The current build targets **linux/amd64**, using the Node.js 22 slim base image specified by the project's Dockerfile. Other platforms should build from GitHub source until supported by the publisher. Use an explicit release or SHA tag for reproducible installations.
 
 ## Required configuration
 
@@ -25,7 +25,7 @@ Every installation must use **its own** independent settings:
 | --- | --- |
 | `PUBLIC_URL=https://your-domain.example` | Must match the HTTPS origin used by browsers and passkeys |
 | `SESSION_SECRET=<random-secret>` | Generate a unique stable random secret of at least 32 characters; do not copy any existing instance's secret |
-| `WATCH_DATA_DIR=/data` | All user data, passkeys, posts, media and scans on the persistent volume |
+| `WATCH_DATA_DIR=/data` | All user data, passkeys, posts, media and historical searches on the persistent volume |
 
 Preserve the existing mounted data directory when changing environment configuration.
 | `OPEN_BROWSER=0` | Do not launch an interactive browser on the server |

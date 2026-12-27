@@ -21,7 +21,6 @@ import {purgeDemoShares} from './share-upload.js';
 import {purgeDemoBlacklist} from './family-store.js';
 import {purgeDemoTimeline} from './timeline-pages.js';
 import {isIP as demoIsIP} from 'node:net';
-import {DEMO_SEARCHES,demoSystemSearchUrls} from './demo-presets.js';
 import {seedDemoSocial} from './social.js';
 import {DEMO,DEMO_TTL,demoActive,demoExpiry,demoRetryAfterSeconds,registerDemo,expiredDemoIds,deleteDemoRecords,finishDemoCleanup} from './demo.js';
 import {deleteDemoPasskeys} from './passkeys.js';
@@ -30,7 +29,6 @@ import {rm as removeDemoFolder} from 'node:fs/promises';
 import {enableNewPushSource,pollPush} from './web-push.js';
 import {pushSourceFeeds} from './social.js';
 import {imageQuality,saveImageQuality} from './image-quality.js';
-import {scanTiming,saveScanTiming,scanDomain} from './scan-settings.js';
 import {RateLimiter,setupTokenValid,authRequestAllowed} from './security.js';
 import {openStorage,hasSocial,socialIds} from './sqlite-store.js';
 import {migrateJson} from './migrate-json.js';
@@ -48,16 +46,14 @@ import {confirmSensitiveAction,consumeSensitiveAction,initializeSessionStorage} 
 import {listPasskeyPrincipals,registrationOptions,verifyRegistration,standaloneRegistrationOptions,finishStandaloneRegistration,authenticationOptions,verifyAuthentication} from './passkeys.js';
 import {startDeviceLink,deviceLinkStatus,approveDeviceLink,linkRegistrationOwner,linkExistingCredentialOwner,finishDeviceLink,resetDeviceLink,familyDeviceGrant,lockFamilyCompletion} from './device-link.js';
 import type {RegistrationResponseJSON,AuthenticationResponseJSON} from '@simplewebauthn/server';
-import {loadShared,saveShared,loadUser,saveUser,listUserIds,userFolder,userWatches,entriesFor,SHARED_DIR,ROOT,type Shared,type UserData} from './multi-store.js';
-import {enqueueScan,ensureWatch,status as scannerStatus,lastEvent,eventsAfter,readScanCooldown} from './scan-queue.js';
-import {needsPriorityScan} from './modules/searches/scan-scheduling.js';
+import {loadShared,saveShared,loadUser,saveUser,listUserIds,userFolder,userWatches,entriesFor,ROOT,type Shared,type UserData} from './multi-store.js';
 import {auctionFeeds} from './auction-feed.js';
 import {normalizeSearchUrl,canonicalSearchUrl,queryLabel} from './urls.js';
-import {getSharedVintedSearch,getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
+import {getSharedWebLink,classifyFollowLink,sharedPostText} from './share.js';
 import {handleShareTarget} from './server/share-target.js';
 import {takeSharedFile} from './share-upload.js';
-import {MIN_POLL_MS,MAX_POLL_MS,MIN_BETWEEN_MS,MAX_BETWEEN_MS,type Watch, type Database} from './model.js';
-import {IMAGE_DIR,imageCacheStats,cacheImage,cacheScreenshotImage,readCachedImage,cachedImageMime,enforceImageCacheLimit} from './images.js';
+import {DEFAULT_SETTINGS,type Database} from './model.js';
+import {IMAGE_DIR,imageCacheStats,inventoryHistoricalImages,readCachedImage,cachedImageMime} from './images.js';
 import {rssCacheStats,handleSocial,initializeSocialStats} from './social.js';
 import {initializeFamilies,signupAllowed,claimFirstAccount,profileAllowed,profileName,familyView,pairingPrincipal,finishFamilyPairing,isPendingPrincipal,allowedProfileScope,defaultProfile,isPrimaryAccount,profileAge,urlBlocked} from './family-store.js';
 import {uploadMedia,pruneOrphanMedia} from './social-media.js';
@@ -76,54 +72,20 @@ function rejectFullDemo(res:ServerResponse):boolean{
  const minutes=Math.ceil(seconds/60);
  json(res,429,{code:'DEMO_CAPACITY',error:'Demo is full. Try again in about '+minutes+' min.',retryAfterSeconds:seconds,retryAfterMinutes:minutes});return true;
 }
-const SCAN_PAUSED=process.env.SCAN_PAUSED==='true';
-const ENV_POLL_MS=Number(process.env.SCAN_INTERVAL_SECONDS??180)*1000;
-const ENV_BETWEEN_MS=Number(process.env.SCAN_DELAY_SECONDS??5)*1000;
-const notices=new Map<string,any[]>();
 const users=new Map<string,UserData>();
-let shared:Shared;let scanning=false,clearing=false,stopped=false,pending=false,nextCheck:string|null=null,message='Ready';
-let timer:NodeJS.Timeout|undefined;let persistQueue=Promise.resolve();let pendingUserSave=Promise.resolve();
-// Priority is temporary: newly added searches jump ahead exactly once, then return to normal order.
-const priorityScans=new Set<string>();
-// Live scan progress and measured duration provide a rough ETA for each saved search.
-let scanCurrentUrl:string|null=null;
-let scanCurrentStartedAt=0;
-let scanRegularUrls:string[]=[];
-let scanProcessed=new Set<string>();
-let averageFetchMs=30_000;
+let shared:Shared;let stopped=false;
+let persistQueue=Promise.resolve();let pendingUserSave=Promise.resolve();
 const knownUsers=async()=>{for(const id of await listUserIds())if(demoActive(id)&&!users.has(id))users.set(id,await loadUser(id))};
 function saveSharedOrdered(){const snap=structuredClone(shared);persistQueue=persistQueue.catch(()=>{}).then(()=>saveShared(snap));return persistQueue}
 async function saveUserOrdered(id:string){const snap=structuredClone(users.get(id)!);pendingUserSave=pendingUserSave.catch(()=>{}).then(()=>{requireDemoActive(id);return saveUser(id,snap)});await pendingUserSave}
 async function seedDemoAccount(identity:Identity){
  await seedDemoSocial(identity);
- const user=await loadUser(identity.id);
- if(!user.subscriptions.length){
-  user.subscriptions=DEMO_SEARCHES.map(s=>({id:randomUUID(),name:s.name,url:normalizeSearchUrl(s.url)}));
-  users.set(identity.id,user);await saveUserOrdered(identity.id);
-  for(const s of user.subscriptions){const key=canonicalSearchUrl(s.url);if(!shared.watches.some(w=>w.url===key)){ensureWatch({id:randomUUID(),url:key,name:queryLabel(key),initialized:false,latest:[],seenIds:[]});priorityScans.add(key)}}
-  shared=await loadShared();queueNewSearch()
- }
 }
 function watchedUrls(){const set=new Set<string>();for(const user of users.values())for(const sub of user.subscriptions)set.add(canonicalSearchUrl(sub.url));return set}
-function schedule(){/* worker owns scheduling */}
-function estimatedFetchMinutes(url:string,retryAt:number):number|null{
- if(SCAN_PAUSED||!nextCheck&&!scanning)return null;
- const key=canonicalSearchUrl(url);
- if(retryAt>Date.now())return Math.ceil((Math.max(retryAt,nextCheck?Date.parse(nextCheck):0)-Date.now())/60000);
- if(scanCurrentUrl===key)return 0;
- return nextCheck?Math.max(0,Math.ceil((Date.parse(nextCheck)-Date.now())/60000)):null;
+function snapshot(id:string,user:UserData,identity:Identity){
+ const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));
+ return {watches:watches.map(({latest,seenIds,...watch})=>({...watch,cachedCount:latest.length,retryAt:0,estimatedNextFetchMinutes:null})),scanning:false,status:'Scanning paused',nextCheck:null,betweenSearchMs:shared.settings?.betweenSearchMs??DEFAULT_SETTINGS.betweenSearchMs,notices:[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity};
 }
-function queueNewSearch(){if(SCAN_PAUSED||stopped)return;for(const url of priorityScans)enqueueScan(url);priorityScans.clear()}
-let eventCursor=0;
-async function refreshWorker(){
- shared=await loadShared();const state=scannerStatus();const alive=!!state&&Date.now()-state.heartbeat<30000;
- scanning=alive&&state!.scanning;message=alive?state!.message:SCAN_PAUSED?'Scanning paused':'Scraper unavailable; cached results remain available';
- nextCheck=alive?state!.nextCheck:null;scanCurrentUrl=alive?state!.currentUrl:null;
- for(const event of eventsAfter(eventCursor)){for(const [uid,user] of users)for(const sub of user.subscriptions.filter(s=>canonicalSearchUrl(s.url)===event.url)){
- const entries=notices.get(uid)||[];for(const item of event.items)entries.unshift({id:randomUUID(),at:new Date(event.created).toISOString(),watchId:sub.id,watchName:sub.name,item});notices.set(uid,entries.slice(0,50))
- }eventCursor=event.seq}
-}
-function snapshot(id:string,user:UserData,identity:Identity){const watches=userWatches(user,shared).filter(w=>!urlBlocked(id,w.url));const cooldowns=new Map<string,number>();return {watches:watches.map(({latest,seenIds,...watch})=>{const domain=scanDomain(canonicalSearchUrl(watch.url));if(!cooldowns.has(domain))cooldowns.set(domain,readScanCooldown(domain)?.retryAt||0);const retryAt=cooldowns.get(domain)!;return {...watch,cachedCount:latest.length,retryAt,estimatedNextFetchMinutes:estimatedFetchMinutes(watch.url,retryAt)}}),scanning,status:message,nextCheck,betweenSearchMs:scanTiming().sameDomainSeconds*1000,notices:notices.get(id)||[],dataFile:join(ROOT,'ownsfera.db'),build:'pwa-share-target-v1',user:identity}}
 function helpPage(template:string,identity:Identity|null):string{
  const signedIn=Boolean(identity)||GUEST;
  const signin=[
@@ -163,7 +125,7 @@ async function importLegacyGuest(){
 }
 async function main(){ensureAuthConfig();
  if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
- if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');if(!Number.isInteger(ENV_POLL_MS)||ENV_POLL_MS<MIN_POLL_MS||ENV_POLL_MS>MAX_POLL_MS||!Number.isInteger(ENV_BETWEEN_MS)||ENV_BETWEEN_MS<MIN_BETWEEN_MS||ENV_BETWEEN_MS>MAX_BETWEEN_MS)throw Error('Invalid SCAN_INTERVAL_SECONDS or SCAN_DELAY_SECONDS');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();shared.settings={pollMs:ENV_POLL_MS,betweenSearchMs:ENV_BETWEEN_MS};await saveSharedOrdered();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning,users:users.size,watches:shared.watches.length}));
+ if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});void inventoryHistoricalImages().catch(e=>console.warn('Unable to inventory historical images:',e));startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning:false,users:users.size,watches:shared.watches.length}));
  await initializeSocialStats();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
@@ -183,7 +145,7 @@ async function main(){ensureAuthConfig();
    }
    if(/^\/social\/(u|media)\//.test(url.pathname)){const owner='u_'+url.pathname.split('/')[3];if(!demoActive(owner)){json(res,404,{error:'Demo account expired'});return}}
   }
-  // Android PWA sharing routes searches and public links to the unified Feed.
+  // Android PWA sharing routes public links to the unified Feed.
   // The GET endpoint only routes a URL; following always requires an authenticated POST.
   if(await handleStaticRoute(req,res,url,assets))return;
   if(req.method==='GET'&&url.pathname==='/share-target'){
@@ -344,16 +306,14 @@ async function main(){ensureAuthConfig();
   }
   if(url.pathname==='/api/admin/scraping'){
    if(!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
-   if(req.method==='GET'){json(res,200,scanTiming());return}
-   if(req.method==='PUT'){if(!correctOrigin(req)||!consumeSensitiveAction(principal!.id,principal!.sessionId)){json(res,403,{error:'Confirm this operation with your passkey first'});return}try{json(res,200,saveScanTiming(await body(req)))}catch(e){json(res,400,{error:(e as Error).message})}return}
-   json(res,405,{error:'Method not allowed'});return;
+   json(res,410,{error:'Marketplace collection is disabled'});return;
   }
   if(url.pathname==='/api/admin/health'||url.pathname==='/admin/health'){
    if(!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
    if(req.method!=='GET'){json(res,405,{error:'Read only'});return}
    if(url.pathname==='/admin/health'){redirect(res,'/social/settings/system');return}
    if(!actionLimits.allow('health:'+principal!.id,12,60000)){json(res,429,{error:'Too many requests'});return}
-   json(res,200,await healthReport(watchedUrls().size,SCAN_PAUSED));return;
+   json(res,200,await healthReport(watchedUrls().size));return;
   }
   if(principal&&req.method!=='GET'&&url.pathname.startsWith('/api/')&&!actionLimits.allow('write:'+principal.id,120,60000)){res.setHeader('Retry-After','60');json(res,429,{error:'Too many requests'});return}
 
@@ -406,7 +366,7 @@ async function main(){ensureAuthConfig();
    if(await handlePushRoutes(req,res,url,identity,principal,GUEST))return;
    if(url.pathname==='/api/social/media'&&req.method==='POST'){await uploadMedia(req,res,identity.id);return}
    let auctions:ReturnType<typeof auctionFeeds>=[];
-   if(req.method==='GET'&&url.pathname==='/api/social/state'||req.method==='POST'&&url.pathname==='/api/social/bookmarks'){
+   if((req.method==='GET'&&url.pathname==='/api/social/state'&&url.searchParams.get('auctions')!=='0')||(req.method==='POST'&&url.pathname==='/api/social/bookmarks')){
     let account=users.get(identity.id);if(!account){account=await loadUser(identity.id);users.set(identity.id,account)}
     auctions=auctionFeeds(userWatches(account,shared).filter(w=>!urlBlocked(identity!.id,w.url)));
    }
@@ -421,7 +381,7 @@ async function main(){ensureAuthConfig();
   if(req.method==='GET'&&['/','/auction','/auctions','/index.html'].includes(url.pathname)){if(!identity){
     // Preserve a validated share across a Google/Facebook OAuth redirect in the same window.
     const pending=url.searchParams.get('add');
-    const search=pending?getSharedVintedSearch(new URLSearchParams({url:pending})):null;
+    const search=pending?getSharedWebLink(new URLSearchParams({url:pending})):null;
     const socialShare=getSharedWebLink(new URLSearchParams({url:url.searchParams.get('feedShare')||''}));
     const landing=helpPage(homeTemplate,null);
     const pendingScripts=[
@@ -445,31 +405,23 @@ async function main(){ensureAuthConfig();
   if(req.method!=='GET'&&!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
   if(!GUEST&&req.method==='POST'&&url.pathname==='/api/logout'){logout(res,req);json(res,200,{ok:true});return}
   if(req.method==='POST'&&url.pathname==='/api/watches'){
-   if(user.subscriptions.length>=(DEMO?DEMO_MAX_SEARCHES:100)||!actionLimits.allow('new-search:'+id,10,3600000)){json(res,429,{error:'Search limit reached'});return}
-   const input=await body(req);if(typeof input.url!=='string')throw Error('Enter a Vinted search URL');const normalized=normalizeSearchUrl(input.url);const key=canonicalSearchUrl(normalized);
-   if(urlBlocked(id,input.url,normalized,key)){json(res,403,{error:'URL blocked by blacklist'});return}
-   if(user.subscriptions.some(s=>canonicalSearchUrl(s.url)===key)){json(res,409,{error:'Search already saved'});return}
-   const subscription={id:randomUUID(),url:normalized,name:queryLabel(normalized)};user.subscriptions.push(subscription);await saveUserOrdered(id);if(!GUEST)enableNewPushSource(id,'watch:'+subscription.id);
-   const needsScan=needsPriorityScan(shared.watches.find(w=>w.url===key),scanTiming().intervalSeconds*1000);
-   ensureWatch({id:randomUUID(),url:key,name:queryLabel(key),initialized:false,latest:[],seenIds:[]});shared=await loadShared();
-   json(res,201,{watch:subscription});if(needsScan){priorityScans.add(key);queueNewSearch()}return;
+   json(res,410,{error:'Marketplace search subscriptions are no longer available'});return;
   }
   if(req.method==='PATCH'&&/^\/api\/watches\/[^/]+$/.test(url.pathname)){
    const input=await body(req);if(typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>80){json(res,400,{error:'Name must be 1–80 characters'});return}
    const sub=user.subscriptions.find(s=>s.id===url.pathname.slice('/api/watches/'.length));if(!sub){json(res,404,{error:'Search not found'});return}sub.name=input.name.trim();await saveUserOrdered(id);json(res,200,{watch:sub});return
   }
-  if(req.method==='DELETE'&&url.pathname.startsWith('/api/watches/')){const before=user.subscriptions.length;user.subscriptions=user.subscriptions.filter(s=>s.id!==url.pathname.slice('/api/watches/'.length));if(before===user.subscriptions.length){json(res,404,{error:'Search not found'});return}await saveUserOrdered(id);json(res,200,{ok:true});schedule();return}
-  // Scraping is scheduled exclusively by the worker. Legacy manual triggers
-  // are intentionally unavailable, including cache clearing as a scan trigger.
+  if(req.method==='DELETE'&&url.pathname.startsWith('/api/watches/')){const before=user.subscriptions.length;user.subscriptions=user.subscriptions.filter(s=>s.id!==url.pathname.slice('/api/watches/'.length));if(before===user.subscriptions.length){json(res,404,{error:'Search not found'});return}await saveUserOrdered(id);json(res,200,{ok:true});return}
+  // Legacy manual triggers are intentionally unavailable. Keep cached data readable.
   if(req.method==='POST'&&['/api/scan','/api/cache/clear'].includes(url.pathname)){json(res,410,{error:'Manual scraping refresh is no longer available'});return}
   json(res,404,{error:'Not found'});
- }catch(error){const detail=error instanceof Error?error.message:String(error);console.error(detail);json(res,/url|invalid|vinted|search|oauth|name/i.test(detail)?400:500,{error:detail})}
+ }catch(error){const detail=error instanceof Error?error.message:String(error);console.error(detail);json(res,/url|invalid|search|oauth|name/i.test(detail)?400:500,{error:detail})}
  });
  server.requestTimeout=30000;server.headersTimeout=10000;
  let demoCleaning=false;
- const cleanupDemo=async()=>{if(!DEMO||demoCleaning)return;demoCleaning=true;try{for(const id of expiredDemoIds()){await pendingUserSave.catch(()=>{});users.delete(id);notices.delete(id);purgeDemoShares(id);await purgeDemoSocial(id);await purgeDemoMedia(id);purgeDemoTimeline(id);purgeDemoBlacklist(id);deleteDemoRecords(id);await deleteDemoPasskeys(id);deleteDemoSessions(id);await removeDemoFolder(userFolder(id),{recursive:true,force:true});finishDemoCleanup(id)}}finally{demoCleaning=false}};
- if(DEMO){await cleanupDemo();for(const key of demoSystemSearchUrls()){ensureWatch({id:randomUUID(),url:key,name:queryLabel(key),initialized:false,latest:[],seenIds:[]})}shared=await loadShared();void refreshDemoSystemFeeds().catch(console.error);setInterval(()=>void refreshDemoSystemFeeds().catch(console.error),60000).unref();setInterval(()=>void cleanupDemo().catch(console.error),15000).unref()}
- server.listen(PORT,HOST,()=>{const address=process.env.PUBLIC_URL||listenOrigin(HOST,PORT);console.log(`ownsfera ${GUEST?'local (no login)':'multiuser'}: ${address} (listening on ${HOST}:${PORT})`);console.log(`Data: ${ROOT}`);if(process.env.OPEN_BROWSER==='1'||(!ON_RAILWAY&&GUEST&&process.env.OPEN_BROWSER!=='0'))void open(address).catch(()=>{});eventCursor=lastEvent();void refreshWorker().catch(console.error);const interval=setInterval(()=>void refreshWorker().catch(console.error),2000);interval.unref();setInterval(()=>void pruneOrphanMedia().catch(console.error),3600000).unref();if(!GUEST)setInterval(()=>void pollPush(async(owner,enabled)=>{const account=await loadUser(owner);const watches=userWatches(account,shared).filter(w=>enabled.has('watch:'+w.id)&&!urlBlocked(owner,w.url));return [...await pushSourceFeeds(owner,enabled),...watches.map(w=>({key:'watch:'+w.id,name:w.name,ids:w.latest.filter(i=>!urlBlocked(owner,i.url,i.imageUrl)).map(i=>i.id),error:!w.initialized?'Pending first scan':undefined}))]}).catch(console.error),60000).unref()});
- async function close(){if(stopped)return;stopped=true;if(timer)clearTimeout(timer);server.close();await persistQueue.catch(()=>{});await pendingUserSave.catch(()=>{})}process.once('SIGINT',()=>void close().finally(()=>process.exit(0)));process.once('SIGTERM',()=>void close().finally(()=>process.exit(0)));
+ const cleanupDemo=async()=>{if(!DEMO||demoCleaning)return;demoCleaning=true;try{for(const id of expiredDemoIds()){await pendingUserSave.catch(()=>{});users.delete(id);purgeDemoShares(id);await purgeDemoSocial(id);await purgeDemoMedia(id);purgeDemoTimeline(id);purgeDemoBlacklist(id);deleteDemoRecords(id);await deleteDemoPasskeys(id);deleteDemoSessions(id);await removeDemoFolder(userFolder(id),{recursive:true,force:true});finishDemoCleanup(id)}}finally{demoCleaning=false}};
+ if(DEMO){await cleanupDemo();void refreshDemoSystemFeeds().catch(console.error);setInterval(()=>void refreshDemoSystemFeeds().catch(console.error),60000).unref();setInterval(()=>void cleanupDemo().catch(console.error),15000).unref()}
+ server.listen(PORT,HOST,()=>{const address=process.env.PUBLIC_URL||listenOrigin(HOST,PORT);console.log(`ownsfera ${GUEST?'local (no login)':'multiuser'}: ${address} (listening on ${HOST}:${PORT})`);console.log(`Data: ${ROOT}`);if(process.env.OPEN_BROWSER==='1'||(!ON_RAILWAY&&GUEST&&process.env.OPEN_BROWSER!=='0'))void open(address).catch(()=>{});setInterval(()=>void pruneOrphanMedia().catch(console.error),3600000).unref();if(!GUEST)setInterval(()=>void pollPush(async(owner,enabled)=>{const account=await loadUser(owner);const watches=userWatches(account,shared).filter(w=>enabled.has('watch:'+w.id)&&!urlBlocked(owner,w.url));return [...await pushSourceFeeds(owner,enabled),...watches.map(w=>({key:'watch:'+w.id,name:w.name,ids:w.latest.filter(i=>!urlBlocked(owner,i.url,i.imageUrl)).map(i=>i.id),error:!w.initialized?'Pending first scan':undefined}))]}).catch(console.error),60000).unref()});
+ async function close(){if(stopped)return;stopped=true;server.close();await persistQueue.catch(()=>{});await pendingUserSave.catch(()=>{})}process.once('SIGINT',()=>void close().finally(()=>process.exit(0)));process.once('SIGTERM',()=>void close().finally(()=>process.exit(0)));
 }
 main().catch(e=>{console.error('Cannot start:',e);process.exitCode=1});

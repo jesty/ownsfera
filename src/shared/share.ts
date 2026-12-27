@@ -75,9 +75,7 @@ export const isExplicitFeedLink=(raw:string):boolean=>{
 
 export type FollowLink={kind:'search'|'web'|'unsupported-vinted';url:string};
 export function classifyFollowLink(params:URLSearchParams):FollowLink|null {
- const search=getSharedVintedSearch(params);
- if(search)return {kind:'search',url:search};
  const link=getSharedWebLink(params);
  if(!link)return null;
- return {kind:isVintedLink(link)?'unsupported-vinted':'web',url:link};
+ return {kind:'web',url:link};
 }

@@ -4,7 +4,7 @@
 
 ## Project and repository
 
-- **App:** ownsfera. One personal feed for followed sources, Vinted searches, posts and stories.
+- **App:** ownsfera. One personal feed for followed sources, posts and stories.
 - **GitHub:** `jesty/ownsfera`, private.
 - **Canonical development branch:** `main`. The previous integration branch was merged and retired. Editor PR #7 merged; user approved direct maintenance on `main`.
 - **Production:** Railway at https://secondwatch.up.railway.app, currently automatically deploying `feature/comments`. Preserve the production service's persistent `/data` volume, domains and secrets. Do not change deployment settings unless explicitly requested.
@@ -12,9 +12,9 @@
 
 ## Stack and main entry points
 
-- Node.js **22+**, TypeScript, `tsx`, built-in Node HTTP server; SQLite persistence with legacy JSON migration/fallback and serialized writes. The supervisor runs separate HTTP, scraper and messaging processes.
+- Node.js **22+**, TypeScript, `tsx`, built-in Node HTTP server; SQLite persistence with legacy JSON migration/fallback and serialized writes. The supervisor runs separate HTTP and messaging processes; the retired scraper role stays idle for compatibility.
 - Backend/routes: `src/server.ts`. OAuth/sessions: `src/auth.ts`. Passkeys/WebAuthn: `src/passkeys.ts`. Device pairing: `src/device-link.ts`. Persistent user data: `src/multi-store.ts`.
-- Search monitoring and storage (no separate UI), scanner: `src/scraper.ts`, subscription logic in `src/server.ts`.
+- Historical saved-search storage and read compatibility: `src/multi-store.ts`, `src/images.ts` and `src/server.ts`. New collection is disabled.
 - Feed API, discovery, follow, public feeds and posts: `src/social.ts`. Feed React UI: `social/main.tsx`; styling: `web/social.css`; HTML shell: `web/social.html`; image editor: `social/photo-editor.tsx`; QR tools: `social/qr-tools.tsx`; Devices UI: `social/devices.tsx`.
 - WebAuthn browser functionality: `web/passkeys.js`, new device browser flow: `web/device-link.js` + `web/device-add.html`.
 - Shared Android/PWA URL and file routing: `src/share.ts`, `src/share-upload.ts`, `web/manifest.webmanifest`, and `web/sw.js`.
@@ -36,19 +36,18 @@ node scripts/smoke-social.mjs
 - Railway automatically redeploys branch pushes. Verify deployed commit/hash and `SUCCESS` status rather than assuming it.
 - `npm start` builds the Feed React bundle via `prestart`. Do not commit generated `web/social-app.js` unless repository policy changes.
 - Avoid extra frameworks or creating a second Feed subsystem; extend the existing React app, backend and CSS.
-- Test Vinted/Feed routing and account isolation. Production volume must never be destroyed or overwritten.
+- Test Feed routing and account isolation. Production volume must never be destroyed or overwritten.
 
 ## Product rules to preserve
 
 1. **Share target:**
-   - Vinted search/brand/catalog link → follow the search in the unified feed. Item pages cannot be treated as search subscriptions.
    - Followable RSS, site, Substack, Bluesky, Mastodon, YouTube channel, Apple Podcasts, Spotify show etc. → source discovery/follow in the same feed. A known publication homepage such as `https://www.repubblica.it` follows its homepage feed.
    - An already-followed feed shared again → open **New post**, preserve the link, and explain *why* using a dismissible notice.
    - Ordinary shared link, text, photo/video/document → New post with prefilled content and embedded preview when available.
    - **When ambiguous, ask the person to choose** between following a feed and creating a post. Never silently follow an unrelated source.
 2. **Feed My Profile:** profile editing via textual **Edit** beside **Public profile**, plus **QRcode** to show public profile URL. Avatar is tappable to choose a photo. Camera shortcut beside `+` opens a photo post; focus the message after taking a photo. Photo editor supports crop, rotate, zoom, drag. Keep image controls translucent, directly over the image.
 3. **QR scanning:** `+` → scan URL to follow; profile QR and source scans are distinct from the **device pairing QR**.
-4. **UI:** one feed with independent source/search icon filters and one compact settings menu. Prefer clear, familiar icons over textual action labels for compact controls (e.g. pencil for edit, bidirectional arrows for switch). Provide localized accessible names, titles/tooltips and adequate touch targets; retain text for ambiguous actions or when a product requirement explicitly specifies it. Followed lists expose URLs, edit/remove, timestamps and errors. No sound notifications; phone push is not yet implemented.
+4. **UI:** one always-active feed, without obsolete header filters, and one compact settings menu; retired marketplace searches are not exposed in the authenticated UI. Prefer clear, familiar icons over textual action labels for compact controls (e.g. pencil for edit, bidirectional arrows for switch). Provide localized accessible names, titles/tooltips and adequate touch targets; retain text for ambiguous actions or when a product requirement explicitly specifies it. Followed lists expose active source URLs, edit/remove, timestamps and errors. No sound notifications; phone push is not yet implemented.
 5. **Account / data safety:** User data belongs to stable `u_<40 hex>` account IDs, not individual keys. Never silently merge, delete, reassign or overwrite an account's data when adding a device.
 
 ## Passkeys and Devices: security-critical

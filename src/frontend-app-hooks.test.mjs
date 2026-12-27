@@ -5,7 +5,6 @@ import {act,create} from 'react-test-renderer';
 import {sectionForPage,messagePeerFromSearch,useNavigation} from '../social/hooks/use-navigation.ts';
 import {useOverlayDismissal} from '../social/hooks/use-overlay-dismissal.ts';
 import {usePushPreferences} from '../social/features/notifications/use-push-preferences.ts';
-import {useFollowedWatches} from '../social/features/sources/use-followed-watches.ts';
 import {useBlacklistEditable} from '../social/features/sources/use-blacklist-editable.ts';
 import {useProfileDraft} from '../social/features/profiles/use-profile-draft.ts';
 test('page routing and peer validation preserve public paths',()=>{
@@ -42,10 +41,10 @@ test('overlay Escape closes topmost dialog and returns focus',async()=>fixture(a
  await mount(()=>{useOverlayDismissal({menu:true,cameraPicker:true,createPicker:true,globalMenuRef:ref,menuTrigger:ref,cameraMenu:ref,cameraTrigger:ref,createDialog:ref,createTrigger:ref,setMenu:v=>events.push(['menu',v]),setCameraPicker:v=>events.push(['camera',v]),setCreatePicker:v=>events.push(['create',v])});return null});
  await act(async()=>doc.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'})));assert.deepEqual(events,[['create',false],'focus']);
 }));
-test('settings hooks load and update preferences, watches and blacklist access',async()=>fixture(async({mount,requests})=>{
- let push,watches,editable,profile;const errors=[];
- await mount(()=>{push=usePushPreferences(v=>errors.push(v));watches=useFollowedWatches('/social/settings',v=>errors.push(v));editable=useBlacklistEditable('/social/settings');profile=useProfileDraft(null);return null});
- assert.equal(editable,true);assert.deepEqual(watches.followedWatches,[]);assert.ok(push.pushSettings);
+test('settings hooks load and update preferences and blacklist access',async()=>fixture(async({mount,requests})=>{
+ let push,editable,profile;const errors=[];
+ await mount(()=>{push=usePushPreferences(v=>errors.push(v));editable=useBlacklistEditable('/social/settings');profile=useProfileDraft(null);return null});
+ assert.equal(editable,true);assert.ok(requests.every(([url])=>!url.startsWith('/api/state')));assert.ok(push.pushSettings);
  await act(async()=>push.changePush('comments',true));assert.ok(requests.some(([url,init])=>url.includes('push/preferences')&&init.method==='PUT'));
  await act(async()=>profile.setNick('Alice'));assert.equal(profile.nick,'Alice');assert.deepEqual(errors,[]);
 }));

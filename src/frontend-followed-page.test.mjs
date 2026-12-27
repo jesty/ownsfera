@@ -4,7 +4,7 @@ import React from 'react';
 import {act,create} from 'react-test-renderer';
 import {FollowedPage} from '../social/pages/followed.tsx';
 import {FollowedList} from '../social/features/sources/followed-list.tsx';
-import {sourceRows,searchRows} from '../social/features/sources/followed-rows.ts';
+import {sourceRows} from '../social/features/sources/followed-rows.ts';
 import {defaultAlgorithm} from '../src/shared/feed-algorithm.ts';
 const now=Date.parse('2026-01-01T00:00:00Z');
 const sources=[{slug:'local',type:'user',name:'Local',url:'https://example.org/local'},{slug:'remote',type:'rss',ownsfera:true,name:'Remote',url:'https://example.org/remote'},{slug:'rss',type:'rss',name:'RSS',url:'https://example.org/feed'}];
@@ -22,16 +22,15 @@ test('followed row projections preserve groups, schedules, errors and priority',
  const r=sourceRows(sources,feeds,{local:'high'},['source:local'],now);
  assert.deepEqual(r.ownRows.map(x=>x.id),['local','remote']);assert.equal(r.ownRows[0].local,true);assert.equal(r.ownRows[1].local,false);assert.equal(r.ownRows[0].notify,true);assert.equal(r.ownRows[0].priority,'high');assert.match(r.ownRows[0].next,/On next refresh/);assert.equal(r.ownRows[1].next,'On next refresh');assert.equal(r.otherRows[0].id,'rss');assert.ok(r.otherRows[0].next);assert.equal(r.ownRows[0].error,'offline');
  assert.equal(sourceRows([{slug:'x',type:'rss'}],[],{},undefined,now).otherRows[0].next,undefined);
- const w=searchRows(watches,feeds,{search:'high'},['watch:watch'],now);assert.equal(w[0].priority,'high');assert.equal(w[0].notify,true);assert.ok(w[0].next);assert.equal(w[1].next,undefined);assert.equal(w[1].priority,'normal');
 }));
-test('followed page dispatches source and search actions with correct identifiers',async()=>fixture(async({mount,events,requests})=>{
+test('followed page dispatches source actions and hides retired searches with correct identifiers',async()=>fixture(async({mount,events,requests})=>{
  const props={state:{sources,feeds},followedWatches:watches,algorithm:defaultAlgorithm(),pushSettings:{sources:[]},working:false,pushBusy:false,blacklistEditable:true,changePush:(...v)=>events.push(['push',...v]),setPriority:(...v)=>events.push(['priority',...v]),doAction:async f=>{await f()},reloadWatches:async()=>events.push(['reload'])};
- const r=await mount(React.createElement(FollowedPage,props));const [own,other,search]=r.root.findAllByType(FollowedList).map(n=>n.props);
- assert.equal(own.rows.length,2);assert.equal(other.rows.length,1);assert.equal(search.rows.length,2);
- await act(async()=>{own.onNotify('local',true);search.onNotify('watch',false);search.onPriority('watch','high');search.onPriority('missing','high');own.onPriority('local','high')});
- assert.deepEqual(events,[['push','source:local',true],['push','watch:watch',false],['priority','search','high'],['priority','local','high']]);
- await act(async()=>own.onEdit('local','Renamed'));await act(async()=>other.onRemove('rss'));await act(async()=>search.onEdit('watch','Renamed search'));await act(async()=>search.onRemove('watch'));await act(async()=>own.onBlacklist('https://example.org/local'));
- assert.deepEqual(requests.map(([u,i])=>[u,i.method]),[['/api/social/sources/local','PATCH'],['/api/social/sources/rss','DELETE'],['/api/watches/watch','PATCH'],['/api/watches/watch','DELETE'],['/api/blacklist','POST']]);
- assert.equal(events.filter(e=>e[0]==='reload').length,2);assert.equal(events.filter(e=>e[0]==='passkey').length,1);
+ const r=await mount(React.createElement(FollowedPage,props));const lists=r.root.findAllByType(FollowedList);assert.equal(lists.length,2);const [own,other]=lists.map(n=>n.props);
+ assert.equal(own.rows.length,2);assert.equal(other.rows.length,1);assert.ok(lists.every(n=>n.props.heading!=='Saved searches'));assert.doesNotMatch(JSON.stringify(r.toJSON()),/Saved searches|example.org\/search/);
+ await act(async()=>{own.onNotify('local',true);own.onPriority('local','high')});
+ assert.deepEqual(events,[['push','source:local',true],['priority','local','high']]);
+ await act(async()=>own.onEdit('local','Renamed'));await act(async()=>other.onRemove('rss'));await act(async()=>own.onBlacklist('https://example.org/local'));
+ assert.deepEqual(requests.map(([u,i])=>[u,i.method]),[['/api/social/sources/local','PATCH'],['/api/social/sources/rss','DELETE'],['/api/blacklist','POST']]);
+ assert.equal(events.filter(e=>e[0]==='reload').length,0);assert.equal(events.filter(e=>e[0]==='passkey').length,1);
  await act(async()=>r.update(React.createElement(FollowedPage,{...props,pushSettings:null,blacklistEditable:false,pushBusy:true})));for(const n of r.root.findAllByType(FollowedList)){assert.equal(n.props.onNotify,undefined);assert.equal(n.props.onBlacklist,undefined);assert.equal(n.props.working,true)}
 }));

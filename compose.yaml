@@ -10,7 +10,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Generate a stable private secret}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
       WATCH_DATA_DIR: /data
-      CHROMIUM_SANDBOX: ${CHROMIUM_SANDBOX:-true}
       SERVICE_ROLE: all
       OPEN_BROWSER: "0"
     ports:

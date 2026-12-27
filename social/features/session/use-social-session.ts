@@ -2,8 +2,8 @@ import {useCallback,useEffect,useRef,type RefObject,type Dispatch,type SetStateA
 import {api} from '../../api/client';
 import type {SocialState} from '../../model/types';
 import type {PushSettings} from '../../push-settings';
-type Args={activeFeed:string|null;filter:{feed:boolean;auction:boolean};baseline:RefObject<Set<string>|null>;scrollingPages:RefObject<boolean>;setNewPosts:(n:number)=>void;setState:Dispatch<SetStateAction<SocialState|null>>;setNotificationUnread:(n:number|null)=>void;setNick:(v:string)=>void;setBio:(v:string)=>void;setHomepage:(v:string)=>void;setOffline:(v:boolean)=>void;setError:(v:string)=>void;setLoading:(v:boolean)=>void;setPushSettings:(v:PushSettings)=>void;page:string;working:boolean};
-export function useSocialSession({activeFeed,filter,baseline,scrollingPages,setNewPosts,setState,setNotificationUnread,setNick,setBio,setHomepage,setOffline,setError,setLoading,setPushSettings,page,working}:Args){
+type Args={activeFeed:string|null;baseline:RefObject<Set<string>|null>;scrollingPages:RefObject<boolean>;setNewPosts:(n:number)=>void;setState:Dispatch<SetStateAction<SocialState|null>>;setNotificationUnread:(n:number|null)=>void;setNick:(v:string)=>void;setBio:(v:string)=>void;setHomepage:(v:string)=>void;setOffline:(v:boolean)=>void;setError:(v:string)=>void;setLoading:(v:boolean)=>void;setPushSettings:(v:PushSettings)=>void;page:string;working:boolean};
+export function useSocialSession({activeFeed,baseline,scrollingPages,setNewPosts,setState,setNotificationUnread,setNick,setBio,setHomepage,setOffline,setError,setLoading,setPushSettings,page,working}:Args){
  const clearPrivateCache=()=>{try{for(const key of Object.keys(localStorage))if(key.startsWith('ownsfera-social-preview-'))localStorage.removeItem(key)}catch{}};
  const cacheKey='ownsfera-social-preview-'+(window.__VW_ACCOUNT_ID__||'anonymous');
  useEffect(()=>{clearPrivateCache()},[]);
@@ -12,7 +12,7 @@ export function useSocialSession({activeFeed,filter,baseline,scrollingPages,setN
   if(!background)scrollingPages.current=false;
   const version=++refreshVersion.current;
   try{
-   const params=new URLSearchParams({paged:'1',feed:activeFeed||'',feeds:filter.feed?'1':'0',auctions:filter.auction?'1':'0'});
+   const params=new URLSearchParams({paged:'1',feed:activeFeed||'',feeds:'1',auctions:'0'});
    if(background&&baseline.current)params.set('updates','1');
    const next=await api<SocialState>('state?'+params);if(!background&&!window.__VW_GUEST_MODE__)void api<PushSettings>('push').then(value=>{if(version===refreshVersion.current)setPushSettings(value)}).catch(()=>{});next.seen=[...new Set([...next.seen,...sessionSeen.current])];
    if(version!==refreshVersion.current)return;
@@ -32,7 +32,7 @@ export function useSocialSession({activeFeed,filter,baseline,scrollingPages,setN
     else setError((e as Error).message);
    }catch{setError((e as Error).message)}
   }finally{if(version===refreshVersion.current)setLoading(false)}
- },[cacheKey,activeFeed,filter.feed,filter.auction]);
+ },[cacheKey,activeFeed]);
  useEffect(()=>{void reload()},[reload]);
  useEffect(()=>{
   if(!['/social','/social/','/social/settings','/social/settings/algorithm'].includes(page)&&!page.startsWith('/social/f/'))return;

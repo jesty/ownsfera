@@ -14,7 +14,6 @@ Use an existing Coolify server or install Coolify on a dedicated Linux VPS follo
 | `PUBLIC_URL` | Exact public HTTPS origin (e.g. `https://feed.example.com`), without a trailing slash |
 | `SESSION_SECRET` | Unique stable random secret of at least 32 characters |
 | `SETUP_TOKEN` | A different random secret of at least 32 characters |
-| `CHROMIUM_SANDBOX` | `true` (default) |
 
 The existing Compose file already sets `HOST=0.0.0.0`, `PORT=8080`, `WATCH_DATA_DIR=/data`, `SERVICE_ROLE=all` and `OPEN_BROWSER=0`. Keep secrets runtime-only, not build arguments. Do not reuse the Railway or demo credentials.
 
@@ -24,8 +23,8 @@ The existing Compose file already sets `HOST=0.0.0.0`, `PORT=8080`, `WATCH_DATA_
 ## First use and verification
 
 - Register the first passkey using the private setup token, sign out, then sign in again.
-- Follow an RSS source and Vinted search, publish a small post with an image, and check its public feed.
-- Verify web, scraper and messaging worker startup. Monitor CPU, RAM and disk. Keep Chromium sandbox enabled; investigate permission errors rather than granting privileged mode or silently disabling the sandbox.
+- Follow an RSS source, publish a small post with an image, and check its public feed.
+- Verify web and messaging worker startup. Monitor CPU, RAM and disk. Verify access to the persistent data; investigate permission errors rather than granting privileged mode.
 - Redeploy the **same resource with the same volume and hostname**, then verify passkey login, saved sources, post and image still work. Do not delete the resource or its storage to update it.
 
 ## Updates and backups
