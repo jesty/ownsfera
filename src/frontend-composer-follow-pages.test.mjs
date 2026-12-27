@@ -5,6 +5,7 @@ import {act,create} from 'react-test-renderer';
 import {PublicationOptions} from '../social/features/publications/publication-options.tsx';
 import {CircleSettings} from '../social/features/circles/settings.tsx';
 import {ComposerPage} from '../social/pages/composer.tsx';
+import {StoryComposer} from '../social/publication-editor.tsx';
 import {FollowPage} from '../social/pages/follow.tsx';
 import {defaultStoryDesign} from '../src/shared/publication-design.ts';
 const h=React.createElement;
@@ -149,9 +150,59 @@ test('all story disclosure badges are anchored to the canvas stage, not the emoj
  const badges=()=>stage().findAllByType('span').filter(n=>n.props.className?.includes('sw-adv-badge'));
  const composer=r.root.findByProps({className:'sw-story-composer'});
  assert.deepEqual(badges().map(n=>n.props.children),['ADV','AI Generated', [16,'+']]);
+ assert.equal(composer.findAllByProps({className:'sw-emoji-picker'}).length,0);
+ const emojiButton=composer.findByProps({'aria-label':'Add emoji',type:'button'});
+ await act(async()=>emojiButton.props.onClick());
  assert.equal(composer.findByProps({className:'sw-emoji-picker'}).findAllByType('span').length,0);
  assert.equal(r.root.findAllByProps({className:'sw-adv-media'}).length,0);
  await act(async()=>r.update(h(ComposerPage,{...props,draft:{...draft,adv:false,aiGenerated:false,ageRating:undefined}})));
  assert.equal(badges().length,0);
  assert.equal(stage().findAllByProps({className:'sw-story-art sw-story-art-edit'}).length,1);
+}));
+
+test('story toolbar keeps text, emoji and color inline and reveals emoji choices only on demand',async()=>fixture(async({mount})=>{
+ let current;
+ function Probe(){
+  const [design,setDesign]=useState(defaultStoryDesign());
+  current=design;
+  return h(StoryComposer,{design,onChange:setDesign,file:null,preview:null,onRemove:()=>{},t:s=>s});
+ }
+ const r=await mount(h(Probe));
+ const toolbar=()=>r.root.findByProps({className:'sw-story-toolbar'});
+ const toggle=()=>toolbar().findByProps({'aria-label':'Add emoji',type:'button'});
+ const panel=()=>toolbar().findAllByProps({className:'sw-emoji-picker'});
+ const click=async node=>act(async()=>node.props.onClick());
+ assert.deepEqual(toolbar().children.map(n=>n.props['aria-label']),['Add text','Add emoji','Background color']);
+ assert.equal(toolbar().findAllByType('label').length,0);
+ assert.equal(toggle().props['aria-expanded'],false);
+ assert.equal(panel().length,0);
+ await click(toggle());
+ assert.equal(toggle().props['aria-expanded'],true);
+ assert.equal(toggle().props['aria-controls'],panel()[0].props.id);
+ assert.equal(panel()[0].findAllByType('button').length,12);
+ await click(toggle());assert.equal(panel().length,0);
+ await click(toggle());
+ await act(async()=>toolbar().props.onBlur({relatedTarget:{},currentTarget:{contains:()=>true}}));
+ assert.equal(panel().length,1);
+ await act(async()=>toolbar().props.onBlur({relatedTarget:{},currentTarget:{contains:()=>false}}));
+ assert.equal(panel().length,0);
+ await click(toggle());
+ await act(async()=>toolbar().props.onKeyDown({key:'Escape',preventDefault(){}}));
+ assert.equal(panel().length,0);
+ await click(toggle());
+ await click(panel()[0].findByProps({'aria-label':'❤️'}));
+ assert.equal(current.layers.length,1);assert.equal(current.layers[0].text,'❤️');
+ assert.equal(panel().length,0);
+ await click(toggle());await click(toolbar().findByProps({'aria-label':'Add text'}));
+ assert.equal(panel().length,0);assert.equal(r.root.findAllByProps({className:'sw-story-context sw-story-new-text'}).length,1);
+ await click(toggle());
+ await click(toolbar().findByProps({'aria-label':'Background color'}));
+ assert.equal(panel().length,0);
+ await act(async()=>toolbar().findByProps({'aria-label':'Background color'}).props.onChange({target:{value:'#123456'}}));
+ assert.equal(current.background,'#123456');
+ for(let i=1;i<12;i++){
+  await click(toggle());await click(panel()[0].findByProps({'aria-label':'🔥'}));
+ }
+ assert.equal(current.layers.length,12);assert.equal(toggle().props.disabled,true);
+ assert.equal(panel().length,0);
 }));

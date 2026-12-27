@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useId,useRef,useState} from 'react';
 import {MAX_POST_IMAGES,MAX_STORY_SECONDS,defaultImageTransform,transformStoryImage,type StoryDesign,type StoryLayer,type StoryImageTransform,type GesturePoint} from '../src/shared/publication-design';
 import {StoryLinkOverlay} from './features/stories/story-link-overlay';
 type Translate=(s:string)=>string;
@@ -34,7 +34,8 @@ export function StoryArt({design,src,link,publicMode=false,video=false,editing=f
  </div>
 }
 export function StoryComposer({design,onChange,file,preview,onRemove,t,link,badges}:{design:StoryDesign;link?:string;badges?:React.ReactNode;onChange:(d:StoryDesign)=>void;file:File|null;preview:string|null;onRemove:()=>void;t:Translate}){
- const [selected,setSelected]=useState<string|null>(null),[text,setText]=useState(''),[adding,setAdding]=useState(false);
+ const [selected,setSelected]=useState<string|null>(null),[text,setText]=useState(''),[adding,setAdding]=useState(false),[emojiOpen,setEmojiOpen]=useState(false);
+ const emojiId=useId(),emojiButton=useRef<HTMLButtonElement>(null);
  const textInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{if(adding)textInput.current?.focus()},[adding]);
  const layer=design.layers.find(l=>l.id===selected);
@@ -45,8 +46,8 @@ export function StoryComposer({design,onChange,file,preview,onRemove,t,link,badg
  const panelStyle:React.CSSProperties={left:Math.max(32,Math.min(68,anchor.x))+'%',top:Math.max(4,Math.min(96,anchor.y))+'%',transform:anchor.y>49?'translate(-50%, calc(-100% - 14px))':'translate(-50%, 14px)'};
  useEffect(()=>{if(!file)setSelected(old=>old==='media'?null:old)},[file]);
  const update=(id:string,patch:Partial<StoryLayer>)=>onChange({...design,layers:design.layers.map(l=>l.id===id?{...l,...patch}:l)});
- const add=(value:string)=>{if(!value.trim()||design.layers.length>=12)return;const id=crypto.randomUUID();onChange({...design,layers:[...design.layers,{id,text:value.trim().slice(0,200),x:50,y:45,size:8,color:'#ffffff'}]});setSelected(id);setText('');setAdding(false)};
- const select=(id:string|null)=>{setSelected(id);setAdding(false);setText('')};
+ const add=(value:string)=>{if(!value.trim()||design.layers.length>=12)return;const id=crypto.randomUUID();onChange({...design,layers:[...design.layers,{id,text:value.trim().slice(0,200),x:50,y:45,size:8,color:'#ffffff'}]});setSelected(id);setText('');setAdding(false);setEmojiOpen(false)};
+ const select=(id:string|null)=>{setSelected(id);setAdding(false);setText('');setEmojiOpen(false)};
  return <div className="sw-story-composer">
  <div className="sw-story-stage">
  <StoryArt design={design} link={link} src={preview} video={file?.type.startsWith('video/')} editing selected={selected} onSelect={select} onMove={(id,x,y)=>update(id,{x,y})} onImageTransform={imageTransform=>onChange({...design,imageTransform})} onLinkTransform={linkTransform=>onChange({...design,linkTransform})}/>
@@ -55,8 +56,12 @@ export function StoryComposer({design,onChange,file,preview,onRemove,t,link,badg
  {!adding&&layer&&<div className="sw-story-context" style={panelStyle}><div className="sw-story-context-head"><strong>Aa</strong><button type="button" onClick={()=>select(null)} aria-label={t('Close')}>✕</button></div><textarea aria-label={t('Text')} value={layer.text} maxLength={200} rows={2} onChange={e=>update(layer.id,{text:e.target.value})}/><div className="sw-story-context-row"><input type="color" aria-label={t('Text color')} title={t('Text color')} value={layer.color} onChange={e=>update(layer.id,{color:e.target.value})}/><input aria-label={t('Text size')} title={t('Text size')} type="range" min="3" max="18" step=".5" value={layer.size} onChange={e=>update(layer.id,{size:Number(e.target.value)})}/><button type="button" aria-label={t('Remove overlay')} title={t('Remove overlay')} onClick={()=>{onChange({...design,layers:design.layers.filter(l=>l.id!==selected)});select(null)}}>🗑</button></div></div>}
  {!adding&&mediaSelected&&<div className="sw-story-context" style={panelStyle}><div className="sw-story-context-head"><strong>{t(isPhoto?'Photo':'Video')}</strong><button type="button" onClick={()=>select(null)} aria-label={t('Close')}>✕</button></div>{isPhoto&&<><label>{t('Photo size')}<input type="range" min=".1" max="5" step=".05" value={image.scale} onChange={ev=>onChange({...design,imageTransform:{...image,scale:Number(ev.target.value)}})}/></label><label>{t('Photo rotation')}<input type="range" min="-180" max="180" step="1" value={image.rotation} onChange={ev=>onChange({...design,imageTransform:{...image,rotation:Number(ev.target.value)}})}/></label></>}<div className="sw-story-context-actions">{isPhoto&&<button type="button" onClick={()=>onChange({...design,imageTransform:defaultImageTransform()})}>{t('Reset')}</button>}<button type="button" onClick={()=>{onRemove();select(null)}}>{t('Remove media')}</button></div></div>}
  </div>
- <div className="sw-story-toolbar"><button type="button" className="sw-secondary sw-story-add-text" aria-label={t('Add text')} title={t('Add text')} disabled={design.layers.length>=12} onClick={()=>{setSelected(null);setAdding(true);setText('')}}>Aa</button><label>{t('Background color')}<input type="color" value={design.background} onChange={e=>onChange({...design,background:e.target.value})}/></label></div>
- <div className="sw-emoji-picker">{['❤️','😍','😂','🔥','✨','🎉','😎','👍','🌈','💯','🌟','🥰'].map(emoji=><button type="button" key={emoji} disabled={design.layers.length>=12} onClick={()=>add(emoji)} aria-label={emoji}>{emoji}</button>)}</div>
+ <div className="sw-story-toolbar" onKeyDown={e=>{if(emojiOpen&&e.key==='Escape'){e.preventDefault();setEmojiOpen(false);emojiButton.current?.focus()}}} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setEmojiOpen(false)}}>
+ <button type="button" className="sw-secondary sw-story-add-text" aria-label={t('Add text')} title={t('Add text')} disabled={design.layers.length>=12} onClick={()=>{setSelected(null);setAdding(true);setText('');setEmojiOpen(false)}}>Aa</button>
+ <button ref={emojiButton} type="button" className="sw-secondary sw-story-add-emoji" aria-label={t('Add emoji')} title={t('Add emoji')} aria-expanded={emojiOpen} aria-controls={emojiOpen?emojiId:undefined} disabled={design.layers.length>=12} onClick={()=>{setSelected(null);setAdding(false);setText('');setEmojiOpen(open=>!open)}}>😊</button>
+ <input className="sw-story-background-color" type="color" aria-label={t('Background color')} title={t('Background color')} value={design.background} onClick={()=>setEmojiOpen(false)} onChange={e=>onChange({...design,background:e.target.value})}/>
+ {emojiOpen&&design.layers.length<12&&<div id={emojiId} className="sw-emoji-picker" role="group" aria-label={t('Add emoji')}>{['❤️','😍','😂','🔥','✨','🎉','😎','👍','🌈','💯','🌟','🥰'].map(emoji=><button type="button" key={emoji} onClick={()=>{add(emoji);emojiButton.current?.focus()}} aria-label={emoji}>{emoji}</button>)}</div>}
+ </div>
  </div>
 }
 export async function storyVideoDuration(file:File):Promise<number>{
