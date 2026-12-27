@@ -22,7 +22,7 @@ test('composer preserves validation, labels, attachments and publish action',asy
  const props={draft,editCircles:()=>{},adProviders:[{id:'p',name:'Partner',type:'affiliate'}],working:false,submitPost:async()=>events.push(['submit']),messageInput:{current:null},cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')};
  const r=await mount(h(ComposerPage,props));const publish=()=>r.root.findAllByType('button').find(b=>b.props.className==='sw-primary sw-publication-publish');
  assert.equal(publish().props.disabled,true);
- assert.ok(r.root.findAllByProps({className:'sw-hint'}).some(n=>n.props.children==='Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.'));
+ assert.equal(r.root.findByProps({className:'sw-publication-actions'}).findAllByType('p').length,0);
  await act(async()=>r.root.findByType('textarea').props.onChange({target:{value:'Message'}}));
  const dropdown=label=>r.root.findAllByType('select').find(b=>b.props['aria-label']===label);
  assert.equal(dropdown('Labels').props.title,'No labels');assert.equal(dropdown('Audience').props.title,'Public');assert.equal(dropdown('Ad provider').props.title,'No ADV');
@@ -39,6 +39,34 @@ test('composer preserves validation, labels, attachments and publish action',asy
  await act(async()=>r.update(h(ComposerPage,{...props,draft:{...draft,file:pdf,preparedFile:pdf}})));assert.match(JSON.stringify(r.toJSON()),/file.pdf/);
  await act(async()=>r.root.findAllByType('button').find(b=>b.props['aria-label']==='Remove photo').props.onClick());
  assert.ok(events.some(e=>e[0]==='chooseFiles'&&e[1][0]===photo));assert.ok(events.some(e=>e[0]==='changeKind'&&e[1]==='story'));assert.ok(events.some(e=>e[0]==='setAgeRating'&&e[1]===13));assert.ok(events.some(e=>e[0]==='submit'));
+}));
+test('composer shows video help only for a selected video and retains restricted audience notice',async()=>fixture(async({mount,setters})=>{
+ const draft={kind:'post',file:null,galleryFiles:[],storyDesign:defaultStoryDesign(),previewBusy:false,preparedFile:null,mediaPreview:null,content:'Message',link:'',title:'',adv:false,aiGenerated:false,adProviderId:'',...setters('changeKind,setStoryDesign,setPrimaryFile,setGalleryFiles,setMediaPreview,setPreparedFile,setFile,setContent,setLink,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles')};
+ const ref={current:null};
+ const props={draft,visibility:{kind:'public'},editCircles:()=>{},adProviders:[],working:false,submitPost:async()=>{},messageInput:ref,cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')};
+ const r=await mount(h(ComposerPage,props));
+ const footer=()=>r.root.findByProps({className:'sw-publication-actions'});
+ const hints=()=>footer().findAllByType('p').map(n=>n.props.children);
+ const video=new File(['a'],'video.mp4',{type:'video/mp4'});
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const pdf=new File(['a'],'file.pdf',{type:'application/pdf'});
+ const videoHint='Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.';
+ const privateHint='Only your selected audience can read this publication.';
+ const update=async(kind,file,visibility,previewBusy=false)=>act(async()=>r.update(h(ComposerPage,{...props,visibility,draft:{...draft,kind,file,preparedFile:previewBusy?null:file,previewBusy}})));
+ for(const file of [null,photo,pdf,video,null]){
+  await update('post',file,{kind:'public'});
+  assert.deepEqual(hints(),file===video?[videoHint]:[]);
+  assert.equal(footer().findByType('button').props.children,'Publish');
+ }
+ await update('story',video,{kind:'private'},true);
+ assert.deepEqual(hints(),['Preparing video…',videoHint,privateHint]);
+ assert.equal(footer().findByType('button').props.disabled,true);
+ await update('story',video,{kind:'private'});
+ assert.deepEqual(hints(),[videoHint,privateHint]);
+ await update('story',photo,{kind:'private'});
+ assert.deepEqual(hints(),[privateHint]);
+ await update('story',null,{kind:'public'});
+ assert.deepEqual(hints(),[]);
 }));
 test('follow screen preserves ambiguous choices, candidate selection and busy guard',async()=>fixture(async({mount,events,requests,setters})=>{
  const choice={url:'https://example.org/',note:'note',reason:'uncertain'};

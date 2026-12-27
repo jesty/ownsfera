@@ -11,6 +11,7 @@ import type {usePublicationDraft} from '../features/publications/use-publication
 type Props={editCircles:()=>void;circles?:Circle[];visibility?:Visibility;setVisibility?:(v:Visibility)=>void;draft:Pick<ReturnType<typeof usePublicationDraft>,'kind'|'changeKind'|'file'|'galleryFiles'|'ageRating'|'aiGenerated'|'adv'|'adProviderId'|'storyDesign'|'setStoryDesign'|'mediaPreview'|'setPrimaryFile'|'setGalleryFiles'|'previewBusy'|'preparedFile'|'setMediaPreview'|'setPreparedFile'|'setFile'|'content'|'setContent'|'link'|'setLink'|'title'|'setTitle'|'setAdv'|'setAiGenerated'|'setAgeRating'|'setAdProviderId'|'chooseFiles'>;adProviders:AdProvider[];working:boolean;submitPost:(e:FormEvent)=>Promise<void>;messageInput:RefObject<HTMLTextAreaElement|null>;cameraInput:RefObject<HTMLInputElement|null>;videoCameraInput:RefObject<HTMLInputElement|null>;libraryInput:RefObject<HTMLInputElement|null>;documentInput:RefObject<HTMLInputElement|null>;setPhotoToEdit:(v:{file:File;target:'post'|'gallery';index?:number})=>void;setError:(v:string)=>void};
 export function ComposerPage({editCircles,circles,visibility,setVisibility,draft,adProviders,working,submitPost,messageInput,cameraInput,videoCameraInput,libraryInput,documentInput,setPhotoToEdit,setError}:Props){
  const {kind,changeKind,file,galleryFiles,ageRating,aiGenerated,adv,adProviderId,storyDesign,setStoryDesign,mediaPreview,setPrimaryFile,setGalleryFiles,previewBusy,preparedFile,setMediaPreview,setPreparedFile,setFile,content,setContent,link,setLink,title,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles}=draft;
+ const hasVideo=Boolean(file?.type.startsWith('video/'));
  const invalidAudience=visibility?.kind==='circles'&&(!visibility.circleIds.length||!circles||visibility.circleIds.some(id=>!circles.some(c=>c.id===id)));
  useEffect(()=>{
   if(visibility?.kind!=='circles'||!circles||!setVisibility)return;
@@ -40,10 +41,11 @@ export function ComposerPage({editCircles,circles,visibility,setVisibility,draft
      <button type="button" className="sw-secondary" onClick={()=>libraryInput.current?.click()}><svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5.2-5.2a2 2 0 0 1 2.8 0L13 13.8l1.5-1.5a2 2 0 0 1 2.8 0L21 16"/></svg>{t('Gallery')}</button>
      {kind==='post'&&<button type="button" className="sw-secondary" onClick={()=>documentInput.current?.click()} aria-label={t('Files')} title={t('Files')}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21 11-9 9a6 6 0 0 1-8-8L14 2a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9"/></svg>{t('Files')}</button>}
     </div>
-    {kind==='story'&&previewBusy&&file?.type.startsWith('video/')&&<p role="status">{t('Preparing video…')}</p>}
-    <p className="sw-hint">{t('Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.')}</p>
-    
-    <p className="sw-hint">{t(visibility&&visibility.kind!=='public'?'Only your selected audience can read this publication.':'Your posts and stories will be published to your personal RSS feed.')}</p>
-    <button className="sw-primary sw-publication-publish" disabled={working||invalidAudience||previewBusy||(!!file&&!preparedFile)||(!title.trim()&&!content.trim()&&!file&&!link.trim()&&!(kind==='story'&&storyDesign.layers.some(l=>l.text.trim())))}>{working?t('Publishing…'):t('Publish')}</button>
+    <div className="sw-publication-actions">
+     {kind==='story'&&previewBusy&&hasVideo&&<p role="status">{t('Preparing video…')}</p>}
+     {hasVideo&&<p className="sw-hint">{t('Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.')}</p>}
+     {visibility&&visibility.kind!=='public'&&<p className="sw-hint">{t('Only your selected audience can read this publication.')}</p>}
+     <button className="sw-primary sw-publication-publish" disabled={working||invalidAudience||previewBusy||(!!file&&!preparedFile)||(!title.trim()&&!content.trim()&&!file&&!link.trim()&&!(kind==='story'&&storyDesign.layers.some(l=>l.text.trim())))}>{working?t('Publishing…'):t('Publish')}</button>
+    </div>
    </form>;
 }
