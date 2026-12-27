@@ -19,7 +19,7 @@ export function PublicationOptions({circles,visibility,setVisibility,editCircles
  const circleIds=visibility?.kind==='circles'?visibility.circleIds:[];
  const audience=visibility?.kind==='private'?t('Only me'):visibility?.kind==='circles'?(circles||[]).filter(c=>circleIds.includes(c.id)).map(c=>c.name).join(', ')||t('Trusted circles'):t('Public');
  const restricted=!!visibility&&visibility.kind!=='public';
- const ad=providers.find(p=>p.id===adProviderId)?.name||t('No ad');
+ const ad=providers.find(p=>p.id===adProviderId)?.name||t('No ADV');
  function changeLabel(value:string){
   if(value==='clear'){setAdv(false);setAiGenerated(false);setAgeRating(undefined)}
   else if(value==='adv'&&!adProviderId)setAdv(!adv);
@@ -49,7 +49,7 @@ export function PublicationOptions({circles,visibility,setVisibility,editCircles
    <option value="edit">{t('Edit circles')}</option>
   </select>
   <select className="sw-publication-option" aria-label={t('Ad provider')} title={restricted?t('Private publications cannot use ad providers'):ad} value={restricted?'':adProviderId} disabled={working||restricted} onChange={e=>setAdProviderId(e.target.value)}>
-   <option value="">{t('No ad')}</option>
+   <option value="">{t('No ADV')}</option>
    {providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
   </select>
  </div>

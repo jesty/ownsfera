@@ -24,7 +24,7 @@ test('composer preserves validation, labels, attachments and publish action',asy
  assert.equal(publish().props.disabled,true);
  await act(async()=>r.root.findByType('textarea').props.onChange({target:{value:'Message'}}));
  const dropdown=label=>r.root.findAllByType('select').find(b=>b.props['aria-label']===label);
- assert.equal(dropdown('Labels').props.title,'No labels');assert.equal(dropdown('Audience').props.title,'Public');assert.equal(dropdown('Ad provider').props.title,'No ad');
+ assert.equal(dropdown('Labels').props.title,'No labels');assert.equal(dropdown('Audience').props.title,'Public');assert.equal(dropdown('Ad provider').props.title,'No ADV');
  for(const value of ['adv','ai','13','clear'])await act(async()=>dropdown('Labels').props.onChange({target:{value}}));
  assert.equal(dropdown('Ad provider').findAllByType('option').some(o=>o.props.value==='p'),true);
  await act(async()=>dropdown('Ad provider').props.onChange({target:{value:'p'}}));
@@ -98,14 +98,14 @@ test('native selects fetch the latest custom affiliate and AdSense providers wit
  const r=await mount(h(Probe));const select=label=>r.root.findAllByType('select').find(n=>n.props['aria-label']===label);
  assert.equal(r.root.findAllByType('select').length,3);assert.equal(requests[0][0],'/api/social/ad-providers');
  const ads=()=>select('Ad provider').findAllByType('option').map(o=>o.props.children);
- assert.deepEqual(ads(),['No ad',custom.name,adsense.name]);
+ assert.deepEqual(ads(),['No ADV',custom.name,adsense.name]);
  const choose=async(label,value)=>act(async()=>select(label).props.onChange({target:{value}}));
  await choose('Ad provider','custom');assert.equal(select('Ad provider').props.value,'custom');assert.equal(select('Labels').props.title,'ADV');
  assert.equal(select('Labels').findAllByType('option').find(o=>o.props.value==='adv').props.disabled,true);
  await choose('Labels','ai');await choose('Labels','16');assert.equal(select('Labels').props.title,'ADV, AI Generated, 16+');
  await choose('Labels','16');assert.equal(select('Labels').props.title,'ADV, AI Generated');
  await choose('Audience','circle:one');assert.equal(select('Ad provider').props.value,'');assert.equal(select('Ad provider').props.disabled,true);
- await choose('Audience','public');assert.equal(select('Ad provider').props.disabled,false);assert.deepEqual(ads(),['No ad',custom.name,adsense.name]);
+ await choose('Audience','public');assert.equal(select('Ad provider').props.disabled,false);assert.deepEqual(ads(),['No ADV',custom.name,adsense.name]);
  setProviderResponse(()=>new Response(JSON.stringify({error:'Network error'}),{status:500}));
  const fallback=await mount(h(PublicationOptions,{circles:[],visibility:{kind:'public'},setVisibility:()=>{},editCircles:()=>{},working:false,adv:false,aiGenerated:false,adProviders:[custom],adProviderId:'',setAdv:()=>{},setAiGenerated:()=>{},setAgeRating:()=>{},setAdProviderId:()=>{}}));
  assert.ok(fallback.root.findAllByType('option').some(o=>o.props.value==='custom'));
