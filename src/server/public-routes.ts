@@ -7,6 +7,7 @@ import {federationMessages} from '../messaging.js';
 import {publicFile,publicComments,recordFeedRead,adSenseAdsTxt} from '../social.js';
 import {applyPublicPageTheme} from './public-page-theme.js';
 import {json} from './http.js';
+import {privateFederation} from '../modules/circles/federation.js';
 
 const defaults={localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt};
 export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,url:URL,GUEST:boolean,DEMO:boolean,dependencies:typeof defaults=defaults):Promise<boolean>{
@@ -18,6 +19,7 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
    json(res,404,{error:'Media not found'});return true;
   }
   if(req.method==='GET'&&url.pathname==='/ads.txt'){const content=adSenseAdsTxt();res.writeHead(content?200:404,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(content);return true;}
+  if(await privateFederation(req,res,url))return true;
   if(await federationMessages(req,res,url))return true;
   if(await publicComments(req,res,url))return true;
   // Public social profiles and RSS/Atom/JSON feeds are independent of login.

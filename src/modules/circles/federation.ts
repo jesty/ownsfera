@@ -1,0 +1,30 @@
+import type {IncomingMessage,ServerResponse} from 'node:http';
+import {origin,blocked,remoteJson,rateLimit,INSTANCE_DISCOVERY_PATH} from '../../comment-federation.js';
+import {verifyProfileCertificate} from '../../profile-federation.js';
+import {circles,canReadCircle} from './repository.js';
+import {circlesEnabled} from './routes.js';
+import {readPrivateFile} from './static-feeds.js';
+import {parsePrivateGet,verifyPrivateGet} from './http-signatures.js';
+
+export async function privateFederation(req:IncomingMessage,res:ServerResponse,url:URL){
+ if(!url.pathname.startsWith('/federation/private/'))return false;
+ const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'};
+ try{
+  const path=/^\/federation\/private\/(u_[0-9a-f]{40})\/(manifest|[a-f0-9-]{36})$/.exec(url.pathname);
+  if(!circlesEnabled()||req.method!=='GET'||!path||url.search||!origin().startsWith('https:'))throw Error('Unavailable');
+  const [,owner,kind]=path;
+  const parsed=parsePrivateGet(origin()+url.pathname,req.headers),issuer=new URL(parsed.actor).origin;
+  if(issuer===origin()||blocked(issuer)||!issuer.startsWith('https:'))throw Error('Invalid issuer');
+  if(!(kind==='manifest'?circles(owner).some(c=>c.members.includes(parsed.actor)):canReadCircle(owner,kind,parsed.actor)))throw Error('Not authorized');
+  rateLimit('private:'+issuer,60);
+  const identity=await remoteJson(issuer+INSTANCE_DISCOVERY_PATH);
+  if(identity?.origin!==issuer||identity.version!==1||identity.profileKeys!==true||typeof identity.publicKey!=='string'||identity.publicKey.length>512)throw Error('Invalid issuer');
+  const certificate=await remoteJson(parsed.actor+'federation-key.json');
+  const key=verifyProfileCertificate(certificate,issuer,parsed.actor,parsed.keyId,identity.publicKey);
+  const actor=verifyPrivateGet(parsed,key);
+  const bytes=await readPrivateFile(owner,kind,actor);
+  if(!bytes)throw Error('Unavailable');
+  res.writeHead(200,{...headers,'Content-Type':'application/json; charset=utf-8'});res.end(bytes);
+ }catch{res.writeHead(404,headers);res.end();}
+ return true;
+}

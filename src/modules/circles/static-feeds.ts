@@ -1,0 +1,71 @@
+import {randomUUID,createHash} from 'node:crypto';
+import {readFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {ROOT} from '../../multi-store.js';
+import {database,storageReady} from '../../sqlite-store.js';
+import {atomicText} from '../../infrastructure/atomic-text.js';
+import {baseUrl} from '../feed/public-urls.js';
+import type {Item,Post,SocialUser} from '../feed/types.js';
+import {circles,canReadCircle,isPublic,uuidPattern} from './repository.js';
+
+const root=join(ROOT,'social','private');
+const validOwner=(owner:string)=>/^u_[a-f0-9]{40}$/.test(owner);
+const folder=(owner:string,version:string)=>{
+ if(!validOwner(owner)||!uuidPattern.test(version))throw Error('Invalid private snapshot');
+ return join(root,owner,version);
+};
+const manifestName=(member:string)=>'manifest-'+createHash('sha256').update(member).digest('hex')+'.json';
+function item(owner:string,author:string,p:Post):Item{
+ return {id:p.id,title:p.title||p.text.slice(0,90)||'Update',description:p.text,image:p.image,images:p.images,mediaKind:p.mediaKind,storyDesign:p.storyDesign,externalUrl:p.link||undefined,link:new URL('post/'+p.id,baseUrl(owner)).href,publishedAt:p.createdAt,type:p.type,author,ageRating:p.ageRating,aiGenerated:p.aiGenerated,adv:p.adv,restricted:true};
+}
+export function invalidatePrivate(owner:string){
+ if(!storageReady())return;
+ database().prepare('UPDATE private_feed_versions SET ready=0 WHERE owner=?').run(owner);
+}
+function revision(owner:string){
+ if(!storageReady())return undefined;
+ return database().prepare('SELECT version,ready FROM private_feed_versions WHERE owner=?').get(owner);
+}
+/** Only mutation paths may call this function. Readers never repair a snapshot. */
+export async function generatePrivateFiles(owner:string,user:SocialUser){
+ if(!storageReady())return;
+ const groups=circles(owner);
+ const posts=user.posts.filter(p=>!isPublic(p));
+ const prior=revision(owner);
+ if(!groups.length&&!posts.length&&!prior)return;
+ const version=randomUUID(),dir=folder(owner,version);
+ database().prepare('INSERT INTO private_feed_versions VALUES(?,?,0) ON CONFLICT(owner) DO UPDATE SET version=excluded.version,ready=0').run(owner,version);
+ const own=posts.map(p=>item(owner,user.profile.nick,p));
+ const members=new Map<string,string[]>();
+ for(const group of groups){
+  const entries=posts.filter(p=>p.visibility?.kind==='circles'&&p.visibility.circleIds.includes(group.id)).map(p=>item(owner,user.profile.nick,p));
+  await atomicText(join(dir,group.id+'.json'),JSON.stringify({version:1,owner:baseUrl(owner),items:entries}));
+  for(const member of group.members){const ids=members.get(member)||[];ids.push(group.id);members.set(member,ids)}
+ }
+ await atomicText(join(dir,'personal.json'),JSON.stringify({version:1,owner:baseUrl(owner),items:own}));
+ for(const [member,ids] of members)await atomicText(join(dir,manifestName(member)),JSON.stringify({version:1,owner:baseUrl(owner),recipient:member,feeds:ids}));
+ database().prepare('UPDATE private_feed_versions SET ready=1 WHERE owner=? AND version=?').run(owner,version);
+ if(prior?.version&&prior.version!==version)await rm(folder(owner,String(prior.version)),{recursive:true,force:true});
+}
+export async function readPrivateFile(owner:string,kind:string,viewer:string):Promise<Buffer|null>{
+ if(!validOwner(owner))return null;
+ const authorized=()=>kind==='personal'?viewer===baseUrl(owner):kind==='manifest'?circles(owner).some(c=>c.members.includes(viewer)):uuidPattern.test(kind)&&canReadCircle(owner,kind,viewer);
+ if(!authorized())return null;
+ const rev=revision(owner);if(!rev||!rev.ready)return null;
+ const name=kind==='manifest'?manifestName(viewer):kind+'.json';
+ const bytes=await readFile(join(folder(owner,String(rev.version)),name)).catch(()=>null);
+ // Reject stale bytes if a write or membership change raced the disk read.
+ const after=revision(owner);
+ return after?.ready&&after.version===rev.version&&authorized()?bytes:null;
+}
+export async function privateItems(owner:string,viewer:string):Promise<Item[]>{
+ const before=revision(owner);if(!before?.ready)return [];
+ const kinds=viewer===baseUrl(owner)?['personal']:circles(owner).filter(c=>c.members.includes(viewer)).map(c=>c.id);
+ const map=new Map<string,Item>();
+ for(const kind of kinds){
+  const bytes=await readPrivateFile(owner,kind,viewer);
+  if(bytes)for(const value of (JSON.parse(bytes.toString()) as {items:Item[]}).items)map.set(value.id,value);
+ }
+ const after=revision(owner);if(!after?.ready||after.version!==before.version)return [];
+ return [...map.values()].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));
+}

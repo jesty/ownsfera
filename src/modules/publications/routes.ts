@@ -1,3 +1,6 @@
+import {validateVisibility} from '../circles/repository.js';
+import {circlesEnabled} from '../circles/routes.js';
+import {privateItems} from '../circles/static-feeds.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Identity} from '../../auth.js';
 import {send,body} from '../../server/social-http.js';
@@ -20,8 +23,8 @@ import type {Post} from '../feed/types.js';
 export async function handlePublicationDetail(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate):Promise<boolean>{
  const id=identity.id;
   if(method==='GET'&&/^publication\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(path)){
-   const [,owner,pid]=path.split('/');const user=await load(owner);const item=postItems(owner,user).find(p=>p.id===pid);if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
-   send(res,200,{item,profile:user.profile,owner,adHtml:publicAdMarkup(owner,pid)});return true
+   const [,owner,pid]=path.split('/');const user=await load(owner);const item=postItems(owner,user).find(p=>p.id===pid)||(circlesEnabled()?(await privateItems(owner,baseUrl(id))).find(p=>p.id===pid):undefined);if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
+   send(res,200,{item,profile:user.profile,owner,adHtml:item.restricted?'':publicAdMarkup(owner,pid)});return true
   }
  return false;
 }
@@ -29,6 +32,8 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
  const id=identity.id;
   if(method==='POST'&&path==='posts'){
    const input=await body(req);const type=input.type==='story'?'story':'post';
+   const visibility=validateVisibility(id,input.visibility);
+   if(visibility.kind!=='public'&&(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous'||input.image||input.images?.length||input.adProviderId))throw Error('Private publication media or feature unavailable');
    const text=clean(input.text,5000),title=clean(input.title,200);
    const images=input.images===undefined?undefined:validateGallery(input.images,id,publicBase().origin);
    const storyDesign=input.storyDesign===undefined?undefined:validateStoryDesign(input.storyDesign);
@@ -44,8 +49,8 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    if(input.adProviderId!==undefined&&input.adProviderId!==null&&typeof input.adProviderId!=='string')throw Error('Invalid advertising provider');
    const adProviderId=clean(input.adProviderId,36)||undefined;
    if(input.ageRating!==undefined&&input.ageRating!==null&&![13,16,18].includes(input.ageRating))throw Error('Invalid age rating');
-   const post:Post={ageRating:input.ageRating??undefined,aiGenerated:input.aiGenerated===true,adProviderId,adv:input.adv===true||!!adProviderId,id:randomUUID(),type,title,text,image,link:validMedia(input.link),mediaKind:input.mediaKind==='video'?'video':input.mediaKind==='file'?'file':'image',images,storyDesign,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
-   await mutate(id,identity,user=>{if(adProviderId&&!user.adProviders?.some(p=>p.id===adProviderId))throw Error('Invalid advertising provider');if(DEMO&&user.posts.length>=DEMO_MAX_POSTS)throw Error('Too many demo posts and stories');user.posts.unshift(post);user.posts=user.posts.slice(0,500);});
+   const post:Post={...(visibility.kind==='public'?{}:{visibility}),ageRating:input.ageRating??undefined,aiGenerated:input.aiGenerated===true,adProviderId,adv:input.adv===true||!!adProviderId,id:randomUUID(),type,title,text,image,link:validMedia(input.link),mediaKind:input.mediaKind==='video'?'video':input.mediaKind==='file'?'file':'image',images,storyDesign,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+   await mutate(id,identity,user=>{validateVisibility(id,visibility);if(adProviderId&&!user.adProviders?.some(p=>p.id===adProviderId))throw Error('Invalid advertising provider');if(DEMO&&user.posts.length>=DEMO_MAX_POSTS)throw Error('Too many demo posts and stories');user.posts.unshift(post);user.posts=user.posts.slice(0,500);});
    send(res,201,{post});return true;
   }
   if(method==='DELETE'&&path.startsWith('posts/')){

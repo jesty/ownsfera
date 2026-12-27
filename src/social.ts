@@ -1,3 +1,4 @@
+import {handleCircles} from './modules/circles/routes.js';
 import {handleFederationKeys,handleInteractions} from './modules/federation/routes.js';
 export {publicComments} from './modules/federation/routes.js';
 import {initializeAdvertising,indexAds,purgeAdIndex,handleAdSettings,handleAdProviders} from './modules/advertising/service.js';
@@ -50,6 +51,7 @@ export async function handleSocial(req:IncomingMessage,res:ServerResponse,url:UR
  const id=identity.id;const method=req.method||'GET';const path=url.pathname.slice('/api/social/'.length);
  if(DEMO&&/^(ad-providers|profile-ad-provider|adsense-settings)(?:\/|$)/.test(path)){send(res,403,{error:'Unavailable in demo mode'});return true}
  try{
+  if(await handleCircles(req,res,path,method,identity,mutate))return true;
   if(await handleFederationKeys(req,res,path,method,identity,canManageAds))return true;
   if(await handleBookmarks(req,res,url,path,method,identity,mutate,auctions))return true;
   if(await handleAdSettings(req,res,path,method,canManageAds))return true;
