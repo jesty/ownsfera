@@ -1,4 +1,5 @@
 import React,{useState,type Dispatch,type SetStateAction} from 'react';
+import {PublicationVisibilityControl} from './visibility-control';
 import {ReactionButton} from '../../interactions';
 import {CommentButton,PublicationMenu,type CommentTarget} from '../../comments';
 import {publicationDetailPath} from '../../shared/navigation';
@@ -15,7 +16,12 @@ export function usePublicationInteractions({state,setState,setViewer,reload}:Pro
  const commentButton=(feed:Feed,item:Entry)=>{const writable=!!item.commentsUrl||feed.type==='user';if(!writable&&!item.commentFeed&&item.commentCount===undefined)return null;return <CommentButton t={t} count={commentCounts[item.link||feed.slug+':'+item.id]??item.commentCount} onClick={()=>openComments(feed,item)}/>};
  const updatePublicationPolicy=async(id:string,policy:CommentPolicy)=>{await api('posts/'+id+'/comment-policy','PUT',policy);setState(old=>old?{...old,posts:old.posts.map(p=>p.id===id?{...p,commentPolicy:policy}:p)}:old)};
  const deletePublication=async(id:string)=>{await api('posts/'+id,'DELETE');setViewer(null);await reload()};
- const ownMenu=(id:string,onOpen?:(v:boolean)=>void)=><PublicationMenu key={id} policy={state?.posts.find(p=>p.id===id)?.commentPolicy} onPolicy={p=>updatePublicationPolicy(id,p)} onDelete={()=>deletePublication(id)} onOpen={onOpen} t={t}/>;
+ const ownMenu=(id:string,onOpen?:(v:boolean)=>void)=>{
+  const post=state?.posts.find(p=>p.id===id);
+  const menu=<PublicationMenu key={id} policy={post?.commentPolicy} onPolicy={p=>updatePublicationPolicy(id,p)} onDelete={()=>deletePublication(id)} onOpen={onOpen} t={t}/>;
+  if(!post||!state?.circles)return menu;
+  return <React.Fragment key={id}><PublicationVisibilityControl post={post} circles={state.circles} onOpen={onOpen} reload={async()=>{setViewer(null);await reload()}}/>{menu}</React.Fragment>;
+ };
 
  return {commentTarget,setCommentTarget,commentCounts,setCommentCounts,reactionButton,commentButton,ownMenu};
 }

@@ -199,5 +199,62 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.deepEqual(await privateItems(owner,local),[]);
   assert.equal(privateMediaReferenced(path,local),false);
   assert.equal(await readPrivateFile(owner,'manifest',local),null);
+  // Exercise the real serialized persistence path for visibility edits, with static
+  // public feeds and media in both directions.
+  const realMutate=(await import('./modules/profiles/mutations.js')).mutate;
+  const editor='u_'+'e'.repeat(40),reader='u_'+'f'.repeat(40);
+  const editorIdentity:Identity={id:editor,name:'Editor',provider:'passkey'};
+  const readerActor=baseUrl(reader);
+  const group1=createCircle(editor,'First'),group2=createCircle(editor,'Second');
+  syncEdges(reader,new Set([editor]));
+  changeCircle(editor,group1,'First',[readerActor]);changeCircle(editor,group2,'Second',[readerActor]);
+  const publicUpload=request('POST',{attachment:'visibility'}, {'content-type':'text/plain'});
+  await uploadMedia(publicUpload.req,publicUpload.res,editor,false);
+  const publicAttachment=JSON.parse(publicUpload.body()!).url as string;
+  const publicAttachmentPath=new URL(publicAttachment).pathname;
+  const publication=post('VISIBILITY TRANSITION');
+  publication.image=publicAttachment;publication.mediaKind='file';
+  const external=post('EXTERNAL');external.image='https://extern.example/image.webp';
+  await realMutate(editor,editorIdentity,u=>{u.posts=[publication,external]});
+  const editPath='posts/'+publication.id+'/visibility';
+  async function edit(visibility:unknown,who=editorIdentity,route=editPath,method='PUT'){
+   const f=request(method,visibility===undefined?{}:{visibility});
+   const handled=await handlePublicationWrites(f.req,f.res,new URL('https://owner.example/api/social/'+route),route,method,who,realMutate);
+   return {handled,...f};
+  }
+  const prefix='/social/u/'+editor.slice(2)+'/';
+  const permalink=prefix+'post/'+publication.id;
+  const aggregates=['rss.xml','atom.xml','feed.json','index.html'];
+  for(const name of aggregates)assert.match((await publicFile(prefix+name))!.content.toString(),/VISIBILITY TRANSITION/);
+  assert.ok(mediaPublished(publicAttachmentPath));
+  assert.equal((await edit(undefined,editorIdentity,editPath,'GET')).handled,false);
+  await assert.rejects(edit(undefined),/Invalid visibility/);
+  await assert.rejects(edit({kind:'circles',circleIds:[a]}),/Invalid circle ownership/);
+  await assert.rejects(edit({kind:'private'},{...editorIdentity,id:reader}),/Post not found/);
+  await assert.rejects(edit({kind:'private'},{...editorIdentity,provider:'anonymous'}),/unavailable/);
+  await assert.rejects(edit({kind:'private'},editorIdentity,'posts/'+external.id+'/visibility'),/External media/);
+  const restricted=await edit({kind:'circles',circleIds:[group1,group2]});
+  assert.equal(restricted.status(),200);
+  const moved=JSON.parse(restricted.body()!).post as Post;
+  assert.ok(isPrivateMediaUrl(moved.image!,editor));
+  const movedPath=new URL(moved.image!).pathname;
+  assert.equal(moved.id,publication.id);assert.equal(moved.createdAt,publication.createdAt);
+  for(const name of aggregates)assert.doesNotMatch((await publicFile(prefix+name))!.content.toString(),/VISIBILITY TRANSITION/);
+  assert.equal(await publicFile(permalink),null);
+  assert.equal(mediaPublished(publicAttachmentPath),false);
+  assert.equal(privateMediaReferenced(movedPath,readerActor),true);
+  assert.equal(privateMediaReferenced(movedPath,outsider),false);
+  assert.equal((await privateItems(editor,readerActor)).filter(v=>v.id===publication.id).length,1);
+  assert.match((await readPrivateFile(editor,'post-'+publication.id,readerActor))!.toString(),/VISIBILITY TRANSITION/);
+  assert.equal((await edit({kind:'private'})).status(),200);
+  assert.equal(privateMediaReferenced(movedPath,readerActor),false);
+  assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
+  assert.equal((await privateItems(editor,baseUrl(editor))).filter(v=>v.id===publication.id).length,1);
+  assert.equal((await edit({kind:'public'})).status(),200);
+  assert.ok(mediaPublished(publicAttachmentPath));
+  assert.equal(privateMediaReferenced(movedPath,readerActor),false);
+  assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
+  for(const name of aggregates)assert.match((await publicFile(prefix+name))!.content.toString(),/VISIBILITY TRANSITION/);
+  assert.ok(await publicFile(permalink));
  }finally{closeStorage();await rm(root,{recursive:true,force:true})}
 });

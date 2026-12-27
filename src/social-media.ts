@@ -11,11 +11,13 @@ import {imageGate,uploadGate} from './performance.js';
 /** Public, immutable user-owned Social media, separate from evictable Actions image cache. */
 import {createHash,randomUUID} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
-import {mkdir,readFile,readdir,stat,rename,writeFile,statfs,unlink} from 'node:fs/promises';
+import {mkdir,readFile,readdir,stat,rename,writeFile,statfs,unlink,copyFile} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import sharp from 'sharp';
 import {database} from './sqlite-store.js';
 import {ROOT} from './multi-store.js';
+import type {Post} from './modules/feed/types.js';
+import {publicBase} from './modules/feed/public-urls.js';
 const DIR=join(ROOT,'social','media');
 const MAX_UPLOAD=15_000_000;
 const MAX_ACCOUNT=DEMO?DEMO_MAX_MEDIA_BYTES:200_000_000;
@@ -105,10 +107,43 @@ async function uploadMediaInternal(req:IncomingMessage,res:ServerResponse,id:str
   });
  }catch(error){const message=error instanceof Error?error.message:'Media upload failed';result(res,/unsupported|invalid|limit|empty|exceeds|could not be processed/i.test(message)?400:500,{error:message})}
 }
+/** Copy only locally owned immutable attachments to the target ACL namespace. */
+export async function rehomePublicationMedia(id:string,post:Post,restricted:boolean){
+ return serialized(async()=>{
+  const from=directory(id,!restricted),to=directory(id,restricted);
+  const urls=new Map<string,string>(),files=new Map<string,number>();
+  for(const value of [post.image,...(post.images||[])]){
+   if(!value||urls.has(value))continue;
+   const u=new URL(value);const match=(restricted?fileFromUrl(u.pathname):privateMediaPattern.exec(u.pathname));
+   if(u.origin!==publicBase().origin||u.username||u.password||u.search||u.hash||match?.[1]!==id.slice(2))throw Error('External media cannot change visibility');
+   const name=match[2]+'.'+match[3],source=await stat(join(from,name));
+   if(!source.isFile())throw Error('Invalid media file');
+   const target=await stat(join(to,name)).catch(e=>{if(e.code!=='ENOENT')throw e;return null});
+   if(target&&!target.isFile())throw Error('Invalid media file');
+   if(!target)files.set(name,source.size);
+   urls.set(value,new URL((restricted?'/social/private-media/':'/social/media/')+id.slice(2)+'/'+name,publicBase()).href);
+  }
+  if(files.size){
+   const bytes=[...files.values()].reduce((a,b)=>a+b,0);
+   const sizes=(await Promise.all([from,to].map(async folder=>Promise.all((await readdir(folder,{withFileTypes:true}).catch(e=>{if(e.code!=='ENOENT')throw e;return []})).filter(e=>e.isFile()).map(e=>stat(join(folder,e.name))))))).flat();
+   if(sizes.reduce((a,b)=>a+b.size,0)+bytes>MAX_ACCOUNT)throw Error('Media storage limit reached');
+   const disk=await statfs(ROOT);
+   if(disk.bavail*disk.bsize<RESERVE+bytes||await globalOccupied()+bytes>GLOBAL_LIMIT)throw Error('Global media storage limit reached');
+   await mkdir(to,{recursive:true,mode:0o700});
+   const created:string[]=[];
+   try{for(const name of files.keys()){
+    const target=join(to,name),tmp=target+'.'+randomUUID()+'.tmp';
+    try{await copyFile(join(from,name),tmp);await rename(tmp,target);created.push(target)}
+    finally{await unlink(tmp).catch(()=>{})}
+   }}catch(error){await Promise.all(created.map(file=>unlink(file).catch(()=>{})));throw error}
+  }
+  return {image:post.image?urls.get(post.image)!:null,images:post.images?.map(value=>urls.get(value)!)};
+ });
+}
 export async function serveMedia(req:IncomingMessage,res:ServerResponse,path:string,ownerAllowed=false):Promise<boolean>{
  const match=fileFromUrl(path);if(!match)return false;
  const published=mediaPublished(path);if(!published&&!ownerAllowed){res.writeHead(404,{'Cache-Control':'no-store'});res.end();return true}
- return serveStoredMedia(req,res,match,false,published);
+ return serveStoredMedia(req,res,match,false,published,()=>ownerAllowed||mediaPublished(path));
 }
 export async function servePrivateMedia(req:IncomingMessage,res:ServerResponse,path:string,viewer:string):Promise<boolean>{
  const match=privateMediaPattern.exec(path);if(!match)return false;
