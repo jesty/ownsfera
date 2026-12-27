@@ -13,7 +13,7 @@ import type {Post} from './modules/feed/types.js';
 test('circle snapshots, membership isolation, revocation and signed requests',async()=>{
  const root=await mkdtemp(join(tmpdir(),'ownsfera-circles-'));
  process.env.WATCH_DATA_DIR=root;process.env.PUBLIC_URL='https://owner.example';
- const {openStorage,closeStorage,writeSocial}=await import('./sqlite-store.js');
+ const {openStorage,closeStorage,writeSocial,database}=await import('./sqlite-store.js');
  await openStorage(root);
  try{
   const {createCircle,changeCircle,deleteCircle,validateVisibility}=await import('./modules/circles/repository.js');
@@ -27,7 +27,16 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   const a=createCircle(owner,'Friends'),b=createCircle(owner,'Family'),c=createCircle(owner,'Work');
   assert.throws(()=>createCircle(owner,'Fourth'));
   assert.throws(()=>validateVisibility('u_'+'d'.repeat(40),{kind:'circles',circleIds:[a]}));
+  const {syncEdges}=await import('./modules/profiles/stats.js');
+  syncEdges('u_'+'b'.repeat(40),new Set([owner]));
+  assert.throws(()=>changeCircle(owner,a,'Friends',[outsider]),/Only followers/);
+  assert.throws(()=>changeCircle(owner,a,'Friends',[remote]),/Only followers/);
+  changeCircle(owner,a,'Friends',[local]);
+  // Existing federation grants created before the follower-only rule are retained.
+  database().prepare('INSERT INTO trusted_circle_members VALUES(?,?)').run(a,remote);
   changeCircle(owner,a,'Friends',[local,remote]);changeCircle(owner,b,'Family',[local]);changeCircle(owner,c,'Work',[]);
+  syncEdges('u_'+'b'.repeat(40),new Set());assert.throws(()=>changeCircle(owner,c,'Work',[local]),/Only followers/);
+  changeCircle(owner,b,'Family',[local]);syncEdges('u_'+'b'.repeat(40),new Set([owner]));
   const user=blank({id:owner,name:'Owner',provider:'passkey'});
   function post(text:string,visibility?:Post['visibility']):Post{return {id:randomUUID(),type:'post',title:text,text,image:null,link:null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),visibility}}
   const secret=post('SECRET CIRCLE',{kind:'circles',circleIds:[a,b]});
@@ -130,6 +139,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.equal((await localRequest('GET','circles/invalid')).status(),404);
   assert.equal((await localRequest('DELETE','circles/'+c)).status(),200);
   assert.equal((await localRequest('POST','circles',principal,{name:'Replacement'})).status(),201);
+  await assert.rejects(localRequest('PUT','circles/'+b,principal,{name:'Forged',members:[outsider]}),/Only followers/);
   assert.equal((await localRequest('PUT','circles/'+b,principal,{name:'Family updated',members:[local]})).status(),200);
   const instance=createProfileKey(),certificate=certifyProfileKey(remote,'https://remote.example',key,instance.privateKey);
   let discoveryCalls=0;

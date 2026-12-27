@@ -34,6 +34,7 @@ try{
  assert.equal(actions.status,200,'Signed-in root must open unified Feed');
  assert.match(actions.text,/social-root/);
  assert.match((await get('/auction')).text,/social-root/);
+ assert.match((await get('/social/create/circles')).text,/social-root/);
  assert.match((await get('/?add='+encodeURIComponent('https://www.vinted.it/catalog?search_text=coat'))).text,/social-root/);
  assert.equal(js.status,200,'React bundle must be served');
  assert.ok(js.text.length>20_000);

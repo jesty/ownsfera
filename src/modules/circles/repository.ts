@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {database,transaction,storageReady} from '../../sqlite-store.js';
 import {profileId} from '../../profile-federation.js';
 import {baseUrl,publicBase} from '../feed/public-urls.js';
+import {followersOf} from '../profiles/stats.js';
 import type {Post} from '../feed/types.js';
 
 export const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -43,6 +44,13 @@ export function changeCircle(owner:string,id:string,name:unknown,members:unknown
  transaction(()=>{
   const db=database();
   if(!db.prepare('SELECT 1 FROM trusted_circles WHERE owner=? AND id=?').get(owner,id))throw Error('Circle not found');
+  const previous=new Set(db.prepare('SELECT member FROM trusted_circle_members WHERE circle=?').all(id).map(row=>String(row.member)));
+  const followers=followersOf(owner);
+  for(const member of unique){
+   if(previous.has(member))continue; // Preserve existing grants until explicitly removed.
+   const url=new URL(member);
+   if(url.origin!==publicBase().origin||!followers?.has(profileId(member,url.origin)))throw Error('Only followers can be added to circles');
+  }
   db.prepare('UPDATE trusted_circles SET name=? WHERE owner=? AND id=?').run(title,owner,id);
   db.prepare('DELETE FROM trusted_circle_members WHERE circle=?').run(id);
   const put=db.prepare('INSERT INTO trusted_circle_members VALUES(?,?)');
