@@ -9,7 +9,7 @@ test('flat icons use the same static SVG geometry and visibility semantics',()=>
  assert.deepEqual(restrictedIcon('circles'),{name:'circles',label:'Trusted circles'});
  assert.deepEqual(restrictedIcon('private'),{name:'private',label:'Only me'});
  assert.deepEqual(restrictedIcon(),{name:'lock',label:'Restricted publication'});
- for(const name of ['circles','private','lock','delete','public','emoji','close','mask'] as const){
+ for(const name of ['circles','private','lock','delete','public','emoji','close','mask','chevron-down'] as const){
   const html=flatIconMarkup(name);
   assert.match(html,new RegExp('data-icon="'+name+'"'));
   assert.match(html,/stroke="currentColor"/);

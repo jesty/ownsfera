@@ -74,7 +74,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   await repairPublicFiles(owner,user);
   assert.ok(await publicFile('/social/u/'+owner.slice(2)+'/rss.xml'));
   const indexPath=join(publicDir,'index.html'),postPath=join(publicDir,'post',user.posts[0].id+'.html');
-  await writeFile(indexPath,(await readFile(indexPath,'utf8')).replace('public-profile-stories-v8','public-profile-stories-v7'));
+  await writeFile(indexPath,(await readFile(indexPath,'utf8')).replace('public-profile-stories-v9','public-profile-stories-v8'));
   await writeFile(postPath,'<html><head></head><body><main>Old permalink</main></body></html>');
   const oldPage=await publicFile('/social/u/'+owner.slice(2)+'/post/'+user.posts[0].id);
   assert.match(oldPage!.content.toString(),/Old permalink/);

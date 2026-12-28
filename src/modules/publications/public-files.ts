@@ -32,7 +32,12 @@ export async function publicFile(pathname:string):Promise<{content:Buffer,type:s
  const file=join(PUBLIC,match[1],name.startsWith('post/')?name+'.html':name);
  try{
   let content=await readFile(file);
-  if(name==='index.html'){const stats=socialStats(id);const controls='<p aria-label="Profile statistics">'+stats.followers+' Followers · '+stats.following+' Following · '+stats.reads24h+' Feed reads / 24h</p><p><a href="/social/follow?add='+encodeURIComponent(baseUrl(id))+'">Follow on ownsfera</a></p>';content=Buffer.from(content.toString('utf8').replace('</header>',controls+'</header>'))}
+  if(name==='index.html'){
+   const stats=socialStats(id);
+   const controls='<div class="sw-feed-profile-stats" aria-label="Profile statistics"><span><strong>'+stats.followers+'</strong> Followers</span><span><strong>'+stats.following+'</strong> Following</span><span><strong>'+stats.reads24h+'</strong> Feed reads / 24h</span></div>';
+   const html=content.toString('utf8');
+   content=Buffer.from(html.includes('<!-- profile-statistics -->')?html.replace('<!-- profile-statistics -->',()=>controls):html.replace('</header>',()=>controls+'</header>'));
+  }
 
   if(name.startsWith('post/')){const canonical=new URL(name,baseUrl(id)).href;content=Buffer.from(content.toString('utf8').replace('</head>','<link rel="alternate" type="application/json+oembed" href="'+escapeHtml(canonical+'/oembed')+'"></head>'))}
   if(name==='index.html'||name.startsWith('post/')){const markup=publicAdMarkup(id,name==='index.html'?undefined:name.slice(5));const comments=name.startsWith('post/')?await publicPostComments(id,name.slice(5)):'';let html=content.toString('utf8');if(markup)html=html.includes('<!-- publication-comments -->')?html.replace('<!-- publication-comments -->',()=>markup+'<!-- publication-comments -->'):html.replace('</main>',()=>markup+'</main>');if(comments)html=insertPublicComments(html,comments);content=Buffer.from(html)}

@@ -4,6 +4,8 @@ import {t,date} from '../shared/i18n';
 import {profilePath,publicationDetailPath} from '../shared/navigation';
 import {api} from '../api/client';
 import {commentPolicy} from '../../src/shared/comment-policy';
+import {ProfileLinksMenu} from '../features/profiles/profile-links-menu';
+import {profileFeedLinks} from '../../src/shared/profile-links';
 import {SocialCounters} from '../features/profiles/social-counters';
 import type {useProfileDraft} from '../features/profiles/use-profile-draft';
 import {storyExpired} from '../../src/shared/publication-placement';
@@ -49,7 +51,19 @@ export function ProfilePage({state,draft,avatarInput,setShowProfileQr,reload,doA
  const loadMore=async()=>{if(!archive.next||archive.loading)return;const cursor=archive.next;setArchive(a=>({...a,loading:true}));try{const page=await api('stories/archive?cursor='+encodeURIComponent(cursor)) as {posts:Post[];next:string|null};setArchive(a=>a.owner===owner&&a.next===cursor?{owner,posts:[...a.posts,...page.posts],next:page.next,loading:false}:a)}catch{setArchiveError(true);setArchive(a=>a.owner===owner?{...a,loading:false}:a)}};
 
  return <>
-    <div className="sw-profile sw-card"><button type="button" className="sw-profile-avatar sw-avatar-button" aria-label={t('Change profile photo')} title={t('Change profile photo')} onClick={()=>avatarInput.current?.click()}>{state.profile.avatar?<img src={state.profile.avatar} alt={t('Profile photo')}/>:state.profile.nick.slice(0,2).toUpperCase()}</button><div className="sw-profile-details"><div className="sw-profile-title"><h2>{state.profile.nick}</h2></div><p>{state.profile.bio||t('Your public microblog profile')}</p><div className="sw-profile-links"><a href={profilePath(state.publicUrl)}>{t('Public profile')} ↗</a><button type="button" className="sw-profile-edit-link" aria-expanded={editingProfile} onClick={()=>{if(!editingProfile)setProfileCommentDraft(commentPolicy(state.commentPolicy));setEditingProfile(v=>!v)}}>{t('Edit')}</button><button type="button" className="sw-profile-edit-link" onClick={()=>setShowProfileQr(true)}>{t('QRcode')}</button></div><div className="sw-feedlinks"><a href={state.publicUrl+'rss.xml'} target="_blank" rel="noreferrer">RSS</a><a href={state.publicUrl+'atom.xml'} target="_blank" rel="noreferrer">Atom</a><a href={state.publicUrl+'feed.json'} target="_blank" rel="noreferrer">JSON Feed</a></div></div></div>
+    <section className="sw-card sw-feed-profile-header">
+     <div className="sw-feed-profile-top">
+      <button type="button" className="sw-feed-profile-avatar sw-avatar-button" aria-label={t('Change profile photo')} title={t('Change profile photo')} onClick={()=>avatarInput.current?.click()}>{state.profile.avatar?<img src={state.profile.avatar} alt={t('Profile photo')}/>:state.profile.nick.slice(0,2).toUpperCase()}</button>
+      <div className="sw-feed-profile-identity"><h1>{state.profile.nick}</h1></div>
+      <ProfileLinksMenu>
+       <a href={profilePath(state.publicUrl)}>{t('Public profile')}</a>
+       <button type="button" aria-expanded={editingProfile} onClick={()=>{if(!editingProfile)setProfileCommentDraft(commentPolicy(state.commentPolicy));setEditingProfile(v=>!v)}}>{t('Edit')}</button>
+       <button type="button" onClick={()=>setShowProfileQr(true)}>{t('QRcode')}</button>
+       {profileFeedLinks(state.publicUrl).map(link=><a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{t(link.label)}</a>)}
+      </ProfileLinksMenu>
+     </div>
+     {state.profile.bio&&<p className="sw-feed-profile-bio">{state.profile.bio}</p>}
+    </section>
     <SocialCounters key={state.publicUrl} initial={state.stats} refresh={reload}/>
     {editingProfile&&<form className="sw-form sw-card sw-profile-editor" onSubmit={e=>{e.preventDefault();void doAction(async()=>{await api('profile','PUT',{nick,bio,link:homepage,displayName:nick});const current=commentPolicy(state.commentPolicy);if(current.disabled!==profileCommentDraft.disabled||current.anonymousBlocked!==profileCommentDraft.anonymousBlocked||!!current.reactionsDisabled!==!!profileCommentDraft.reactionsDisabled)await api('comment-policy','PUT',profileCommentDraft);setEditingProfile(false)})}}>
       <h2>{t('Edit profile')}</h2><button className="sw-secondary" type="button" onClick={()=>avatarInput.current?.click()}>{t('Choose profile photo')}</button><label>{t('Nickname')}<input value={nick} maxLength={60} onChange={e=>setNick(e.target.value)} required/></label><label>{t('Biography')}<textarea rows={3} value={bio} maxLength={500} onChange={e=>setBio(e.target.value)}/></label><label>{t('Website')}<input type="url" value={homepage} onChange={e=>setHomepage(e.target.value)}/></label><fieldset className="sw-comment-settings sw-profile-comment-settings"><legend>{t('Interactions')}</legend><label><input type="checkbox" checked={!!profileCommentDraft.disabled} disabled={working} onChange={e=>setProfileCommentDraft(d=>({...d,disabled:e.target.checked}))}/>{t('Disable comments')}</label><label><input type="checkbox" checked={!!profileCommentDraft.anonymousBlocked} disabled={working} onChange={e=>setProfileCommentDraft(d=>({...d,anonymousBlocked:e.target.checked}))}/>{t('Block anonymous comments')}</label><label><input type="checkbox" checked={!!profileCommentDraft.reactionsDisabled} disabled={working} onChange={e=>setProfileCommentDraft(d=>({...d,reactionsDisabled:e.target.checked}))}/>{t('Disable reactions')}</label><p>{t('Applies to all your posts and stories')}</p></fieldset><div className="sw-profile-editor-actions"><button type="button" className="sw-secondary" onClick={()=>{setNick(state.profile.nick);setBio(state.profile.bio);setHomepage(state.profile.link);setEditingProfile(false)}}>{t('Cancel')}</button><button className="sw-primary" disabled={working}>{t('Save profile')}</button></div>

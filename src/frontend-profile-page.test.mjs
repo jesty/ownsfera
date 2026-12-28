@@ -23,6 +23,10 @@ test('profile page preserves edit, interaction policy, cancel and QR actions',as
  function Probe(){const draft=useProfileDraft(state);return h(ProfilePage,{...props,draft})}
  const r=await mount(h(Probe));
  assert.doesNotMatch(JSON.stringify(r.toJSON()),/Trusted circles/);
+ const menu=r.root.findByType('details');
+ assert.deepEqual(menu.findAllByType('a').map(a=>a.props.children),['Public profile','RSS','Atom','JSON Feed']);
+ assert.deepEqual(menu.findAllByType('button').map(b=>b.props.children),['Edit','QRcode']);
+ assert.equal(r.root.findByProps({className:'sw-feed-profile-top'}).children[0].props['aria-label'],'Change profile photo');
  await click(r,'Change profile photo');await click(r,'QRcode');await click(r,'Edit');
  const form=r.root.findByType('form'),inputs=form.findAllByType('input');
  await act(async()=>inputs[0].props.onChange({target:{value:'New nickname'}}));

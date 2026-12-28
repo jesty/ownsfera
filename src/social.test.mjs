@@ -143,6 +143,15 @@ test('public author page includes an uploaded profile photo when one is saved',a
  assert.ok(html.includes('class="profile-avatar"'));
  assert.ok(html.includes(avatar));
  assert.ok(!html.includes('id="public-stories-root"'));
+ const header=html.match(/<header[^>]*>[\s\S]*?<\/header>/)[0];
+ assert.ok(header.indexOf('class="sw-feed-profile-avatar"')<header.indexOf('class="sw-feed-profile-identity"'));
+ const menu=header.match(/<details class="sw-profile-link-menu">[\s\S]*?<\/details>/)[0];
+ assert.match(menu,/data-icon="chevron-down"/);
+ assert.deepEqual([...menu.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map(m=>m[1]),['Follow','RSS','Atom','JSON Feed','ownsfera Feed','Back to ownsfera']);
+ assert.equal([...header.matchAll(/<a /g)].length,[...menu.matchAll(/<a /g)].length);
+ assert.match(menu,/href="\/social\/follow\?add=/);
+ assert.match(header,/aria-label="Profile statistics"/);
+ assert.doesNotMatch(header,/Follow on ownsfera/);
 });
 test('public profile replaces avatar with safe story thumbnail inside the header',async()=>{
  const avatar='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
@@ -151,7 +160,7 @@ test('public profile replaces avatar with safe story thumbnail inside the header
  await generatePublicFiles(id,{...user,profile:{...user.profile,avatar},posts:[user.posts[0],story]});
  const html=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
  const header=html.match(/<header[^>]*>[\s\S]*?<\/header>/)[0];
- assert.match(header,/id="public-stories-root"/);
+ assert.match(header,/id="public-stories-root"/);assert.ok(header.indexOf('id="public-stories-root"')<header.indexOf('class="sw-feed-profile-identity"'));
  assert.ok(header.includes(thumb));assert.ok(!header.includes('class="profile-avatar"'));
  assert.equal((html.match(/id="public-stories-root"/g)||[]).length,1);
  await generatePublicFiles(id,{...user,profile:{...user.profile,avatar},posts:[user.posts[0],{...story,ageRating:18}]});

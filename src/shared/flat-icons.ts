@@ -9,6 +9,7 @@ export const flatIcons={
  lock:[{d:'M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4M12 14v3'}],
  delete:[{d:'M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 10v7m4-7v7'}],
  close:[{d:'M6 6l12 12M18 6 6 18'}],
+ 'chevron-down':[{d:'m6 9 6 6 6-6'}],
  emoji:[{cx:12,cy:12,r:9},{d:'M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01'}],
  mask:[{cx:12,cy:12,r:9},{d:'M8 16a4 4 0 0 0 8 0M3 9h6a2 2 0 0 1 2 2v1H3M21 9h-6a2 2 0 0 0-2 2v1h8'}],
 } satisfies Record<string,Shape[]>;
