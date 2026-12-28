@@ -24,6 +24,6 @@
 .sw-editor-preview>button{position:absolute;z-index:1;display:inline-flex;align-items:center;justify-content:center;min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(20,15,28,.62);color:#fff;font:inherit;font-size:14px;font-weight:700;line-height:1.2;cursor:pointer;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .sw-editor-preview>button:hover,.sw-editor-preview>button:focus-visible{background:rgba(20,15,28,.82);outline-offset:2px}
 .sw-editor-preview>.sw-preview-remove{top:12px;right:12px;width:42px;height:42px;font-size:24px}
-.sw-editor-preview>.sw-preview-edit{left:12px;bottom:12px;padding:8px 13px;text-decoration:none}
+.sw-editor-preview>.sw-preview-edit{left:12px;bottom:12px;width:42px;height:42px;padding:6px}
 .sw-preview-loading{min-height:180px;display:grid;place-items:center;text-align:center;padding:20px;background:#f5f2f8;color:#6236b8;font-weight:650;font-size:14px;line-height:1.4}
 

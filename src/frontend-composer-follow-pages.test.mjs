@@ -5,7 +5,7 @@ import {act,create} from 'react-test-renderer';
 import {PublicationOptions} from '../social/features/publications/publication-options.tsx';
 import {CircleSettings} from '../social/features/circles/settings.tsx';
 import {ComposerPage} from '../social/pages/composer.tsx';
-import {StoryArt,StoryComposer} from '../social/publication-editor.tsx';
+import {GalleryDraft,StoryArt,StoryComposer} from '../social/publication-editor.tsx';
 import {FollowPage} from '../social/pages/follow.tsx';
 import {defaultStoryDesign} from '../src/shared/publication-design.ts';
 const h=React.createElement;
@@ -288,4 +288,29 @@ test('photo face mask controls share the circle across stickers and allow resize
  await act(async()=>r.root.findByProps({'aria-label':'Remove overlay',title:'Remove overlay'}).props.onClick());assert.equal(mask.stickers.length,1);
  await act(async()=>r.root.findAllByProps({'aria-label':'Add face mask'}).find(n=>n.props['aria-pressed']!==undefined).props.onClick());
  await act(async()=>r.root.findByProps({'aria-label':'Remove overlay',title:'Remove overlay'}).props.onClick());assert.equal(mask,undefined);
+}));
+
+
+test('gallery puts the edit pencil and privacy sticker together and preserves mask editing',async()=>fixture(async({mount,events})=>{
+ const oldReader=Object.getOwnPropertyDescriptor(globalThis,'FileReader');
+ class Reader{readAsDataURL(){this.result='data:image/jpeg;base64,AA';this.onload()}}
+ Object.defineProperty(globalThis,'FileReader',{configurable:true,value:Reader});
+ try{
+  const file=new File(['photo'],'one.jpg',{type:'image/jpeg'}),prepare=async f=>f,circles=[{id:'one',name:'Family'}];
+  let mask;
+  function Probe(){const [value,setValue]=useState();mask=value;return h(GalleryDraft,{files:[file],onChange:()=>{},onEdit:i=>events.push(['edit',i]),t:s=>s,prepare,masks:new Map(value?[[file,value]]:[]),onMask:(_,v)=>setValue(v),circles,publicAudience:true})}
+  const r=await mount(h(Probe));
+  const controls=()=>r.root.findByProps({className:'sw-draft-photo-edit-tools'});
+  const edit=()=>controls().findByProps({'aria-label':'Edit photo'});
+  const privacy=()=>controls().findByProps({'aria-label':'Add face mask'});
+  assert.deepEqual(controls().findAllByType('button').map(b=>b.props['aria-label']),['Edit photo','Add face mask']);
+  assert.equal(edit().findByType('svg').props['data-icon'],'edit');
+  assert.equal(r.root.findAllByProps({className:'sw-photo-mask-tools'}).length,0);
+  await act(async()=>edit().props.onClick());assert.deepEqual(events,[['edit',0]]);
+  await act(async()=>privacy().props.onClick());assert.equal(mask.stickers.length,1);assert.equal(edit().props.disabled,true);
+  await act(async()=>r.root.findByType('select').props.onChange({target:{value:'one'}}));assert.equal(mask.circleId,'one');
+  await act(async()=>r.root.findByProps({'aria-label':'Remove overlay',title:'Remove overlay'}).props.onClick());
+  assert.equal(mask,undefined);assert.equal(edit().props.disabled,false);
+  assert.equal(r.root.findAllByProps({className:'sw-photo-mask-tools'}).length,0);
+ }finally{if(oldReader)Object.defineProperty(globalThis,'FileReader',oldReader);else Reflect.deleteProperty(globalThis,'FileReader')}
 }));

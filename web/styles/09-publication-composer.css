@@ -49,5 +49,7 @@
 .sw-photo-mask-tools{display:flex;align-items:center;gap:8px;padding:8px;line-height:normal}
 .sw-photo-mask-tools label{flex:1;min-width:0;font-size:12px}
 .sw-photo-mask-tools button{border:1px solid var(--stroke);border-radius:8px;background:var(--paper);min-width:40px;height:40px;padding:6px;color:var(--ink)}
-.sw-draft-photo .sw-photo-mask-tools button img{width:26px;height:26px;object-fit:contain}
+.sw-draft-photo-edit-tools{display:flex;align-items:center;gap:6px}
+.sw-draft-photo-actions button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:40px;padding:6px}
+.sw-draft-photo .sw-photo-add-mask img{display:block;width:26px;height:26px;object-fit:contain}
 .sw-photo-mask-editor .sw-story-mask-hint{margin:0;padding:4px 8px;line-height:1.4}
