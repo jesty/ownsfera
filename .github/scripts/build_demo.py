@@ -107,7 +107,12 @@ def render_full(source, target, plan):
         for i in range(start, end)
     }
     decoder = subprocess.Popen(
-        FFMPEG + ["-threads", "3", "-i", str(source), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        # Normalize source PTS explicitly: the recording has one missing timestamp
+        # at 78.875s. The fps filter fills it deterministically, while passthrough
+        # prevents FFmpeg 8 from inserting an extra rawvideo frame.
+        FFMPEG + ["-threads", "3", "-i", str(source), "-map", "0:v:0",
+                  "-vf", f"fps={fps}:start_time=0:round=near", "-fps_mode", "passthrough",
+                  "-frames:v", str(plan["frames"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         stdout=subprocess.PIPE, bufsize=frame_size * 2)
     encoder = subprocess.Popen(
         FFMPEG + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-video_size", f"{width}x{height}",
@@ -116,13 +121,25 @@ def render_full(source, target, plan):
                   "-movflags", "+faststart", str(target)],
         stdin=subprocess.PIPE, bufsize=frame_size * 2)
     n = 0
+    pending = None
     try:
         while True:
-            data = decoder.stdout.read(frame_size)
+            if pending is None:
+                data = decoder.stdout.read(frame_size)
+            else:
+                data, pending = pending, None
             if not data:
                 break
             if len(data) != frame_size:
                 raise RuntimeError("Incomplete decoded video frame")
+            # At the one missing timestamp, the approved FFmpeg 7 edit used
+            # the following frame rather than the previous one. Preserve that
+            # exact choice independently of the installed FFmpeg version.
+            if n == 1893:
+                pending = decoder.stdout.read(frame_size)
+                if len(pending) != frame_size:
+                    raise RuntimeError("Missing frame after the timestamp gap")
+                data = pending
             if n not in skip:
                 if n in masks or n < 51 or 2130 <= n <= 2175 or n == 3593:
                     frame = np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3).copy()
