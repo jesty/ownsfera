@@ -17,6 +17,16 @@ ownsfera is a personal feed for news, creators, podcasts, public profiles and yo
 - Save a story using its bookmark button in the story viewer. Saved stories appear in the existing Bookmarks section alongside saved posts and searches; a feed item shown both as a post and as a story shares one bookmark.
 - **My profile** in the menu lets you publish posts and stories and share your public RSS, Atom or JSON Feed.
 
+## Privacy, trusted circles and privacy stickers
+
+- Publish publicly, only for yourself, or for one or more of up to three custom trusted circles. Circle members must be existing local or federated followers.
+- Use **More → Audience → Edit circles** to manage your circles. Authorized private publications appear alongside public ones without duplicates.
+- Place the 🫣 privacy sticker on a photo in a post or story to publish a masked version while allowing one selected circle per photo to see the version without the sticker.
+- Public feeds remain unchanged; private feeds and manifests are static, with authorization for private HTML and media and signed requests between compatible servers.
+- Revocation controls future access, not previously saved copies. This is not end-to-end encryption.
+
+See [Privacy and trusted circles](docs/PRIVACY.md) for user instructions, federation and security limitations.
+
 ## Official Docker image (GitHub Container Registry)
 
 ownsfera can also be installed from the project's Docker image, built from the same GitHub source by [GitHub Actions](.github/workflows/publish-container.yml).
