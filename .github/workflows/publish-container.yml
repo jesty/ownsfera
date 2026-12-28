@@ -30,6 +30,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install FFmpeg for video regression tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Validate source before publishing
         run: |
           npm install --include=dev --no-audit --no-fund
