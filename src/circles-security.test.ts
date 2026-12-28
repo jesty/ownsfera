@@ -54,7 +54,10 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   await assert.rejects(readFile(join(publicDir,'post',secret.id+'.html')),/ENOENT/);
   await generatePrivateFiles(owner,user);
   assert.equal((await privateItems(owner,local)).length,1);
-  assert.match((await readPrivateFile(owner,'post-'+secret.id,local))!.toString(),/SECRET CIRCLE/);
+  const restrictedHtml=(await readPrivateFile(owner,'post-'+secret.id,local))!.toString();
+  assert.match(restrictedHtml,/SECRET CIRCLE/);assert.match(restrictedHtml,/data-icon="circles"/);assert.doesNotMatch(restrictedHtml,/🔒|&#128274;/);
+  const ownerItems=await privateItems(owner,baseUrl(owner));assert.equal(ownerItems.find(i=>i.id===secret.id)?.restrictedAudience,'circles');assert.equal(ownerItems.find(i=>i.title==='OWNER ONLY')?.restrictedAudience,'private');
+  assert.match((await readPrivateFile(owner,'post-'+ownerItems.find(i=>i.title==='OWNER ONLY')!.id,baseUrl(owner)))!.toString(),/data-icon="private"/);
   assert.equal(await readPrivateFile(owner,'post-'+secret.id,outsider),null);
   const {publicFile,repairPublicFiles}=await import('./modules/publications/public-files.js');
   assert.equal(await publicFile('/social/u/'+owner.slice(2)+'/post/'+secret.id),null);
@@ -164,7 +167,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   const manifest={version:1,revision:rev,owner:remote,recipient:local,feeds:[a,b]};
   const fetchSnapshot=async(_viewer:string,_author:typeof author,kind:string,_maxBytes?:number)=>({contentType:'application/json',body:Buffer.from(JSON.stringify(kind==='manifest'?manifest:{version:1,revision:rev,owner:remote,items:[item]}))});
   await syncRemotePrivate(localId,author,fetchSnapshot);
-  const cached=await readRemotePrivate(localId,author);assert.equal(cached.length,1);assert.equal(cached[0].maskedStory,true);
+  const cached=await readRemotePrivate(localId,author);assert.equal(cached.length,1);assert.equal(cached[0].maskedStory,true);assert.equal(cached[0].restrictedAudience,'circles');
   const projected=remoteDisplayItem(localId,author,cached[0]);assert.match(projected.image!,/private-remote/);assert.match(projected.privateDetailUrl!,/post-/);
   const hash=new URL(projected.privateDetailUrl!).pathname.split('/')[3];assert.equal(followedRemoteAuthor(localId,hash)?.url,remote);
   assert.deepEqual(await readRemotePrivate(owner,author),[]);
@@ -297,12 +300,13 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
    const {data,info}=await sharp(await readFile(file)).removeAlpha().raw().toBuffer({resolveWithObject:true});
    assert.equal(info.width,720);assert.equal(info.height,1280);return [...data.subarray((y*720+x)*3,(y*720+x)*3+3)];
   };
-  assert.deepEqual(await pixel(maskedPost.image!,360,640),[87,53,30]);
+  assert.notDeepEqual(await pixel(maskedPost.image!,360,640),await pixel(variant.image,360,640));
+  assert.deepEqual(await pixel(maskedPost.image!,260,540),await pixel(variant.image,260,540),'transparent corner must preserve the photo');
   assert.ok((await pixel(variant.image,360,640))[0]>240);
   assert.ok((await pixel(maskedPost.image!,10,10))[0]>240);
   const entries=await privateItems(editor,readerActor);
   assert.equal(entries.filter(i=>i.id===maskedPost.id).length,1);
-  assert.equal(entries.find(i=>i.id===maskedPost.id)?.maskedStory,true);
+  assert.equal(entries.find(i=>i.id===maskedPost.id)?.maskedStory,true);assert.equal(entries.find(i=>i.id===maskedPost.id)?.restrictedAudience,'circles');
   assert.ok(entries.find(i=>i.id===maskedPost.id)?.image?.startsWith(variant.image));
   assert.equal((await privateItems(editor,outsider)).some(i=>i.id===maskedPost.id),false);
   const {feedsFor}=await import('./modules/feed/service.js');

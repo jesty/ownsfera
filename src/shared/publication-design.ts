@@ -5,8 +5,20 @@ export type StoryLayer={id:string;text:string;x:number;y:number;size:number;colo
 export type StoryImageTransform={x:number;y:number;scale:number;rotation:number};
 export type FaceSticker={id:string;x:number;y:number;size:number};
 export type FaceMask={circleId:string;stickers:FaceSticker[]};
-// Transparent exterior; opaque face and hands, shared by editor and server rasterizer.
-export const FACE_STICKER_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#ffca45"/><ellipse cx="32" cy="35" rx="6" ry="9" fill="#56351f"/><ellipse cx="68" cy="35" rx="6" ry="9" fill="#56351f"/><ellipse cx="50" cy="72" rx="8" ry="6" fill="#56351f"/><g fill="#ffd66b" stroke="#b87929" stroke-width="2.5" stroke-linejoin="round"><path d="M12 69Q5 57 10 43L17 23Q20 17 25 21Q28 24 26 31L23 43L31 24Q35 18 39 22Q43 25 40 32L34 47L42 34Q46 29 50 33Q53 37 49 43L40 58Q48 53 51 58Q54 63 47 69L35 82Q22 90 12 69Z"/><path d="M88 69Q95 57 90 43L83 23Q80 17 75 21Q72 24 74 31L77 43L69 24Q65 18 61 22Q57 25 60 32L66 47L58 34Q54 29 50 33Q47 37 51 43L60 58Q52 53 49 58Q46 63 53 69L65 82Q78 90 88 69Z"/></g><ellipse cx="66" cy="38" rx="4" ry="6" fill="#56351f"/></svg>';
+// The silhouette has transparent corners, but the entire yellow face is opaque.
+// The eye and the gaps between fingers are drawn on the face, never cut out of it.
+export const FACE_STICKER_SVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+ <circle cx="50" cy="50" r="48" fill="#ffbf35" stroke="#dc8b16" stroke-width="2"/>
+ <circle cx="50" cy="48" r="45" fill="#ffd34e"/>
+ <path d="M22 30q8-10 18-3m18-1q10-8 20 2" fill="none" stroke="#9b581b" stroke-width="3.5" stroke-linecap="round"/>
+ <ellipse cx="32" cy="42" rx="8" ry="12" fill="#fff3cd"/><ellipse cx="34" cy="42" rx="4.3" ry="8" fill="#47301d"/>
+ <ellipse cx="67" cy="40" rx="10" ry="13" fill="#fff8e8"/><ellipse cx="68" cy="40" rx="5.6" ry="9" fill="#422c1e"/><circle cx="70" cy="36" r="2" fill="#fff"/>
+ <ellipse cx="51" cy="72" rx="7" ry="5.5" fill="#8a481c"/>
+ <g fill="#ffce53" stroke="#d88b23" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19 84Q6 76 9 60l3-24q1-6 6-5 5 1 4 7l-2 15 4-28q1-6 6-5 5 1 4 7l-3 27 5-23q1-6 6-5 5 1 4 7l-4 24 4-10q2-5 6-3 5 2 3 8L47 76Q43 89 32 91Z"/>
+  <path d="M75 91Q88 84 92 70l3-25q1-6-4-7-5-1-6 5l-2 14 2-26q0-6-5-6-5 0-5 6l-2 24-4 3-6-24q-2-6-7-4-5 2-3 8l5 22-5-6q-4-5-8-2-4 4 0 9l13 22Q64 94 75 91Z"/>
+ </g>
+</svg>`;
 export const FACE_STICKER_SRC='data:image/svg+xml,'+encodeURIComponent(FACE_STICKER_SVG);
 export type StoryDesign={background:string;layers:StoryLayer[];duration?:number;imageTransform?:StoryImageTransform;linkTransform?:StoryImageTransform;faceMask?:FaceMask};
 export const defaultImageTransform=():StoryImageTransform=>({x:50,y:50,scale:1,rotation:0});

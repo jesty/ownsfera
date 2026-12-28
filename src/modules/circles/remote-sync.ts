@@ -43,7 +43,7 @@ function checkedItem(value:unknown,author:Author):Item{
  const images=i.images??[];if(!Array.isArray(images)||images.length>10||[i.image,...images].some(v=>v!==null&&(typeof v!=='string'||!isPrivateMediaUrl(v,author.id,author.origin))))throw Error('Invalid private attachment');
  // Select known fields only; never accept remote comments/reactions/ads or arbitrary embeds.
  const externalUrl=typeof i.externalUrl==='string'&&/^https?:\/\//i.test(i.externalUrl)?i.externalUrl:undefined;
- return {expiresAt:storyExpiresAt(i),maskedStory:i.maskedStory===true?true:undefined,id:i.id,link:i.link,title:i.title,description:i.description,publishedAt:i.publishedAt,restricted:true,type:i.type,image:i.image,images,mediaKind:['image','video','file'].includes(i.mediaKind||'')?i.mediaKind:undefined,author:typeof i.author==='string'?i.author.slice(0,100):undefined,ageRating:[13,16,18].includes(i.ageRating||0)?i.ageRating:undefined,aiGenerated:i.aiGenerated===true,adv:i.adv===true,externalUrl,storyDesign:i.storyDesign===undefined?undefined:validateStoryDesign(i.storyDesign)};
+ return {restrictedAudience:'circles',expiresAt:storyExpiresAt(i),maskedStory:i.maskedStory===true?true:undefined,id:i.id,link:i.link,title:i.title,description:i.description,publishedAt:i.publishedAt,restricted:true,type:i.type,image:i.image,images,mediaKind:['image','video','file'].includes(i.mediaKind||'')?i.mediaKind:undefined,author:typeof i.author==='string'?i.author.slice(0,100):undefined,ageRating:[13,16,18].includes(i.ageRating||0)?i.ageRating:undefined,aiGenerated:i.aiGenerated===true,adv:i.adv===true,externalUrl,storyDesign:i.storyDesign===undefined?undefined:validateStoryDesign(i.storyDesign)};
 }
 async function readJson(fetcher:FetchPrivate,viewer:string,author:Author,kind:string){
  const response=await fetcher(viewer,author,kind);if(!response.contentType.startsWith('application/json'))throw Error('Invalid private response');return JSON.parse(response.body.toString());
@@ -64,7 +64,7 @@ export async function readRemotePrivate(viewer:string,author:Author):Promise<Ite
  if(!circlesEnabled()||!storageReady()||urlBlocked(viewer,author.url)||!readSocial<SocialUser>(viewer)?.sources.some(s=>remoteAuthor(s)?.url===author.url))return [];
  try{const snapshot=JSON.parse(await readFile(file(viewer,author),'utf8')) as Snapshot;
   if(snapshot.recipient!==baseUrl(viewer)||snapshot.owner!==author.url||snapshot.expires<=Date.now())return [];
-  return snapshot.items.filter(i=>!storyExpired(i));
+  return snapshot.items.filter(i=>!storyExpired(i)).map(i=>({...i,restrictedAudience:'circles'}));
  }catch{return []}
 }
 let running=false,cursor=0;

@@ -53,3 +53,21 @@ test('a masked draft cannot switch to a post or video until its masks are remove
  await act(async()=>get().chooseFiles([file('video/mp4')]));assert.equal(get().file,null);
  assert.equal(errors.filter(e=>e==='Remove face masks before changing media type').length,2);
 }));
+
+test('shared links open optional details, including when sharing the same URL again',async()=>fixture(async({get})=>{
+ assert.equal(get().detailsOpen,false);
+ await act(async()=>get().setDetailsOpen(true));
+ await act(async()=>get().setLink('https://example.org/manual'));
+ assert.equal(get().detailsOpen,true);
+ await act(async()=>get().setDetailsOpen(false));
+ await act(async()=>get().setSharedLink('https://example.org/shared'));
+ assert.equal(get().detailsOpen,true);
+ assert.equal(get().link,'https://example.org/shared');
+ await act(async()=>get().setDetailsOpen(false));
+ await act(async()=>get().setSharedLink('https://example.org/shared'));
+ assert.equal(get().detailsOpen,true);
+ await act(async()=>get().setLink(''));
+ assert.equal(get().detailsOpen,true);
+ await act(async()=>get().setSharedLink(''));
+ assert.equal(get().detailsOpen,false);
+}));

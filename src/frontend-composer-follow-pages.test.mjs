@@ -192,6 +192,7 @@ test('story toolbar keeps text, emoji and color inline and reveals emoji choices
  await click(toggle());
  await click(panel()[0].findByProps({'aria-label':'❤️'}));
  assert.equal(current.layers.length,1);assert.equal(current.layers[0].text,'❤️');
+ const remove=r.root.findByProps({'aria-label':'Remove overlay',type:'button'});assert.equal(remove.findByType('svg').props['data-icon'],'delete');
  assert.equal(panel().length,0);
  await click(toggle());await click(toolbar().findByProps({'aria-label':'Add text'}));
  assert.equal(panel().length,0);assert.equal(r.root.findAllByProps({className:'sw-story-context sw-story-new-text'}).length,1);
@@ -224,6 +225,7 @@ test('face-mask editor uses one circle for every opaque sticker and has no text 
  assert.equal(button().props.disabled,false);
  await add();assert.equal(current.faceMask.stickers.length,1);assert.equal(current.faceMask.circleId,'');
  assert.equal(panel().findAllByType('textarea').length,0);
+ assert.equal(panel().findByProps({'aria-label':'Remove overlay',type:'button'}).findByType('svg').props['data-icon'],'delete');
  await choose('one');
  await act(async()=>panel().findByProps({type:'range'}).props.onChange({target:{value:'45'}}));
  const id=current.faceMask.stickers[0].id;
@@ -235,7 +237,40 @@ test('face-mask editor uses one circle for every opaque sticker and has no text 
  assert.equal(panel().findByType('select').props.value,'two');
  for(let i=0;i<2;i++){
   await act(async()=>r.root.findByType(StoryArt).props.onSelect(current.faceMask.stickers[0].id));
-  await act(async()=>panel().findAllByType('button').find(b=>b.props.children==='Remove overlay').props.onClick());
+  await act(async()=>panel().findAllByType('button').find(b=>b.props['aria-label']==='Remove overlay').props.onClick());
  }
  assert.equal(current.faceMask,undefined);
+}));
+
+test('composer media controls precede the message and More keeps the three selects and draft values mounted',async()=>fixture(async({mount,setters})=>{
+ const ref={current:null};
+ function Probe(){
+  const [detailsOpen,setDetailsOpen]=useState(false),[kind,changeKind]=useState('post'),[title,setTitle]=useState(' retained title'),[content,setContent]=useState('Draft');
+  const draft={kind,changeKind,detailsOpen,setDetailsOpen,title,setTitle,content,setContent,file:null,galleryFiles:[],storyDesign:defaultStoryDesign(),previewBusy:false,preparedFile:null,mediaPreview:null,link:'',adv:false,aiGenerated:false,adProviderId:'',...setters('setStoryDesign,setPrimaryFile,setGalleryFiles,setMediaPreview,setPreparedFile,setFile,setLink,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles')};
+  return h(ComposerPage,{draft,visibility:{kind:'private'},editCircles:()=>{},adProviders:[],working:false,submitPost:async()=>{},messageInput:ref,cameraInput:ref,videoCameraInput:ref,libraryInput:ref,documentInput:ref,...setters('setPhotoToEdit,setError')});
+ }
+ const r=await mount(h(Probe));
+ const more=()=>r.root.findByProps({className:'sw-publication-more-link'});
+ const panel=()=>r.root.findByProps({className:'sw-publication-details'});
+ const order=()=>r.root.findByType('form').children.map(n=>n.props?.className);
+ for(const kind of ['post','story']){
+  if(kind==='story')await act(async()=>r.root.findAllByType('button').find(n=>n.props.children==='Story').props.onClick());
+  const classes=order();
+  assert.ok(classes.findIndex(c=>c?.startsWith('sw-camera-controls'))<classes.indexOf('sw-publication-message'));
+  assert.ok(classes.indexOf('sw-publication-message')<classes.indexOf('sw-publication-more-link'));
+  assert.ok(classes.indexOf('sw-publication-more-link')<classes.indexOf('sw-publication-details'));
+  assert.equal(panel().props.hidden,true);
+  assert.equal(more().props.children,'More...');
+  assert.equal(more().props['aria-controls'],panel().props.id);
+  await act(async()=>more().props.onClick());
+  assert.equal(panel().props.hidden,false);
+  assert.equal(more().props['aria-expanded'],true);
+  assert.equal(more().props.children,'Less...');
+  assert.equal(panel().findAllByType('select').length,3);
+  assert.ok(panel().findAllByType('input').some(n=>n.props.value===' retained title'));
+  await act(async()=>more().props.onClick());
+  assert.equal(panel().props.hidden,true);
+  assert.equal(more().props['aria-expanded'],false);
+  assert.equal(r.root.findByType('textarea').props.value,'Draft');
+ }
 }));

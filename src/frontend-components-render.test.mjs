@@ -33,3 +33,11 @@ test('create menu follows sources without advertising marketplace searches',()=>
  assert.doesNotMatch(html,/Vinted|Follow a new feed or search/);
  assert.match(html,/Scan QR code/);
 }));
+
+test('restricted story badges use the same flat visibility symbols as publication controls',()=>withBrowser(()=>{
+ const item={id:'story',title:'Private story',description:'Text',link:'',image:null,type:'story',publishedAt:new Date().toISOString(),restricted:true};
+ const screen=restrictedAudience=>render(StoryScreen,{feeds:[{slug:'example',name:'Example',type:'user',items:[{...item,restrictedAudience}]}],feedStart:0,close(){},markSeen(){},openFeed(){},openPublication(){},commentsOpen:false,renderComments(){},renderMenu(){}});
+ for(const [audience,icon,label] of [['circles','circles','Trusted circles'],['private','private','Only me'],[undefined,'lock','Restricted publication']]){
+  const html=screen(audience);assert.match(html,new RegExp('data-icon="'+icon+'"'));assert.match(html,new RegExp('title="'+label+'"'));assert.doesNotMatch(html,/🔒/);
+ }
+}));

@@ -10,3 +10,7 @@ rows.push(["Add face mask","Aggiungi emoji di oscuramento","Ajouter un masque de
 rows.push(["Face mask for public viewers","Emoji di oscuramento per il pubblico","Masque pour le public","Máscara para el público","Máscara para o público"]);
 
 rows.push(["Unable to load stories","Impossibile caricare le storie","Impossible de charger les stories","No se pudieron cargar las historias","Não foi possível carregar as histórias"]);
+
+rows.push(["Make sure the face is fully covered.","Assicurati che il viso sia completamente coperto.","Assurez-vous que le visage est entièrement couvert.","Asegúrate de cubrir todo el rostro.","Certifica-te de que o rosto está totalmente coberto."]);
+
+rows.push(["More...","Altro...","Plus...","Más...","Mais..."],["Less...","Meno...","Moins...","Menos...","Menos..."]);

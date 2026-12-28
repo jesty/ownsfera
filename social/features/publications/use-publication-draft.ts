@@ -1,5 +1,5 @@
 import {publicVisibility,type Visibility} from '../../../src/shared/circles';
-import {useEffect,useState,type RefObject} from 'react';
+import {useCallback,useEffect,useState,type RefObject} from 'react';
 import type {AgeRating} from '../../model/types';
 import {defaultStoryDesign,MAX_POST_IMAGES,type StoryDesign} from '../../../src/shared/publication-design';
 import {prepareVideo,type PreparedVideo} from '../media/prepare-video';
@@ -11,6 +11,9 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
  const restricted=visibility.kind!=='public';
  const [kind,setKind]=useState<'post'|'story'>('post');
  const [title,setTitle]=useState(''),[content,setContent]=useState(''),[link,setLink]=useState('');
+ const [detailsOpen,setDetailsOpen]=useState(false);
+ // A new draft or share resets the disclosure; editing a link does not close it.
+ const setSharedLink=useCallback((value:string)=>{setLink(value);setDetailsOpen(!!value.trim())},[]);
  const [file,setPrimaryFile]=useState<File|null>(null);
  const [extraPhotos,setExtraPhotos]=useState<File[]>([]);
  const [storyDesign,setStoryDesign]=useState<StoryDesign>(defaultStoryDesign);
@@ -85,5 +88,5 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
   })();
   return ()=>{cancelled=true;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
  },[file,kind,restricted]);
- return {visibility,setVisibility,kind,setKind,title,setTitle,content,setContent,link,setLink,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
+ return {visibility,setVisibility,kind,setKind,title,setTitle,content,setContent,link,setLink,setSharedLink,detailsOpen,setDetailsOpen,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
 }
