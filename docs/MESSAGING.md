@@ -12,3 +12,7 @@ Transport and signatures are not end-to-end encryption. The sender and recipient
 
 ## Verification
 Unit tests cover wire identity, freshness, mandatory signed acknowledgements, storage, retries across database reopening, isolation, duplicate/replay rejection, read receipts and request/block policy. Before production merge, test two independent HTTPS installations, offline/restart and key rotation, authorization/revocation, browser layout, and physical-device push. Do not treat unit tests as an external security review.
+
+## Conversation identity
+
+Chat headers, conversation lists and recipient searches resolve the current profile name and avatar rather than relying on the historical sender name. The header links to the public profile with selected-profile context for local links. Local metadata comes from the current stored profile; remote metadata uses the peer's public JSON feed, with a bounded two-minute cache and pinned public HTTP transport. Remote avatars are fetched on the server from the peer's own canonical WebP media path; the browser never contacts the remote instance for the image. Metadata and media requests retain messaging eligibility, family and block checks; missing or unavailable photos fall back to initials. No message or storage schema changes.

@@ -8,9 +8,10 @@ import {WorkGate} from './performance.js';
 import {origin} from './comment-federation.js';
 import {profileId} from './profile-federation.js';
 import {unread} from './interactions.js';
-import {assertEligible,eligible,assertFamilyPeer,canonicalPeer,listThreads,history,localDirectory,thread,sendMessage,threadAction,markThreadRead,messageUnread,revision,messageSettings,setMessageSettings,receiveMessage} from './messaging-store.js';
+import {assertEligible,eligible,assertFamilyPeer,canonicalPeer,listThreads,history,localDirectory,localName,thread,sendMessage,threadAction,markThreadRead,messageUnread,revision,messageSettings,setMessageSettings,receiveMessage} from './messaging-store.js';
+import {peerProfile,remotePeerAvatar} from './modules/messaging/peer-profile.js';
 import {verifyMessage,signAck,type SignedMessage} from './messaging-federation.js';
-const limits=new RateLimiter(5000),gate=new WorkGate(4,24);
+const limits=new RateLimiter(5000),profileLimits=new RateLimiter(5000),gate=new WorkGate(4,24);
 const json=(res:ServerResponse,status:number,value:unknown)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 async function body(req:IncomingMessage){let size=0;const chunks:Buffer[]=[];for await(const part of req){const b=Buffer.from(part);size+=b.length;if(size>32768)throw Error('Request too large');chunks.push(b)}const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid request');return v}
 export async function federationMessages(req:IncomingMessage,res:ServerResponse,url:URL){
@@ -40,10 +41,21 @@ export async function handleMessaging(req:IncomingMessage,res:ServerResponse,url
   if(path==='/status'&&method==='GET'){json(res,200,{available:eligible(owner),familyOnly:profileAge(owner)<18,revision:eligible(owner)?revision(owner):0,unread:eligible(owner)?messageUnread(owner):0,interactions:unread(owner)});return true}
   assertEligible(owner);
   if(path==='/events'&&method==='GET'){stream(req,res,owner,principal);return true}
+  if((path==='/peer-profile'||path==='/peer-avatar')&&method==='GET'){
+   if(!profileLimits.allow('profile:'+owner,250,60000)){json(res,429,{error:'Too many requests'});return true}
+   const peer=canonicalPeer(url.searchParams.get('peer'));
+   if(path==='/peer-avatar'){
+    const image=await remotePeerAvatar(owner,peer);
+    res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});res.end(image);return true
+   }
+   const value=await peerProfile(owner,peer);
+   const avatar=value.avatar?(new URL(peer).origin===origin()?new URL(value.avatar).pathname:'/api/social/messages/peer-avatar?'+new URLSearchParams({peer,profile:owner})):'';
+   json(res,200,{name:value.name,avatar});return true
+  }
   if(!limits.allow('local:'+owner,120,60000)){json(res,429,{error:'Too many requests'});return true}
   if(path===''&&method==='GET'){json(res,200,{threads:listThreads(owner),settings:messageSettings(owner)});return true}
   if(path==='/directory'&&method==='GET'){json(res,200,{profiles:localDirectory(owner,(url.searchParams.get('q')||'').slice(0,100))});return true}
-  if(path==='/history'&&method==='GET'){const peer=canonicalPeer(url.searchParams.get('peer')),raw=url.searchParams.get('before'),before=raw?Number(raw):undefined;assertFamilyPeer(owner,peer);json(res,200,{thread:thread(owner,peer)||null,messages:history(owner,peer,Number.isSafeInteger(before)?before:undefined,(url.searchParams.get('beforeId')||'').slice(0,36))});return true}
+  if(path==='/history'&&method==='GET'){const peer=canonicalPeer(url.searchParams.get('peer')),raw=url.searchParams.get('before'),before=raw?Number(raw):undefined;assertFamilyPeer(owner,peer);const current=thread(owner,peer);json(res,200,{thread:current?{...current,name:new URL(peer).origin===origin()?localName(profileId(peer,origin()),current.name):current.name}:null,messages:history(owner,peer,Number.isSafeInteger(before)?before:undefined,(url.searchParams.get('beforeId')||'').slice(0,36))});return true}
   if(method==='POST'){
    const v=await body(req);
    if(path==='/send'){if(!limits.allow('send:'+owner,30,60000)){json(res,429,{error:'Too many messages'});return true}json(res,200,sendMessage(owner,v.peer,v.text,identity.name,v.id));return true}

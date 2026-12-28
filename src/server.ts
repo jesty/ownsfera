@@ -320,7 +320,7 @@ async function main(){ensureAuthConfig();
   // A profile is a request-scoped data identity, never an authentication identity.
   // Old clients must refresh rather than silently selecting the wrong profile.
   if(req.headers['x-secondwatch-profile']!==undefined){json(res,409,{error:'Refresh the application to use the current profile header'});return}
-  const selected=req.headers['x-ownsfera-profile']||((url.pathname.startsWith('/api/images/')||url.pathname==='/api/social/messages/events')?url.searchParams.get('profile'):null);
+  const selected=req.headers['x-ownsfera-profile']||((url.pathname.startsWith('/api/images/')||url.pathname==='/api/social/messages/events'||url.pathname==='/api/social/messages/peer-avatar')?url.searchParams.get('profile'):null);
   let identity=principal;
   if(!GUEST&&principal&&url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/family')&&!url.pathname.startsWith('/api/devices')&&!url.pathname.startsWith('/api/passkeys')&&url.pathname!=='/api/logout'){
    const active=typeof selected==='string'&&selected?selected:defaultProfile(principal.id,principal.profileScope);

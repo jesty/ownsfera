@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 test('local and federated DM storage isolates profiles, persists queue, deduplicates and requires request acceptance',async()=>{
  const root=await mkdtemp(join(tmpdir(),'ownsfera-dm-'));process.env.WATCH_DATA_DIR=root;process.env.PUBLIC_URL='https://local.example';
- const {openStorage,closeStorage}=await import('./sqlite-store.js');
+ const {openStorage,closeStorage,writeSocial}=await import('./sqlite-store.js');
  const {initializeFamilies,makeFamily,addOwnProfile,inviteMember,finishFamilyPairing}=await import('./family-store.js');
  const {profileUrl}=await import('./profile-federation.js');
  const s=await import('./messaging-store.js');
@@ -16,13 +16,21 @@ test('local and federated DM storage isolates profiles, persists queue, deduplic
  const id=randomUUID();assert.equal(s.sendMessage(alice,b,'Hello','Alice',id).status,'delivered');assert.equal(s.sendMessage(alice,b,'Hello','Alice',id).id,id);
  assert.equal(s.history(other,a).length,0);assert.equal(s.history(bob,a).length,1);assert.equal(s.messageUnread(bob),1);assert.equal(s.thread(bob,a)?.state,'request');assert.throws(()=>s.sendMessage(bob,a,'Reply','Bob'));
  s.threadAction(bob,a,'accept');s.markThreadRead(bob,a,[id]);assert.equal(s.messageUnread(bob),0);assert.equal(s.history(alice,b)[0].status,'read');
+ const {peerProfile,peerProfileFields}=await import('./modules/messaging/peer-profile.js');
+ const image='https://local.example/social/media/'+bob.slice(2)+'/'+'d'.repeat(64)+'.webp';
+ writeSocial(bob,{profile:{nick:'Renamed Bob',avatar:image},posts:[],sources:[],read:[]});
+ assert.deepEqual(await peerProfile(alice,b),{name:'Renamed Bob',avatar:image});
+ assert.equal(s.listThreads(alice).find(x=>x.peer===b)?.name,'Renamed Bob');
+ assert.deepEqual(peerProfileFields(r,' Remote ','https://unrelated.example/photo.webp'),{name:'Remote',avatar:''});
+ assert.equal(peerProfileFields(r,'Remote','/social/media/'+other.slice(2)+'/'+'a'.repeat(64)+'.webp').avatar,'https://remote.example/social/media/'+other.slice(2)+'/'+'a'.repeat(64)+'.webp');
+ assert.deepEqual(peerProfileFields(r,null,'javascript:alert(1)'),{name:'',avatar:''});
  const remote={id:randomUUID(),sender:r,recipient:b,name:'Remote',text:'Hello remote',created:Date.now(),operation:'message' as const};const nonce=randomUUID();
  s.receiveMessage(bob,remote,'https://remote.example',nonce,Date.now());assert.throws(()=>s.receiveMessage(bob,remote,'https://remote.example',nonce,Date.now()));
  s.receiveMessage(bob,remote,'https://remote.example',randomUUID(),Date.now());assert.equal(s.history(bob,r).length,1);
  assert.throws(()=>s.receiveMessage(bob,{...remote,text:'Changed'},'https://remote.example',randomUUID(),Date.now()));
  s.threadAction(bob,r,'block');assert.throws(()=>s.receiveMessage(bob,{...remote,id:randomUUID()},'https://remote.example',randomUUID(),Date.now()));
  makeFamily(alice,'Family');const minor=addOwnProfile(alice,'Child','2015-01-01'),teen=inviteMember(alice,'Teen','minor','2013-01-01');finishFamilyPairing(teen);const child=profileUrl(minor,process.env.PUBLIC_URL!),teenUrl=profileUrl(teen,process.env.PUBLIC_URL!);
- assert.equal(s.eligible(minor),true);assert.equal(s.sendMessage(minor,a,'Family hello','Child').status,'delivered');assert.equal(s.thread(alice,child)?.state,'accepted');assert.equal(s.sendMessage(alice,child,'Reply','Alice').status,'delivered');assert.equal(s.sendMessage(minor,teenUrl,'Hi cousin','Child').status,'delivered');assert.throws(()=>s.sendMessage(minor,b,'Outside','Child'));assert.throws(()=>s.sendMessage(b,child,'Outside','Bob'));assert.throws(()=>s.sendMessage(minor,r,'Remote','Child'));assert.throws(()=>s.receiveMessage(minor,{...remote,id:randomUUID(),recipient:child},'https://remote.example',randomUUID(),Date.now()));assert.throws(()=>s.history(minor,b));assert.equal(s.familyPeerAllowed(minor,teenUrl),true);
+ assert.equal(s.eligible(minor),true);assert.equal(s.sendMessage(minor,a,'Family hello','Child').status,'delivered');assert.equal(s.thread(alice,child)?.state,'accepted');assert.equal(s.sendMessage(alice,child,'Reply','Alice').status,'delivered');assert.equal(s.sendMessage(minor,teenUrl,'Hi cousin','Child').status,'delivered');assert.throws(()=>s.sendMessage(minor,b,'Outside','Child'));assert.throws(()=>s.sendMessage(b,child,'Outside','Bob'));assert.throws(()=>s.sendMessage(minor,r,'Remote','Child'));assert.throws(()=>s.receiveMessage(minor,{...remote,id:randomUUID(),recipient:child},'https://remote.example',randomUUID(),Date.now()));assert.throws(()=>s.history(minor,b));await assert.rejects(peerProfile(minor,b));assert.equal(s.familyPeerAllowed(minor,teenUrl),true);
  const outgoing=s.sendMessage(alice,r,'Remote message','Alice');assert.equal(outgoing.status,'queued');closeStorage();await openStorage(root);assert.equal(s.dueMessages().find(j=>j.id===outgoing.id)?.payload.text,'Remote message');assert.equal(s.history(alice,r).length,1);
  }finally{closeStorage();await rm(root,{recursive:true,force:true})}
 });
