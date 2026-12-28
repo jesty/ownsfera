@@ -17,6 +17,9 @@ test('shared i18n runtime preserves five languages, stored preference, date and 
  for(const [lang,expected] of [['en','Personalize your feed'],['it','Personalizza il feed'],['fr','Personnalisez votre fil'],['es','Personaliza tu feed'],['pt','Personalize o seu feed']]){
   const api=boot(lang,['en-US']);assert.equal(api.lang,lang);assert.equal(api.t('Personalize your feed'),expected);assert.equal(api.t('unknown untranslated key'),'unknown untranslated key');assert.equal(api.date(null),api.t('Never'));assert.ok(api.date('2026-01-01T12:00:00Z'));assert.equal(typeof api.translateDOM,'function');assert.equal(typeof api.init,'function');
  }
+ for(const [lang,expected] of [["en","Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB."],["it","I video fino a 60 MB vengono compressi automaticamente a un massimo di 15 MB. Altri file: fino a 15 MB."],["fr","Les vidéos jusqu’à 60 Mo sont automatiquement compressées à 15 Mo maximum. Autres fichiers : jusqu’à 15 Mo."],["es","Los vídeos de hasta 60 MB se comprimen automáticamente a un máximo de 15 MB. Otros archivos: hasta 15 MB."],["pt","Os vídeos até 60 MB são comprimidos automaticamente para um máximo de 15 MB. Outros ficheiros: até 15 MB."]]){
+  assert.equal(boot(lang,['en-US']).t('Videos up to 60 MB are automatically compressed to a maximum of 15 MB. Other files: up to 15 MB.'),expected);
+ }
  assert.equal(boot('invalid',['de-DE','fr-CA']).lang,'fr');assert.equal(boot(null,['de-DE']).lang,'en');assert.equal(boot(null,['pt-BR'],true).lang,'pt');
 });
 

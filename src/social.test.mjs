@@ -12,8 +12,8 @@ const {generatePublicFiles,publicFile,parseFeed,sourceFromUrl,spotifyMatches,ver
 const id='u_'+'a'.repeat(40);
 const postId='b'.repeat(8)+'-'+('b'.repeat(4)+'-').repeat(3)+'b'.repeat(12);
 const user={version:1,profile:{nick:'Alice & Bob',bio:'RSS <rocks> & useful',link:'',displayName:'Alice'},sources:[],seen:[],posts:[
- {id:postId,type:'post',title:'A new <post> & more',text:'Hi <script>alert(1)</script> & hello',image:null,link:null,createdAt:'2026-11-29T11:00:00.000Z',updatedAt:'2026-11-29T11:00:00.000Z'},
- {id:'c'.repeat(36),type:'story',title:'A little story',text:'Today is fun',image:null,link:null,createdAt:'2026-11-28T11:00:00.000Z',updatedAt:'2026-11-28T11:00:00.000Z'}
+ {id:postId,type:'post',title:'A new <post> & more',text:'Hi <script>alert(1)</script> & hello',image:null,link:null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()},
+ {id:'c'.repeat(36),type:'story',title:'A little story',text:'Today is fun',image:null,link:null,createdAt:new Date(Date.now()-3600000).toISOString(),updatedAt:new Date(Date.now()-3600000).toISOString()}
 ]};
 
 test('public personal RSS, Atom and JSON feeds are static and parseable',async()=>{
@@ -138,10 +138,34 @@ test('Spotify directory matching requires exact show titles and public podcast R
 });
 test('public author page includes an uploaded profile photo when one is saved',async()=>{
  const avatar='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
- await generatePublicFiles(id,{...user,profile:{...user.profile,avatar}});
+ await generatePublicFiles(id,{...user,posts:user.posts.filter(p=>p.type!=='story'),profile:{...user.profile,avatar}});
  const html=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
  assert.ok(html.includes('class="profile-avatar"'));
  assert.ok(html.includes(avatar));
+ assert.ok(!html.includes('id="public-stories-root"'));
+ const header=html.match(/<header[^>]*>[\s\S]*?<\/header>/)[0];
+ assert.ok(header.indexOf('class="sw-feed-profile-avatar"')<header.indexOf('class="sw-feed-profile-identity"'));
+ const menu=header.match(/<details class="sw-profile-link-menu">[\s\S]*?<\/details>/)[0];
+ assert.match(menu,/data-icon="chevron-down"/);
+ assert.deepEqual([...menu.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map(m=>m[1]),['RSS','Atom','JSON Feed','ownsfera Feed','Back to ownsfera']);
+ assert.equal([...header.matchAll(/<a /g)].length,[...menu.matchAll(/<a /g)].length+1);
+ assert.match(header,/href="\/social\/follow\?add=/);
+ assert.match(header,/aria-label="Profile statistics"/);
+ assert.doesNotMatch(header,/Follow on ownsfera/);
+});
+test('public profile replaces avatar with safe story thumbnail inside the header',async()=>{
+ const avatar='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'d'.repeat(64)+'.webp';
+ const thumb='https://ownsfera.example/social/media/'+'a'.repeat(40)+'/'+'e'.repeat(64)+'.webp';
+ const story={...user.posts[1],image:thumb,mediaKind:'image'};
+ await generatePublicFiles(id,{...user,profile:{...user.profile,avatar},posts:[user.posts[0],story]});
+ const html=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
+ const header=html.match(/<header[^>]*>[\s\S]*?<\/header>/)[0];
+ assert.match(header,/id="public-stories-root"/);assert.ok(header.indexOf('id="public-stories-root"')<header.indexOf('class="sw-feed-profile-identity"'));
+ assert.ok(header.includes(thumb));assert.ok(!header.includes('class="profile-avatar"'));
+ assert.equal((html.match(/id="public-stories-root"/g)||[]).length,1);
+ await generatePublicFiles(id,{...user,profile:{...user.profile,avatar},posts:[user.posts[0],{...story,ageRating:18}]});
+ const restricted=(await publicFile('/social/u/'+'a'.repeat(40)+'/')).content.toString();
+ assert.ok(!restricted.match(/<a class="sw-profile-story-preview"[\s\S]*?<\/a>/)[0].includes(thumb));
 });
 test('a public profile QR encodes a readable, exact follower URL',async()=>{
  const [{default:QRCode},{default:decodeQR},{default:sharp}]=await Promise.all([import('qrcode'),import('jsqr'),import('sharp')]);
@@ -175,4 +199,27 @@ test('PeerTube channel feed and safe embedded video metadata',()=>{
  assert.equal(peerTubeEmbed('https://video.example/login',link),null);
  const item=parseFeed('<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>Video</title><link>'+link+'</link><media:thumbnail url="/thumb.jpg"/><media:embed url="/videos/embed/'+id+'"/><media:rating>adult</media:rating></item></channel></rss>',feed)[0];
  assert.equal(item.image,'https://video.example/thumb.jpg');assert.equal(item.embedUrl,embed);assert.equal(item.ageRating,18);
+});
+
+test('static post and story permalinks use app detail layout without fallback titles; feeds keep metadata',async()=>{
+ const owner='u_'+'e'.repeat(40),createdAt=new Date().toISOString();
+ const photo='https://ownsfera.example/social/media/'+'e'.repeat(40)+'/photo.webp';
+ const post={id:'11111111-1111-4111-8111-111111111111',type:'post',title:'',text:'',image:photo,link:null,mediaKind:'image',createdAt,updatedAt:createdAt};
+ const story={...post,id:'22222222-2222-4222-8222-222222222222',type:'story',storyDesign:{background:'#7446d9',layers:[]}};
+ const titled={...post,id:'33333333-3333-4333-8333-333333333333',title:'Update'};
+ const profile={nick:'New author',avatar:'https://ownsfera.example/avatar.webp',bio:'',link:'',displayName:'Author'};
+ const data={...user,profile,posts:[post,story,titled]};
+ await generatePublicFiles(owner,data);
+ const prefix='/social/u/'+owner.slice(2)+'/';
+ const {changeComments}=await import('./comment-federation.ts');
+ await changeComments('https://ownsfera.example'+prefix+'post/'+post.id,'https://ownsfera.example'+prefix,'add','A <test> $& comment','',null);
+ for(const p of [post,story,titled]){
+  const html=(await publicFile(prefix+'post/'+p.id)).content.toString();
+  assert.match(html,/class="sw-card sw-post-detail"/);assert.match(html,/href="\/social.css"/);assert.match(html,/class="sw-feed-avatar-image"/);
+  assert.match(html,/Open in ownsfera<\/a>/);assert.match(html,/Open in ownsfera to comment/);
+  if(p===titled)assert.match(html,/<h1>Update<\/h1>/);else assert.doesNotMatch(html,/<h1>|Update/);
+  if(p===story)assert.match(html,/class="sw-story-art"/);else assert.match(html,/class="sw-image wide"/);
+  if(p===post)assert.match(html,/A &lt;test&gt; \$&amp; comment/);
+ }
+ const rss=(await publicFile(prefix+'rss.xml')).content.toString();assert.match(rss,/<title>Update<\/title>/);
 });

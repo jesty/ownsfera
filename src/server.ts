@@ -54,8 +54,11 @@ import {handleShareTarget} from './server/share-target.js';
 import {takeSharedFile} from './share-upload.js';
 import {DEFAULT_SETTINGS,type Database} from './model.js';
 import {IMAGE_DIR,imageCacheStats,inventoryHistoricalImages,readCachedImage,cachedImageMime} from './images.js';
+import {expireStories} from './modules/publications/story-worker.js';
 import {rssCacheStats,handleSocial,initializeSocialStats} from './social.js';
 import {initializeFamilies,signupAllowed,claimFirstAccount,profileAllowed,profileName,familyView,pairingPrincipal,finishFamilyPairing,isPendingPrincipal,allowedProfileScope,defaultProfile,isPrimaryAccount,profileAge,urlBlocked} from './family-store.js';
+import {pollRemotePrivate} from './modules/circles/remote-sync.js';
+import {circlesEnabled} from './modules/circles/routes.js';
 import {uploadMedia,pruneOrphanMedia} from './social-media.js';
 
 const actionLimits=new RateLimiter();
@@ -126,7 +129,9 @@ async function importLegacyGuest(){
 async function main(){ensureAuthConfig();
  if(process.env.RAILWAY_ENVIRONMENT&&!process.env.RAILWAY_VOLUME_MOUNT_PATH&&!process.env.WATCH_DATA_DIR){console.warn('WARNING: No Railway volume detected. Searches, users and photos stored in the container may disappear after redeploy. Attach a volume at /data.');}
  if(GUEST&&HOST!=='127.0.0.1'&&HOST!=='localhost'&&HOST!=='::1'&&process.env.OWNSFERA_ALLOW_GUEST_REMOTE!=='1')throw Error('Guest mode only listens on localhost by default. Configure OAuth for public access.');if(!Number.isInteger(PORT)||PORT<1||PORT>65535)throw Error('Invalid PORT');await openStorage(ROOT);initializeSessionStorage();await migrateJson(ROOT);initMessaging();shared=await loadShared();await knownUsers();if(!GUEST&&!DEMO){initializeFamilies([...await listUserIds(),...await listPasskeyPrincipals(),...socialIds()])}if(!GUEST&&!DEMO&&signupAllowed()&&!setupTokenValid(process.env.SETUP_TOKEN))console.warn('First registration disabled: configure a random SETUP_TOKEN of at least 32 characters');if(GUEST){users.set(LOCAL_USER_ID,await loadUser(LOCAL_USER_ID));await importLegacyGuest()}await mkdir(IMAGE_DIR,{recursive:true,mode:0o700});void inventoryHistoricalImages().catch(e=>console.warn('Unable to inventory historical images:',e));startPerformanceMonitor(()=>({rss:rssCacheStats(),imageCache:imageCacheStats(),scanning:false,users:users.size,watches:shared.watches.length}));
+ await expireStories();
  await initializeSocialStats();
+ setInterval(()=>void expireStories().catch(console.error),15000).unref();
  const assets=await loadStaticAssets(WEB_DIR);const {socialTemplate,homeTemplate}=assets;
  const server=http.createServer(async(req,res)=>{
  applySecurityHeaders(res);
@@ -341,7 +346,7 @@ async function main(){ensureAuthConfig();
    json(res,200,{ok:true,...approveDeviceLink(String(input.id||''),{...identity,...target,profileScope:scope},target.id!==identity.id?{managerId:identity.id,method}:undefined)});return;
   }
   if(['/social/settings/health','/social/settings/system'].includes(url.pathname)&&!instanceAdmin){json(res,principal?403:401,{error:'Instance administrator required'});return}
-  if(req.method==='GET'&&(url.pathname==='/social'||url.pathname==='/social/'||/^\/social\/(me|create|follow|settings(?:\/(?:algorithm|advertising|health|system|blacklist|notifications|federation))?|devices|family|bookmarks|preferences|notifications|messages)$/.test(url.pathname)||/^\/social\/f\/[a-z0-9-]{1,100}$/.test(url.pathname)||/^\/social\/post\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(url.pathname))){
+  if(req.method==='GET'&&(url.pathname==='/social'||url.pathname==='/social/'||url.pathname==='/social/create/circles'||/^\/social\/(me|create|follow|settings(?:\/(?:algorithm|advertising|health|system|blacklist|notifications|federation))?|devices|family|bookmarks|preferences|notifications|messages)$/.test(url.pathname)||/^\/social\/f\/[a-z0-9-]{1,100}$/.test(url.pathname)||/^\/social\/post\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(url.pathname))){
    if(!identity){
     const shared=url.pathname==='/social/follow'?getSharedWebLink(new URLSearchParams({url:url.searchParams.get('add')||''})):null;
     redirect(res,shared?'/?feedShare='+encodeURIComponent(shared):'/');return;
@@ -364,7 +369,7 @@ async function main(){ensureAuthConfig();
    if(req.method!=='GET'&&!correctOrigin(req)){json(res,403,{error:'Request origin not allowed'});return}
    if(url.pathname.startsWith('/api/social/messages')){if(GUEST||!principal){json(res,403,{error:'Messaging unavailable'});return}if(await handleMessaging(req,res,url,identity,principal))return}
    if(await handlePushRoutes(req,res,url,identity,principal,GUEST))return;
-   if(url.pathname==='/api/social/media'&&req.method==='POST'){await uploadMedia(req,res,identity.id);return}
+   if(['/api/social/media','/api/social/private-media'].includes(url.pathname)&&req.method==='POST'){const restricted=url.pathname.endsWith('/private-media');if(restricted&&(!circlesEnabled()||GUEST||identity.provider==='anonymous')){json(res,404,{error:'Feature unavailable'});return}await uploadMedia(req,res,identity.id,restricted);return}
    let auctions:ReturnType<typeof auctionFeeds>=[];
    if((req.method==='GET'&&url.pathname==='/api/social/state'&&url.searchParams.get('auctions')!=='0')||(req.method==='POST'&&url.pathname==='/api/social/bookmarks')){
     let account=users.get(identity.id);if(!account){account=await loadUser(identity.id);users.set(identity.id,account)}
@@ -421,7 +426,7 @@ async function main(){ensureAuthConfig();
  let demoCleaning=false;
  const cleanupDemo=async()=>{if(!DEMO||demoCleaning)return;demoCleaning=true;try{for(const id of expiredDemoIds()){await pendingUserSave.catch(()=>{});users.delete(id);purgeDemoShares(id);await purgeDemoSocial(id);await purgeDemoMedia(id);purgeDemoTimeline(id);purgeDemoBlacklist(id);deleteDemoRecords(id);await deleteDemoPasskeys(id);deleteDemoSessions(id);await removeDemoFolder(userFolder(id),{recursive:true,force:true});finishDemoCleanup(id)}}finally{demoCleaning=false}};
  if(DEMO){await cleanupDemo();void refreshDemoSystemFeeds().catch(console.error);setInterval(()=>void refreshDemoSystemFeeds().catch(console.error),60000).unref();setInterval(()=>void cleanupDemo().catch(console.error),15000).unref()}
- server.listen(PORT,HOST,()=>{const address=process.env.PUBLIC_URL||listenOrigin(HOST,PORT);console.log(`ownsfera ${GUEST?'local (no login)':'multiuser'}: ${address} (listening on ${HOST}:${PORT})`);console.log(`Data: ${ROOT}`);if(process.env.OPEN_BROWSER==='1'||(!ON_RAILWAY&&GUEST&&process.env.OPEN_BROWSER!=='0'))void open(address).catch(()=>{});setInterval(()=>void pruneOrphanMedia().catch(console.error),3600000).unref();if(!GUEST)setInterval(()=>void pollPush(async(owner,enabled)=>{const account=await loadUser(owner);const watches=userWatches(account,shared).filter(w=>enabled.has('watch:'+w.id)&&!urlBlocked(owner,w.url));return [...await pushSourceFeeds(owner,enabled),...watches.map(w=>({key:'watch:'+w.id,name:w.name,ids:w.latest.filter(i=>!urlBlocked(owner,i.url,i.imageUrl)).map(i=>i.id),error:!w.initialized?'Pending first scan':undefined}))]}).catch(console.error),60000).unref()});
+ server.listen(PORT,HOST,()=>{const address=process.env.PUBLIC_URL||listenOrigin(HOST,PORT);console.log(`ownsfera ${GUEST?'local (no login)':'multiuser'}: ${address} (listening on ${HOST}:${PORT})`);console.log(`Data: ${ROOT}`);if(process.env.OPEN_BROWSER==='1'||(!ON_RAILWAY&&GUEST&&process.env.OPEN_BROWSER!=='0'))void open(address).catch(()=>{});if(!GUEST&&circlesEnabled()){void pollRemotePrivate().catch(console.error);setInterval(()=>void pollRemotePrivate().catch(console.error),45000).unref();}setInterval(()=>void pruneOrphanMedia().catch(console.error),3600000).unref();if(!GUEST)setInterval(()=>void pollPush(async(owner,enabled)=>{const account=await loadUser(owner);const watches=userWatches(account,shared).filter(w=>enabled.has('watch:'+w.id)&&!urlBlocked(owner,w.url));return [...await pushSourceFeeds(owner,enabled),...watches.map(w=>({key:'watch:'+w.id,name:w.name,ids:w.latest.filter(i=>!urlBlocked(owner,i.url,i.imageUrl)).map(i=>i.id),error:!w.initialized?'Pending first scan':undefined}))]}).catch(console.error),60000).unref()});
  async function close(){if(stopped)return;stopped=true;server.close();await persistQueue.catch(()=>{});await pendingUserSave.catch(()=>{})}process.once('SIGINT',()=>void close().finally(()=>process.exit(0)));process.once('SIGTERM',()=>void close().finally(()=>process.exit(0)));
 }
 main().catch(e=>{console.error('Cannot start:',e);process.exitCode=1});

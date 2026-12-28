@@ -48,3 +48,57 @@ test('Bandcamp discovery errors stay on follow screen with original post or stor
  assert.ok(events.some(e=>e[0]==='setSharedChoice'&&e[1]?.url===url&&e[1]?.note==='caption'));
  assert.ok(!events.some(e=>e[0]==='nav'));assert.ok(!requests.some(([url])=>url.endsWith('/sources')));
 }));
+test('circle publications upload media only to the private endpoint and submit explicit audience',async()=>fixture(async({requests,setters,respond})=>{
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const args={...setters,kind:'post',extraPhotos:[],file:photo,preparedFile:photo,previewBusy:false,storyDesign:{},adv:false,aiGenerated:false,adProviderId:'',title:'Private',content:'Text',link:'',doAction:async f=>{await f()}};
+ const visibility={kind:'circles',circleIds:['one','two']};
+ respond(url=>url.includes('/private-media')?{url:'https://example.com/social/private-media/a',kind:'image'}:{});
+ await useSubmitPublication({...args,visibility})({preventDefault(){}});
+ assert.equal(requests[0][0],'/api/social/private-media');assert.deepEqual(JSON.parse(requests[1][1].body).visibility,visibility);
+ await assert.rejects(useSubmitPublication({...args,visibility:{kind:'circles',circleIds:[]}})({preventDefault(){}}),/Choose at least one circle/);
+}));
+
+test('masked public stories always upload the source privately, and reject incomplete masks before upload',async()=>fixture(async({requests,setters,respond})=>{
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const storyDesign={background:'#000000',layers:[],faceMask:{circleId:'one',stickers:[{id:'mask',x:50,y:50,size:30}]}};
+ const args={...setters,kind:'story',extraPhotos:[],file:photo,preparedFile:photo,previewBusy:false,storyDesign,adv:false,aiGenerated:false,adProviderId:'',title:'',content:'Photo',link:'',doAction:async f=>{await f()}};
+ const go=overrides=>useSubmitPublication({...args,...overrides})({preventDefault(){}});
+ await assert.rejects(go({kind:'post'}),/Choose a circle/);
+ await assert.rejects(go({visibility:{kind:'private'}}),/Choose a circle/);
+ await assert.rejects(go({storyDesign:{...storyDesign,faceMask:{...storyDesign.faceMask,circleId:''}}}),/Choose a circle/);
+ assert.equal(requests.length,0);
+ respond(url=>url.includes('/private-media')?{url:'https://example.com/social/private-media/a',kind:'image'}:{});
+ await go({});
+ assert.equal(requests[0][0],'/api/social/private-media');
+ assert.deepEqual(JSON.parse(requests[1][1].body).storyDesign.faceMask,storyDesign.faceMask);
+ assert.equal(JSON.parse(requests[1][1].body).visibility,undefined);
+}));
+
+test('masked post photos are uploaded privately; unmasked gallery slots remain public',async()=>fixture(async({requests,setters,respond})=>{
+ const photo=new File(['a'],'photo.jpg',{type:'image/jpeg'});
+ const mask={circleId:'one',stickers:[{id:'mask',x:50,y:50,size:30}]};
+ const args={...setters,kind:'post',extraPhotos:[],file:photo,preparedFile:photo,previewBusy:false,storyDesign:{},postMasks:new Map([[photo,mask]]),adv:false,aiGenerated:false,adProviderId:'',title:'',content:'Photo',link:'',doAction:async f=>{await f()}};
+ const go=overrides=>useSubmitPublication({...args,...overrides})({preventDefault(){}});
+ await assert.rejects(go({visibility:{kind:'private'}}),/Choose a circle/);
+ await assert.rejects(go({postMasks:new Map([[photo,{...mask,circleId:''}]])}),/Choose a circle/);
+ assert.equal(requests.length,0);
+ respond(url=>url.includes('/private-media')?{url:'https://example.com/social/private-media/a',kind:'image'}:{});
+ await go({});
+ assert.equal(requests[0][0],'/api/social/private-media');
+ assert.deepEqual(JSON.parse(requests[1][1].body).photoMasks,[{index:0,mask}]);
+ assert.equal(JSON.parse(requests[1][1].body).storyDesign,undefined);
+}));
+
+test('multi-photo submission preserves each mask index and never sends its original to the public uploader',async()=>fixture(async({requests,setters,respond})=>{
+ const oldBitmap=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap'),oldDoc=Object.getOwnPropertyDescriptor(globalThis,'document');
+ Object.defineProperty(globalThis,'createImageBitmap',{configurable:true,value:async()=>({width:64,height:64,close(){}})});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:cb=>cb(new Blob(['jpeg'],{type:'image/jpeg'}))})}});
+ try{
+  const a=new File(['a'],'a.jpg',{type:'image/jpeg'}),b=new File(['b'],'b.jpg',{type:'image/jpeg'}),c=new File(['c'],'c.jpg',{type:'image/jpeg'});
+  const mask={circleId:'one',stickers:[{id:'mask',x:50,y:50,size:30}]},mask2={...mask,circleId:'two'};
+  let count=0;respond(url=>url.includes('/media')||url.includes('/private-media')?{url:'https://example.com/image'+(++count),kind:'image'}:{});
+  await useSubmitPublication({...setters,kind:'post',extraPhotos:[b,c],file:a,preparedFile:a,previewBusy:false,storyDesign:{},postMasks:new Map([[a,mask],[c,mask2]]),adv:false,aiGenerated:false,adProviderId:'',title:'',content:'Photo',link:'',doAction:async f=>{await f()}})({preventDefault(){}});
+  assert.deepEqual(requests.map(([url])=>url),['/api/social/private-media','/api/social/media','/api/social/private-media','/api/social/posts']);
+  assert.deepEqual(JSON.parse(requests[3][1].body).photoMasks,[{index:0,mask},{index:2,mask:mask2}]);
+ }finally{if(oldBitmap)Object.defineProperty(globalThis,'createImageBitmap',oldBitmap);else Reflect.deleteProperty(globalThis,'createImageBitmap');if(oldDoc)Object.defineProperty(globalThis,'document',oldDoc);else Reflect.deleteProperty(globalThis,'document')}
+}));

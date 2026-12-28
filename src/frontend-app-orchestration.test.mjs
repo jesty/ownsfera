@@ -35,9 +35,9 @@ test('menu profiles are fetched only when opened by a non-guest',async()=>fixtur
  await act(async()=>r.update(h(Probe,{menu:false})));win.__VW_GUEST_MODE__=true;await act(async()=>r.update(h(Probe,{menu:true})));assert.equal(requests.length,1);
 }));
 test('page status keeps headings, loading, offline and dismiss behavior',async()=>fixture(async({mount,events})=>{
- const props={section:'timeline',kind:'post',error:'Failure',offline:true,loading:true,setError:v=>events.push(v)};
+ const props={section:'timeline',error:'Failure',offline:true,loading:true,setError:v=>events.push(v)};
  const r=await mount(h(PageStatus,props));assert.match(JSON.stringify(r.toJSON()),/Failure/);assert.match(JSON.stringify(r.toJSON()),/Offline or unreachable/);assert.match(JSON.stringify(r.toJSON()),/Loading timeline/);
  await act(async()=>r.root.findByType('button').props.onClick());assert.deepEqual(events,['']);
- for(const [section,label] of [['create','New post'],['follow','Follow a source'],['advertising','Advertising'],['algorithm','My algorithm'],['family','Family and profiles'],['health','System'],['push-settings','Notifications'],['federation','Federation security'],['blacklist','Blacklist'],['bookmarks','Bookmarks'],['preferences','Settings'],['settings','Followed']])assert.match(renderToStaticMarkup(h(PageStatus,{...props,section,error:'',offline:false,loading:false})),new RegExp(label));
- assert.match(renderToStaticMarkup(h(PageStatus,{...props,section:'create',kind:'story'})),/New story/);
+ for(const [section,label] of [['circles','Trusted circles'],['follow','Follow a source'],['advertising','Advertising'],['algorithm','My algorithm'],['family','Family and profiles'],['health','System'],['push-settings','Notifications'],['federation','Federation security'],['blacklist','Blacklist'],['bookmarks','Bookmarks'],['preferences','Settings'],['settings','Followed']])assert.match(renderToStaticMarkup(h(PageStatus,{...props,section,error:'',offline:false,loading:false})),new RegExp(label));
+ assert.doesNotMatch(renderToStaticMarkup(h(PageStatus,{...props,section:'create'})),/<h1|New post|New story/);
 }));

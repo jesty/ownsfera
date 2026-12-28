@@ -22,7 +22,8 @@ test('sharing controls and story strip retain accessible labels',()=>withBrowser
  assert.match(render(ShareDialog,{post:{title:'Example',url:'https://example.com/',image:null},close(){},onCreate(){}}),/Share post/);
  const feed={slug:'example',name:'Example',items:[]};
  assert.match(render(StoryStrip,{feeds:[feed],onStory(){},onFeed(){}}),/Stories of Example/);
- assert.match(render(PublicStories,{feed}),/Stories of Example/);
+ assert.match(render(PublicStories,{feed:{...feed,type:'user',items:[{id:'story',type:'story',publishedAt:new Date().toISOString()}]}}),/Stories of Example/);
+ assert.doesNotMatch(render(PublicStories,{feed}),/Stories of Example/);
  assert.equal(render(StoryScreen,{feeds:[],feedStart:0,close(){},markSeen(){},openFeed(){},openPublication(){},commentsOpen:false,renderComments(){},renderMenu(){}}),'');
 }));
 
@@ -31,4 +32,12 @@ test('create menu follows sources without advertising marketplace searches',()=>
  assert.match(html,/Follow a source/);assert.match(html,/Enter a feed or website URL/);
  assert.doesNotMatch(html,/Vinted|Follow a new feed or search/);
  assert.match(html,/Scan QR code/);
+}));
+
+test('restricted story badges use the same flat visibility symbols as publication controls',()=>withBrowser(()=>{
+ const item={id:'story',title:'Private story',description:'Text',link:'',image:null,type:'story',publishedAt:new Date().toISOString(),restricted:true};
+ const screen=restrictedAudience=>render(StoryScreen,{feeds:[{slug:'example',name:'Example',type:'user',items:[{...item,restrictedAudience}]}],feedStart:0,close(){},markSeen(){},openFeed(){},openPublication(){},commentsOpen:false,renderComments(){},renderMenu(){}});
+ for(const [audience,icon,label] of [['circles','circles','Trusted circles'],['private','private','Only me'],[undefined,'lock','Restricted publication']]){
+  const html=screen(audience);assert.match(html,new RegExp('data-icon="'+icon+'"'));assert.match(html,new RegExp('title="'+label+'"'));assert.doesNotMatch(html,/🔒/);
+ }
 }));

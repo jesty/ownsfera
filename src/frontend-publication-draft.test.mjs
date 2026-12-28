@@ -45,3 +45,45 @@ test('draft gallery limits, image previews, focus and processing failure',async(
   await act(async()=>get().setFile(pictures[1]));assert.equal(get().file,null);assert.match(errors.at(-1),/photo could not be processed/);
  }finally{if(prev)Object.defineProperty(globalThis,'createImageBitmap',prev);else Reflect.deleteProperty(globalThis,'createImageBitmap');if(doc)Object.defineProperty(globalThis,'document',doc);else Reflect.deleteProperty(globalThis,'document')}
 }));
+
+test('a masked draft cannot switch to a post or video until its masks are removed',async()=>fixture(async({get,errors})=>{
+ await act(async()=>get().changeKind('story'));
+ await act(async()=>get().setStoryDesign({...get().storyDesign,faceMask:{circleId:'one',stickers:[{id:'a',x:50,y:50,size:30}]}}));
+ await act(async()=>get().changeKind('post'));assert.equal(get().kind,'story');
+ await act(async()=>get().chooseFiles([file('video/mp4')]));assert.equal(get().file,null);
+ assert.equal(errors.filter(e=>e==='Remove face masks before changing media type').length,2);
+}));
+
+test('shared links open optional details, including when sharing the same URL again',async()=>fixture(async({get})=>{
+ assert.equal(get().detailsOpen,false);
+ await act(async()=>get().setDetailsOpen(true));
+ await act(async()=>get().setLink('https://example.org/manual'));
+ assert.equal(get().detailsOpen,true);
+ await act(async()=>get().setDetailsOpen(false));
+ await act(async()=>get().setSharedLink('https://example.org/shared'));
+ assert.equal(get().detailsOpen,true);
+ assert.equal(get().link,'https://example.org/shared');
+ await act(async()=>get().setDetailsOpen(false));
+ await act(async()=>get().setSharedLink('https://example.org/shared'));
+ assert.equal(get().detailsOpen,true);
+ await act(async()=>get().setLink(''));
+ assert.equal(get().detailsOpen,true);
+ await act(async()=>get().setSharedLink(''));
+ assert.equal(get().detailsOpen,false);
+}));
+
+test('post masks follow photo identity when reordered and disappear only with the removed photo',async()=>fixture(async({get,errors})=>{
+ const prev=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap'),doc=Object.getOwnPropertyDescriptor(globalThis,'document');
+ Object.defineProperty(globalThis,'createImageBitmap',{configurable:true,value:async()=>({width:64,height:64,close(){}})});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:cb=>cb(new Blob(['jpeg'],{type:'image/jpeg'}))})}});
+ try{
+  const a=file('image/png','a'),b=file('image/png','b');
+  await act(async()=>get().chooseFiles([a,b]));
+  const mask={circleId:'one',stickers:[{id:'a',x:50,y:50,size:30}]};
+  await act(async()=>get().setPostMask(a,mask));
+  await act(async()=>get().setGalleryFiles([b,a]));assert.equal(get().postMasks.get(a),mask);assert.equal(get().postMasks.has(b),false);
+  await act(async()=>get().changeKind('story'));assert.equal(get().kind,'post');assert.match(errors.at(-1),/Remove face masks/);
+  await act(async()=>get().chooseFiles([file('video/mp4')]));assert.equal(get().file,b);
+  await act(async()=>get().setGalleryFiles([b]));assert.equal(get().postMasks.size,0);
+ }finally{if(prev)Object.defineProperty(globalThis,'createImageBitmap',prev);else Reflect.deleteProperty(globalThis,'createImageBitmap');if(doc)Object.defineProperty(globalThis,'document',doc);else Reflect.deleteProperty(globalThis,'document')}
+}));

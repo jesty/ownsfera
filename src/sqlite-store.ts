@@ -11,6 +11,13 @@ export async function openStorage(root:string){
  db=new DatabaseSync(path);
  await chmod(path,0o600);
  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;
+ CREATE TABLE IF NOT EXISTS trusted_circles(id TEXT PRIMARY KEY,owner TEXT NOT NULL,name TEXT NOT NULL,created INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS trusted_circles_owner ON trusted_circles(owner);
+ CREATE TABLE IF NOT EXISTS trusted_circle_members(circle TEXT NOT NULL,member TEXT NOT NULL,PRIMARY KEY(circle,member),FOREIGN KEY(circle) REFERENCES trusted_circles(id) ON DELETE CASCADE);
+ CREATE INDEX IF NOT EXISTS trusted_circle_member ON trusted_circle_members(member,circle);
+ CREATE TABLE IF NOT EXISTS private_feed_versions(owner TEXT PRIMARY KEY,version TEXT NOT NULL,ready INTEGER NOT NULL CHECK(ready IN (0,1)));
+ CREATE TABLE IF NOT EXISTS private_request_nonces(actor TEXT NOT NULL,nonce TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(actor,nonce));
+ CREATE INDEX IF NOT EXISTS private_request_expiry ON private_request_nonces(expires);
  CREATE TABLE IF NOT EXISTS rss_article_images(url TEXT PRIMARY KEY,image TEXT,expires INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS rss_article_images_expiry ON rss_article_images(expires);
  CREATE TABLE IF NOT EXISTS reactions(post TEXT NOT NULL,actor TEXT NOT NULL,id TEXT NOT NULL,reaction TEXT NOT NULL,updated INTEGER NOT NULL,PRIMARY KEY(post,actor));
@@ -24,6 +31,13 @@ export async function openStorage(root:string){
  CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data)));
  CREATE TABLE IF NOT EXISTS publications(owner TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,created TEXT NOT NULL,kind TEXT NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,id),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE INDEX IF NOT EXISTS publication_order ON publications(owner,kind,created DESC,id);
+ CREATE INDEX IF NOT EXISTS story_expiry_order ON publications(created,owner) WHERE kind='story';
+ CREATE TABLE IF NOT EXISTS archived_stories(owner TEXT NOT NULL,id TEXT NOT NULL,created TEXT NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,id),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
+ CREATE INDEX IF NOT EXISTS archived_story_order ON archived_stories(owner,created DESC,id DESC);
+ CREATE TABLE IF NOT EXISTS archived_story_media(owner TEXT NOT NULL,id TEXT NOT NULL,url TEXT NOT NULL,PRIMARY KEY(owner,id,url),FOREIGN KEY(owner,id) REFERENCES archived_stories(owner,id) ON DELETE CASCADE);
+ CREATE INDEX IF NOT EXISTS archived_story_media_url ON archived_story_media(owner,url);
+ CREATE TABLE IF NOT EXISTS story_regeneration(owner TEXT PRIMARY KEY,FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
+ CREATE TABLE IF NOT EXISTS story_snapshot_deadlines(owner TEXT NOT NULL,kind TEXT NOT NULL,deadline INTEGER,PRIMARY KEY(owner,kind));
  CREATE TABLE IF NOT EXISTS sources(owner TEXT NOT NULL,slug TEXT NOT NULL,position INTEGER NOT NULL,data TEXT NOT NULL CHECK(json_valid(data)),PRIMARY KEY(owner,slug),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS read_status(owner TEXT NOT NULL,key TEXT NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(owner,key),FOREIGN KEY(owner) REFERENCES profiles(id) ON DELETE CASCADE);
  CREATE INDEX IF NOT EXISTS read_order ON read_status(owner,position);
