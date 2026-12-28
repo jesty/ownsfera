@@ -34,7 +34,7 @@ export async function handlePublicationDetail(req:IncomingMessage,res:ServerResp
   }
   if(method==='GET'&&/^publication\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(path)){
    const [,owner,pid]=path.split('/');const user=await load(owner);const publicItem=postItems(owner,user).find(p=>p.id===pid);const item=publicItem&&!publicItem.maskedStory?publicItem:(circlesEnabled()&&identity.provider!=='local'&&identity.provider!=='anonymous'?(await privateItems(owner,baseUrl(id))).find(p=>p.id===pid):undefined)||publicItem;if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
-   send(res,200,{item,profile:user.profile,owner,adHtml:item.restricted?'':publicAdMarkup(owner,pid)});return true
+   send(res,200,{item:{...item,title:user.posts.find(p=>p.id===pid)?.title||''},profile:user.profile,owner,adHtml:item.restricted?'':publicAdMarkup(owner,pid)});return true
   }
  return false;
 }

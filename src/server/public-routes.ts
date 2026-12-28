@@ -9,8 +9,11 @@ import {applyPublicPageTheme} from './public-page-theme.js';
 import {json} from './http.js';
 import {baseUrl} from '../modules/feed/public-urls.js';
 import {circlesEnabled} from '../modules/circles/routes.js';
-import {readPrivateFile,restrictedPost} from '../modules/circles/static-feeds.js';
+import {canReadPrivatePost,readPrivateFile,restrictedPost} from '../modules/circles/static-feeds.js';
 import {serveRemoteAsset} from '../modules/circles/remote-assets.js';
+import {publicPostComments,insertPublicComments} from '../modules/publications/public-files.js';
+import {privateMediaPattern} from '../modules/circles/media-access.js';
+import {escapeHtml} from '../modules/publications/render.js';
 import {privateFederation} from '../modules/circles/federation.js';
 
 const defaults={localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt};
@@ -33,11 +36,29 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
   if(await publicComments(req,res,url))return true;
   // Public social profiles and RSS/Atom/JSON feeds are independent of login.
   if(req.method==='GET'&&/^\/social\/u\/([a-f0-9]{40})(?:\/|$)/.test(url.pathname)){
-   const post=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})$/.exec(url.pathname);
+   const post=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})\/?$/.exec(url.pathname);
    const privatePost=post?restrictedPost('u_'+post[1],post[2],true):undefined;
    if(post&&privatePost){
     const viewer=!GUEST&&circlesEnabled()?session(req,res):null;
-    if(viewer&&viewer.provider!=='anonymous'){const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);const bytes=profileAllowed(viewer.id,profile,viewer.profileScope)?await readPrivateFile('u_'+post[1],'post-'+post[2],baseUrl(profile)):null;if(bytes){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'});res.end(bytes);return true}}
+    if(viewer&&viewer.provider!=='anonymous'){
+     const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);
+     const owner='u_'+post[1],pid=post[2],ownerUrl=baseUrl(owner);
+     if(profileAllowed(viewer.id,profile,viewer.profileScope)&&canReadPrivatePost(owner,pid,baseUrl(profile))){
+      const comments=privatePost.maskedVariant?await publicPostComments(owner,pid,true):'';
+      const bytes=await readPrivateFile(owner,'post-'+pid,baseUrl(profile));
+      if(bytes){
+       // The static federated HTML stays untouched; only bind this browser's authorized profile to its links.
+       let html=bytes.toString('utf8');
+       if(comments)html=insertPublicComments(html,comments);
+       html=html.replace(/\b(src|href)="([^"]+)"/g,(match,attribute,value)=>{
+        try{const u=new URL(value,ownerUrl);if(u.origin!==new URL(ownerUrl).origin)return match;
+         if(privateMediaPattern.test(u.pathname)||u.pathname==='/social/post/'+owner+'/'+pid){u.searchParams.set('profile',profile);return attribute+'="'+escapeHtml(u.href)+'"'}
+        }catch{}return match;
+       });
+       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'});res.end(Buffer.from(applyPublicPageTheme(html)));return true;
+      }
+     }
+    }
     // A masked story has a safe public fallback, unlike an entirely private publication.
     if(!privatePost.maskedVariant){json(res,404,{error:'Profile not found'});return true}
    }
@@ -45,9 +66,10 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
    if(!asset){json(res,404,{error:'Profile not found'});return true;}
    const content=asset.type==='text/html'?Buffer.from(applyPublicPageTheme(asset.content.toString('utf8'))):asset.content;
    const cache=DEMO?'no-store':post?'public, max-age=0, must-revalidate':asset.deadline===undefined?'public, max-age=60, must-revalidate':'public, max-age='+Math.max(0,Math.min(60,Math.floor((asset.deadline-Date.now())/1000)))+', must-revalidate';
+   const vary=privatePost?{'Vary':'Cookie'}:{};
    const etag='"'+createHash('sha256').update(content).digest('hex')+'"';
-   if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag,'Cache-Control':cache});res.end();return true;}
-   res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8','Cache-Control':cache,ETag:etag,'X-Content-Type-Options':'nosniff'});
+   if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag,'Cache-Control':cache,...vary});res.end();return true;}
+   res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8','Cache-Control':cache,ETag:etag,'X-Content-Type-Options':'nosniff',...vary});
    if(['application/rss+xml','application/atom+xml','application/feed+json'].includes(asset.type)){const target=/^\/social\/u\/([a-f0-9]{40})/.exec(url.pathname);if(target)res.once('finish',()=>recordFeedRead('u_'+target[1]))}
    res.end(content);return true;
   }

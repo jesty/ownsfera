@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -17,7 +17,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
  await openStorage(root);
  try{
   const {createCircle,changeCircle,deleteCircle,validateVisibility}=await import('./modules/circles/repository.js');
-  const {generatePrivateFiles,privateItems,readPrivateFile}=await import('./modules/circles/static-feeds.js');
+  const {generatePrivateFiles,privateItems,readPrivateFile,recoverPrivateSnapshot}=await import('./modules/circles/static-feeds.js');
   const {postItems,generatePublicFiles}=await import('./modules/publications/render.js');
   const {blank}=await import('./modules/profiles/repository.js');
   const {baseUrl}=await import('./modules/feed/public-urls.js');
@@ -55,16 +55,32 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   await generatePrivateFiles(owner,user);
   assert.equal((await privateItems(owner,local)).length,1);
   const restrictedHtml=(await readPrivateFile(owner,'post-'+secret.id,local))!.toString();
-  assert.match(restrictedHtml,/SECRET CIRCLE/);assert.match(restrictedHtml,/data-icon="circles"/);assert.doesNotMatch(restrictedHtml,/🔒|&#128274;/);
+  assert.match(restrictedHtml,/SECRET CIRCLE/);assert.match(restrictedHtml,/data-icon="circles"/);assert.match(restrictedHtml,/sw-card sw-post-detail/);assert.match(restrictedHtml,/Comments disabled/);assert.doesNotMatch(restrictedHtml,/Open in ownsfera to comment/);assert.doesNotMatch(restrictedHtml,/🔒|&#128274;/);
   const ownerItems=await privateItems(owner,baseUrl(owner));assert.equal(ownerItems.find(i=>i.id===secret.id)?.restrictedAudience,'circles');assert.equal(ownerItems.find(i=>i.title==='OWNER ONLY')?.restrictedAudience,'private');
   assert.match((await readPrivateFile(owner,'post-'+ownerItems.find(i=>i.title==='OWNER ONLY')!.id,baseUrl(owner)))!.toString(),/data-icon="private"/);
   assert.equal(await readPrivateFile(owner,'post-'+secret.id,outsider),null);
+  const beforeUpgrade=JSON.parse((await readPrivateFile(owner,'personal',baseUrl(owner)))!.toString());
+  const oldPrivate=join(root,'social','private',owner,beforeUpgrade.revision,'personal.json');
+  delete beforeUpgrade.permalinkVersion;await writeFile(oldPrivate,JSON.stringify(beforeUpgrade));
+  assert.equal(JSON.parse((await readPrivateFile(owner,'personal',baseUrl(owner)))!.toString()).permalinkVersion,undefined,'read never repairs');
+  await recoverPrivateSnapshot(owner,user);
+  const repaired=JSON.parse((await readPrivateFile(owner,'personal',baseUrl(owner)))!.toString());
+  assert.equal(repaired.permalinkVersion,1);assert.notEqual(repaired.revision,beforeUpgrade.revision);
+
   const {publicFile,repairPublicFiles}=await import('./modules/publications/public-files.js');
   assert.equal(await publicFile('/social/u/'+owner.slice(2)+'/post/'+secret.id),null);
   await rm(join(publicDir,'rss.xml'));
   assert.equal(await publicFile('/social/u/'+owner.slice(2)+'/rss.xml'),null,'read does not repair');
   await repairPublicFiles(owner,user);
   assert.ok(await publicFile('/social/u/'+owner.slice(2)+'/rss.xml'));
+  const indexPath=join(publicDir,'index.html'),postPath=join(publicDir,'post',user.posts[0].id+'.html');
+  await writeFile(indexPath,(await readFile(indexPath,'utf8')).replace('public-profile-stories-v8','public-profile-stories-v7'));
+  await writeFile(postPath,'<html><head></head><body><main>Old permalink</main></body></html>');
+  const oldPage=await publicFile('/social/u/'+owner.slice(2)+'/post/'+user.posts[0].id);
+  assert.match(oldPage!.content.toString(),/Old permalink/);
+  await repairPublicFiles(owner,user);
+  assert.match(await readFile(postPath,'utf8'),/sw-card sw-post-detail/);
+
   assert.equal((await privateItems(owner,remote)).length,1);
   assert.equal((await privateItems(owner,baseUrl(owner))).length,2);
   assert.equal(await readPrivateFile(owner,a,outsider),null);
@@ -320,17 +336,19 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   const maskedHtml=await readPrivateFile(editor,'post-'+maskedPost.id,readerActor);assert.ok(maskedHtml?.toString().includes(variant.image));
   assert.equal(await readPrivateFile(editor,'post-'+maskedPost.id,outsider),null);
   const maskedPage=new URL('post/'+maskedPost.id,baseUrl(editor));
+  const {changeComments}=await import('./comment-federation.js');
+  await changeComments(maskedPage.href,baseUrl(editor),'add','Public masked-story comment','',null);
   const maskDeps={...deps,publicFile};
   const publicView=request('GET');await handlePublicRoutes(publicView.req,publicView.res,maskedPage,false,false,maskDeps);
-  assert.equal(publicView.status(),200);assert.ok(publicView.body()?.includes(maskedPost.image!));assert.ok(!publicView.body()?.includes(variant.image));
+  assert.equal(publicView.status(),200);assert.ok(publicView.body()?.includes(maskedPost.image!));assert.ok(!publicView.body()?.includes(variant.image));assert.match(publicView.body()!,/Public masked-story comment/);assert.equal(publicView.headers()['Vary'],'Cookie');
   const authorizedView=request('GET');await handlePublicRoutes(authorizedView.req,authorizedView.res,maskedPage,false,false,{...maskDeps,session:()=>({...editorIdentity,id:reader}),profileAllowed:()=>true});
-  assert.equal(authorizedView.status(),200);assert.equal(authorizedView.headers()['Cache-Control'],'private, no-store');assert.ok(authorizedView.body()?.includes(variant.image));
+  assert.equal(authorizedView.status(),200);assert.equal(authorizedView.headers()['Cache-Control'],'private, no-store');assert.ok(authorizedView.body()?.includes(variant.image));assert.match(authorizedView.body()!,/Public masked-story comment/);assert.match(authorizedView.body()!,/Comments are public/);assert.match(authorizedView.body()!,/public-page-theme-v1/);assert.match(authorizedView.body()!,/data-icon="circles"/);assert.doesNotMatch(authorizedView.body()!,/<h1>/);assert.ok(authorizedView.body()?.includes('?profile='+reader));
 
   const {handlePublicationDetail}=await import('./modules/publications/routes.js');
   for(const [member,expected] of [[reader,variant.image],['u_'+'d'.repeat(40),maskedPost.image!]]){
    const f=request('GET');const route='publication/'+editor+'/'+maskedPost.id;
    await handlePublicationDetail(f.req,f.res,new URL('https://owner.example/api/social/'+route),route,'GET',{...editorIdentity,id:member},realMutate);
-   assert.equal(f.status(),200);assert.ok(JSON.parse(f.body()!).item.image.startsWith(expected));
+   assert.equal(f.status(),200);assert.ok(JSON.parse(f.body()!).item.image.startsWith(expected));assert.equal(JSON.parse(f.body()!).item.title,'');
   }
   await assert.rejects(edit({kind:'private'},editorIdentity,'posts/'+maskedPost.id+'/visibility'),/Masked stories must remain public/);
   // A federated member gets the same static entry through signed requests, and loses it immediately on revocation.

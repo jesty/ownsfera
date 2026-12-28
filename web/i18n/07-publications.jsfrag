@@ -14,3 +14,5 @@ rows.push(["Unable to load stories","Impossibile caricare le storie","Impossible
 rows.push(["Make sure the face is fully covered.","Assicurati che il viso sia completamente coperto.","Assurez-vous que le visage est entièrement couvert.","Asegúrate de cubrir todo el rostro.","Certifica-te de que o rosto está totalmente coberto."]);
 
 rows.push(["More...","Altro...","Plus...","Más...","Mais..."],["Less...","Meno...","Moins...","Menos...","Menos..."]);
+
+rows.push(["Comments are public.","I commenti sono pubblici.","Les commentaires sont publics.","Los comentarios son públicos.","Os comentários são públicos."],["Open in ownsfera","Apri in ownsfera","Ouvrir dans ownsfera","Abrir en ownsfera","Abrir no ownsfera"],["Open in ownsfera to comment","Apri in ownsfera per commentare","Ouvrir dans ownsfera pour commenter","Abrir en ownsfera para comentar","Abrir no ownsfera para comentar"]);

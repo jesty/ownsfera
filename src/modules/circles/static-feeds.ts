@@ -1,4 +1,3 @@
-import {flatIconMarkup,restrictedIcon} from '../../shared/flat-icons.js';
 import {storyExpired,storyExpiresAt} from '../../shared/publication-placement.js';
 import {setStoryDeadline,snapshotFresh,snapshotTracked} from '../publications/story-archive.js';
 import {randomUUID,createHash} from 'node:crypto';
@@ -9,7 +8,7 @@ import {database,storageReady} from '../../sqlite-store.js';
 import {atomicText} from '../../infrastructure/atomic-text.js';
 import {baseUrl} from '../feed/public-urls.js';
 import {displayPrivateMedia} from './media-access.js';
-import {escapeHtml} from '../publications/render.js';
+import {renderPublicationPage} from '../publications/render.js';
 import {ageAllowed} from '../../age-rating.js';
 import {profileAge,urlBlocked} from '../../family-store.js';
 import type {Item,Post,SocialUser} from '../feed/types.js';
@@ -49,8 +48,8 @@ export async function generatePrivateFiles(owner:string,user:SocialUser){
   await atomicText(join(dir,group.id+'.json'),JSON.stringify({version:1,revision:version,owner:baseUrl(owner),items:entries}));
   for(const member of group.members){const ids=members.get(member)||[];ids.push(group.id);members.set(member,ids)}
  }
- await atomicText(join(dir,'personal.json'),JSON.stringify({version:1,iconVersion:1,revision:version,owner:baseUrl(owner),items:own}));
- for(const post of posts){if(!uuidPattern.test(post.id))continue;const i=item(owner,user.profile.nick,post),icon=restrictedIcon(i.restrictedAudience);await atomicText(join(dir,'post-'+post.id+'.html'),'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex,nofollow,noarchive"><title>'+escapeHtml(i.title)+'</title></head><body><main><p>'+escapeHtml(user.profile.nick)+' <span role="img" aria-label="'+icon.label+'" title="'+icon.label+'">'+flatIconMarkup(icon.name,16)+'</span></p><h1>'+escapeHtml(i.title)+'</h1>'+(i.maskedStory&&i.image?'<img style="max-width:100%;height:auto" src="'+escapeHtml(i.image)+'" alt=""/>':'')+'<p style="white-space:pre-wrap">'+escapeHtml(i.description)+'</p><p><a href="/social/post/'+owner+'/'+post.id+'">Open in ownsfera</a></p></main></body></html>');}
+ await atomicText(join(dir,'personal.json'),JSON.stringify({version:1,iconVersion:1,permalinkVersion:1,revision:version,owner:baseUrl(owner),items:own}));
+ for(const post of posts){if(!uuidPattern.test(post.id))continue;await atomicText(join(dir,'post-'+post.id+'.html'),renderPublicationPage(owner,user.profile,item(owner,user.profile.nick,post),post.title||''));}
  for(const [member,ids] of members)await atomicText(join(dir,manifestName(member)),JSON.stringify({version:1,revision:version,owner:baseUrl(owner),recipient:member,feeds:ids}));
  setStoryDeadline(owner,'private',own);
  database().prepare('UPDATE private_feed_versions SET ready=1 WHERE owner=? AND version=?').run(owner,version);
@@ -93,6 +92,6 @@ export async function privateItems(owner:string,viewer:string):Promise<Item[]>{
 
 export async function recoverPrivateSnapshot(owner:string,user:SocialUser){
  const rev=revision(owner);
- if(rev){const personal=await readFile(join(folder(owner,String(rev.version)),'personal.json'),'utf8').then(s=>JSON.parse(s)).catch(()=>null);if(!snapshotTracked(owner,'private')||!snapshotFresh(owner,'private')||!rev.ready||personal?.revision!==rev.version||personal?.iconVersion!==1)await generatePrivateFiles(owner,user)}
+ if(rev){const personal=await readFile(join(folder(owner,String(rev.version)),'personal.json'),'utf8').then(s=>JSON.parse(s)).catch(()=>null);if(!snapshotTracked(owner,'private')||!snapshotFresh(owner,'private')||!rev.ready||personal?.revision!==rev.version||personal?.iconVersion!==1||personal?.permalinkVersion!==1)await generatePrivateFiles(owner,user)}
  else if(circles(owner).length||user.posts.some(restrictedVersion))await generatePrivateFiles(owner,user);
 }

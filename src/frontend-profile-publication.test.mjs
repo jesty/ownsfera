@@ -77,3 +77,19 @@ test('publication detail renders media, disclosures, affiliate links and API err
  await act(async()=>r.update(h(PublicationDetail,{...props,page:'/social/post/a/3'})));
  assert.match(markup(r),/Unavailable/);assert.ok(counts.length);
 }));
+
+test('untitled detail omits the fallback heading and shows comments beneath masked stories without exposing a private comment channel',async()=>fixture(async({mount,respond,calls})=>{
+ let data={item:item('1',{title:'',description:'',restricted:true,restrictedAudience:'circles',maskedStory:true,image:'https://example.com/hidden.webp'}),profile:{nick:'Author'},owner:'a',adHtml:''};
+ respond(url=>url.includes('comments')?{comments:[{id:'one',text:'Public comment',createdAt:'2026-01-01T00:00:00Z',author:{name:'Reader'}}],total:1}:data);
+ const props={page:'/social/post/a/1',profile:'https://instance.example/',onCount:()=>{},renderBookmark:()=>null};
+ const r=await mount(h(PublicationDetail,props));
+ assert.equal(r.root.findAllByType('h1').length,0);
+ assert.match(markup(r),/Public comment/);assert.match(markup(r),/Comments are public/);
+ assert.equal(r.root.findAllByType('textarea').length,1);
+ const count=calls.filter(c=>c.url.includes('comments')).length;
+ data={...data,item:item('2',{title:'Explicit title',restricted:true,restrictedAudience:'circles'})};
+ await act(async()=>r.update(h(PublicationDetail,{...props,page:'/social/post/a/2'})));
+ assert.match(markup(r),/Explicit title/);assert.match(markup(r),/Comments disabled/);assert.doesNotMatch(markup(r),/Public comment/);
+ assert.equal(r.root.findAllByType('textarea').length,0);
+ assert.equal(calls.filter(c=>c.url.includes('comments')).length,count);
+}));
