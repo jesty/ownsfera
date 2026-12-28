@@ -15,3 +15,25 @@ export function batchMessage(events:PushEvent[]){
  if(events.length===1){const e=events[0];return {body:e.kind==='comment'?(count===1?'New comment on your publication':count+' new comments'):e.kind==='reaction'?(count===1?'New reaction to your publication':count+' new reactions'):e.name.slice(0,100)+' · '+quantity(count,e.kind==='watch'?'new result':'new update',e.kind==='watch'?'new results':'new updates'),path:comments||reactions?'/social/notifications':'/social'}}
  return {body:count+' new updates · '+[feeds?quantity(feeds,'feed update','feed updates'):'',watches?quantity(watches,'search result','search results'):'',comments?quantity(comments,'comment','comments'):'',reactions?quantity(reactions,'reaction','reactions'):''].filter(Boolean).join(', '),path:feeds||watches?'/social':'/social/notifications'};
 }
+
+
+export type PushGroup='feed'|'comments'|'reactions'|'messages';
+export function pushGroup(event:PushEvent):Exclude<PushGroup,'messages'>{
+ return event.kind==='comment'?'comments':event.kind==='reaction'?'reactions':'feed';
+}
+export function splitPushEvents(events:PushEvent[]){
+ const groups=new Map<Exclude<PushGroup,'messages'>,PushEvent[]>();
+ for(const event of events){const group=pushGroup(event),items=groups.get(group)||[];items.push(event);groups.set(group,items)}
+ return groups;
+}
+export function pushSummary(group:PushGroup,count:number){
+ const words={feed:['unread update','unread updates'],comments:['unread comment','unread comments'],reactions:['unread reaction','unread reactions'],messages:['unread private message','unread private messages']}[group];
+ return {body:quantity(count,words[0],words[1]),path:group==='feed'?'/social':group==='messages'?'/social/messages':'/social/notifications'};
+}
+
+export function feedPushUnread(feeds:{key:string;unread?:number;error?:string}[],events:PushEvent[],enabled:Record<string,string[]>){
+ const counts=new Map(feeds.filter(f=>!f.error&&f.unread!==undefined&&Object.hasOwn(enabled,f.key)).map(f=>[f.key,f.unread!]));
+ // Cache errors/legacy sources have no reliable read state. Keep the pending count for those only.
+ const unavailable=new Set(feeds.filter(f=>f.error||f.unread===undefined).map(f=>f.key));
+ return [...counts.values()].reduce((n,count)=>n+count,0)+events.filter(e=>!counts.has(e.key)&&(e.kind==='watch'||unavailable.has(e.key))).reduce((n,e)=>n+e.count,0);
+}

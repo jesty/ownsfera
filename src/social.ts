@@ -74,7 +74,15 @@ export async function handleSocial(req:IncomingMessage,res:ServerResponse,url:UR
 export async function managedSources(id:string){return (await load(id)).sources.map(s=>({id:s.slug,name:s.name,url:s.url,kind:'feed' as const}))}
 export async function removeManagedSource(id:string,slug:string){await mutate(id,{id,name:'Family member',provider:'passkey'},user=>{user.sources=user.sources.filter(s=>s.slug!==slug)},false)}
 
-export async function pushSourceFeeds(owner:string,enabled:Set<string>){const user=await load(owner);const sources=user.sources.filter(s=>enabled.has('source:'+s.slug));const feeds=await feedsFor({...user,sources},owner);return feeds.map(f=>({key:'source:'+f.slug,name:f.name,error:f.error,ids:f.items.filter(i=>ageAllowed(profileAge(owner),i)&&!urlBlocked(owner,i.link,i.externalUrl,i.image,...(i.images||[]))).map(i=>i.id)}))}
+export async function pushSourceFeeds(owner:string,enabled:Set<string>){
+ const user=await load(owner),read=new Set(user.read),age=profileAge(owner);
+ const sources=user.sources.filter(s=>enabled.has('source:'+s.slug));
+ const feeds=await feedsFor({...user,sources},owner);
+ return feeds.map(f=>{
+  const ids=[...new Set(f.items.filter(i=>ageAllowed(age,i)&&!urlBlocked(owner,i.link,i.externalUrl,i.image,...(i.images||[]))).map(i=>i.id))];
+  return {key:'source:'+f.slug,name:f.name,error:f.error,ids,unread:ids.filter(id=>!read.has(f.slug+':'+id)).length};
+ });
+}
 export async function pushSourceKeys(owner:string){return (await load(owner)).sources.map(s=>'source:'+s.slug)}
 
 export async function seedDemoSocial(identity:Identity){if(hasSocial(identity.id))return;const user=blank(identity);user.sources=DEMO_FEEDS.map(f=>({...f,customName:true,bio:'',handle:'',type:'rss'}));await save(identity.id,user,false)}

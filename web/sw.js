@@ -2,9 +2,27 @@
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 
+let notificationQueue=Promise.resolve();
 self.addEventListener('push',event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
- event.waitUntil(self.registration.showNotification('ownsfera',{body:typeof data.body==='string'?data.body:'New activity',icon:'/icon-192.png',badge:'/icon-192.png',data:{path:typeof data.path==='string'?data.path:'/social'}}));
+ notificationQueue=notificationQueue.catch(()=>{}).then(async()=>{
+  const options={body:typeof data.body==='string'?data.body:'New activity',icon:'/icon-192.png',badge:'/icon-192.png',data:{path:typeof data.path==='string'?data.path:'/social'}};
+  if(typeof data.tag==='string'&&/^ownsfera:[a-f0-9]{64}:(feed|comments|reactions|messages)$/.test(data.tag)){
+   options.tag=data.tag;options.renotify=false;
+   options.data.updatedAt=Number.isFinite(data.updatedAt)?data.updatedAt:0;
+   // An older delivery must not overwrite a newer count still on this device.
+   if(typeof self.registration.getNotifications==='function'){
+    try{
+     const [current]=await self.registration.getNotifications({tag:data.tag});
+     if(current&&current.data?.updatedAt>options.data.updatedAt){
+      options.body=current.body;options.data=current.data;
+     }
+    }catch{} // Older browsers can still replace notifications by tag.
+   }
+  }
+  await self.registration.showNotification('ownsfera',options);
+ });
+ event.waitUntil(notificationQueue);
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
