@@ -23,7 +23,7 @@ export function PublicationVisibilityControl({post,circles,reload,onOpen,disable
   finally{setBusy(false)}
  }
  return <span className="sw-visibility-control" onClick={e=>e.stopPropagation()}>
-  <button type="button" className="sw-share-button" data-visibility={current.kind} aria-label={t('Change visibility')+' · '+label} title={post.maskedVariant?t('Masked stories must remain public'):t('Change visibility')+' · '+label} disabled={disabled||busy||!!post.maskedVariant} onClick={()=>{setDraft(current.kind==='circles'?{kind:'circles',circleIds:current.circleIds.filter(v=>circles.some(c=>c.id===v))}:current);setError('');dialog.current?.showModal();onOpen?.(true)}}><FlatIcon name={current.kind}/></button>
+  <button type="button" className="sw-share-button" data-visibility={current.kind} aria-label={t('Change visibility')+' · '+label} title={(post.maskedVariant||post.maskedImages?.length)?t(post.type==='story'?'Masked stories must remain public':'Masked publications must remain public'):t('Change visibility')+' · '+label} disabled={disabled||busy||!!post.maskedVariant||!!post.maskedImages?.length} onClick={()=>{setDraft(current.kind==='circles'?{kind:'circles',circleIds:current.circleIds.filter(v=>circles.some(c=>c.id===v))}:current);setError('');dialog.current?.showModal();onOpen?.(true)}}><FlatIcon name={current.kind}/></button>
   <dialog ref={dialog} className="sw-sensitive-dialog sw-visibility-dialog" aria-labelledby={id} onClose={()=>onOpen?.(false)} onCancel={e=>{if(busy)e.preventDefault()}}>
    <h2 id={id}>{t('Change visibility')}</h2>
    <fieldset disabled={busy}>

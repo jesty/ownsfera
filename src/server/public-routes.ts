@@ -14,6 +14,7 @@ import {serveRemoteAsset} from '../modules/circles/remote-assets.js';
 import {publicPostComments,insertPublicComments} from '../modules/publications/public-files.js';
 import {privateMediaPattern} from '../modules/circles/media-access.js';
 import {escapeHtml} from '../modules/publications/render.js';
+import {hasMaskedMedia} from '../modules/publications/masked-variants.js';
 import {load} from '../modules/profiles/repository.js';
 import {followActionMarker,profileFollowControl} from './profile-follow-control.js';
 import {privateFederation} from '../modules/circles/federation.js';
@@ -46,7 +47,7 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
      const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);
      const owner='u_'+post[1],pid=post[2],ownerUrl=baseUrl(owner);
      if(profileAllowed(viewer.id,profile,viewer.profileScope)&&canReadPrivatePost(owner,pid,baseUrl(profile))){
-      const comments=privatePost.maskedVariant?await publicPostComments(owner,pid,true):'';
+      const comments=hasMaskedMedia(privatePost)?await publicPostComments(owner,pid,true):'';
       const bytes=await readPrivateFile(owner,'post-'+pid,baseUrl(profile));
       if(bytes){
        // The static federated HTML stays untouched; only bind this browser's authorized profile to its links.
@@ -62,7 +63,7 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
      }
     }
     // A masked story has a safe public fallback, unlike an entirely private publication.
-    if(!privatePost.maskedVariant){json(res,404,{error:'Profile not found'});return true}
+    if(!hasMaskedMedia(privatePost)){json(res,404,{error:'Profile not found'});return true}
    }
    const asset=await publicFile(url.pathname);
    if(!asset){json(res,404,{error:'Profile not found'});return true;}

@@ -1,9 +1,9 @@
 import {displayPrivateMedia} from '../circles/media-access.js';
-import {remoteAuthor,readRemotePrivate} from '../circles/remote-sync.js';
+import {remoteAuthor,readRemotePrivate,remoteDisplayItem} from '../circles/remote-sync.js';
 import {publicBase} from './public-urls.js';
 import {privateItems} from '../circles/static-feeds.js';
 import {circlesEnabled} from '../circles/routes.js';
-import {circles,canReadPost,isPublic,restrictedVersion} from '../circles/repository.js';
+import {circles,canReadPost,isPublic,restrictedVersion,viewerCircles} from '../circles/repository.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Identity} from '../../auth.js';
 import {send,body} from '../../server/social-http.js';
@@ -26,6 +26,7 @@ import {commentPolicy} from '../../shared/comment-policy.js';
 import {normalizeAlgorithm} from '../../shared/feed-algorithm.js';
 import {clean} from './parser.js';
 import type {Feed,Item} from './types.js';
+const samePublicationMedia=(a:Pick<Item,'image'|'images'>,b:Pick<Item,'image'|'images'>)=>a.image===b.image&&JSON.stringify(a.images||[])===JSON.stringify(b.images||[]);
 export async function handleTimeline(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate,auctions:AuctionFeed[],canManageAds:boolean):Promise<boolean>{
  const id=identity.id;
   const privateAllowed=circlesEnabled()&&identity.provider!=='local'&&identity.provider!=='anonymous';
@@ -36,7 +37,7 @@ export async function handleTimeline(req:IncomingMessage,res:ServerResponse,url:
    const result=cursor&&timelinePage<Item>(id,scope,cursor.token,cursor.offset);
    if(result&&result.items.some(({item})=>item.restricted)){
     if(!privateAllowed){send(res,409,{error:'Timeline expired',reset:true});return true}
-    for(const {item} of result.items){if(!item.restricted)continue;const target=new URL(item.link);if(target.origin!==publicBase().origin){const author=remoteAuthor({type:'rss',url:target.href.replace(/post\/[a-f0-9-]{36}$/,'')});if(!author||!(await readRemotePrivate(id,author)).some(i=>i.link===item.link)){send(res,409,{error:'Timeline expired',reset:true});return true}continue}const match=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})$/.exec(new URL(item.link).pathname);const owner=match?'u_'+match[1]:'';const saved=owner&&(await load(owner)).posts.find(p=>p.id===item.id);const current=saved?restrictedVersion(saved):undefined;if(!circlesEnabled()||!current||!canReadPost(owner,current,baseUrl(id))){send(res,409,{error:'Timeline expired',reset:true});return true}}
+    for(const {item} of result.items){if(!item.restricted)continue;const target=new URL(item.link);if(target.origin!==publicBase().origin){const author=remoteAuthor({type:'rss',url:target.href.replace(/post\/[a-f0-9-]{36}$/,'')});if(!author||!(await readRemotePrivate(id,author)).some(i=>i.link===item.link&&(!item.maskedMedia||samePublicationMedia(remoteDisplayItem(id,author,i),item)))){send(res,409,{error:'Timeline expired',reset:true});return true}continue}const match=/^\/social\/u\/([a-f0-9]{40})\/post\/([a-f0-9-]{36})$/.exec(new URL(item.link).pathname);const owner=match?'u_'+match[1]:'';const saved=owner&&(await load(owner)).posts.find(p=>p.id===item.id);const current=saved?restrictedVersion(saved,id===owner?undefined:viewerCircles(owner,baseUrl(id))):undefined;if(!circlesEnabled()||!current||!canReadPost(owner,current,baseUrl(id))||item.maskedMedia&&!samePublicationMedia(displayPrivateMedia(current,id),item)){send(res,409,{error:'Timeline expired',reset:true});return true}}
    }
    if(!result){send(res,409,{error:'Timeline expired',reset:true});return true}send(res,200,result);return true;
   }

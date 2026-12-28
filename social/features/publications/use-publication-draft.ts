@@ -1,7 +1,7 @@
 import {publicVisibility,type Visibility} from '../../../src/shared/circles';
 import {useCallback,useEffect,useState,type RefObject} from 'react';
 import type {AgeRating} from '../../model/types';
-import {defaultStoryDesign,MAX_POST_IMAGES,type StoryDesign} from '../../../src/shared/publication-design';
+import {defaultStoryDesign,MAX_POST_IMAGES,type FaceMask,type StoryDesign} from '../../../src/shared/publication-design';
 import {prepareVideo,type PreparedVideo} from '../media/prepare-video';
 import {preparePhoto} from '../media/prepare-photo';
 import {t} from '../../shared/i18n';
@@ -16,21 +16,23 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
  const setSharedLink=useCallback((value:string)=>{setLink(value);setDetailsOpen(!!value.trim())},[]);
  const [file,setPrimaryFile]=useState<File|null>(null);
  const [extraPhotos,setExtraPhotos]=useState<File[]>([]);
+ const [postMasks,setPostMasks]=useState<Map<File,FaceMask>>(new Map());
+ const setPostMask=(photo:File,mask:FaceMask|undefined)=>setPostMasks(old=>{const next=new Map(old);if(mask)next.set(photo,mask);else next.delete(photo);return next});
  const [storyDesign,setStoryDesign]=useState<StoryDesign>(defaultStoryDesign);
  const [adv,setAdv]=useState(false);
  const [aiGenerated,setAiGenerated]=useState(false);
  const [ageRating,setAgeRating]=useState<AgeRating|undefined>(undefined);
  const [adProviderId,setAdProviderId]=useState('');
- const setFile=(value:File|null)=>{setPrimaryFile(value);setExtraPhotos([]);setStoryDesign(defaultStoryDesign())};
+ const setFile=(value:File|null)=>{setPrimaryFile(value);setExtraPhotos([]);setStoryDesign(defaultStoryDesign());setPostMasks(new Map())};
  const galleryFiles=file?.type.startsWith('image/')?[file,...extraPhotos]:[];
- const setGalleryFiles=(files:File[])=>{setPrimaryFile(files[0]||null);setExtraPhotos(files.slice(1));};
+ const setGalleryFiles=(files:File[])=>{setPrimaryFile(files[0]||null);setExtraPhotos(files.slice(1));setPostMasks(old=>new Map([...old].filter(([photo])=>files.includes(photo))));};
  const chooseFiles=(files:File[])=>{
   if(!files.length)return;
   if(kind==='story'){if(storyDesign.faceMask&&!files[0].type.startsWith('image/')){setError(t('Remove face masks before changing media type'));return}if(!/^(image|video)\//.test(files[0].type)){setError(t('A story supports one image or video'));return}setPrimaryFile(files[0]);setExtraPhotos([]);setStoryDesign(old=>({...old,imageTransform:undefined}));return}
   if(files.every(f=>f.type.startsWith('image/'))&&(!file||file.type.startsWith('image/'))){const all=[...galleryFiles,...files];if(all.length>MAX_POST_IMAGES)setError(t('Up to 10 photos per post'));setGalleryFiles(all.slice(0,MAX_POST_IMAGES));}
-  else {if(files.length>1){setError(t('Choose photos or one attachment'));return}setPrimaryFile(files[0]);setExtraPhotos([])}
+  else {if(postMasks.size){setError(t('Remove face masks before changing media type'));return}if(files.length>1){setError(t('Choose photos or one attachment'));return}setPrimaryFile(files[0]);setExtraPhotos([])}
  };
- const changeKind=(next:'post'|'story')=>{if(next==='post'&&storyDesign.faceMask){setError(t('Remove face masks before changing media type'));return}if(next==='story'&&(extraPhotos.length>0||(file&&!/^(image|video)\//.test(file.type)))){setError(t('A story supports one image or video'));return}setKind(next);};
+ const changeKind=(next:'post'|'story')=>{if((next==='post'&&storyDesign.faceMask)||(next==='story'&&postMasks.size)){setError(t('Remove face masks before changing media type'));return}if(next==='story'&&(extraPhotos.length>0||(file&&!/^(image|video)\//.test(file.type)))){setError(t('A story supports one image or video'));return}setKind(next);};
  const [preparedVideo,setPreparedVideo]=useState<PreparedVideo|null>(null);
  const [preparedFile,setPreparedFile]=useState<File|null>(null);
  const [mediaPreview,setMediaPreview]=useState<string|null>(null);
@@ -88,5 +90,5 @@ export function usePublicationDraft(page:string,messageInput:RefObject<HTMLTextA
   })();
   return ()=>{cancelled=true;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
  },[file,kind,restricted]);
- return {visibility,setVisibility,kind,setKind,title,setTitle,content,setContent,link,setLink,setSharedLink,detailsOpen,setDetailsOpen,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
+ return {postMasks,setPostMask,visibility,setVisibility,kind,setKind,title,setTitle,content,setContent,link,setLink,setSharedLink,detailsOpen,setDetailsOpen,file,setFile,extraPhotos,galleryFiles,setGalleryFiles,chooseFiles,changeKind,storyDesign,setStoryDesign,adv,setAdv,aiGenerated,setAiGenerated,ageRating,setAgeRating,adProviderId,setAdProviderId,preparedFile,preparedVideo,mediaPreview,previewBusy,setPrimaryFile,setPreparedFile,setMediaPreview};
 }

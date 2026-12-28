@@ -1,8 +1,10 @@
+import {storyExpired} from '../../shared/publication-placement.js';
 import {database,storageReady} from '../../sqlite-store.js';
 import {baseUrl,publicBase} from '../feed/public-urls.js';
-import {canReadPost,restrictedVersion} from './repository.js';
+import {canReadCircle,canReadPost,restrictedVersion} from './repository.js';
 import {ageAllowed} from '../../age-rating.js';
 import {profileAge,urlBlocked} from '../../family-store.js';
+import {maskedImages} from '../publications/masked-variants.js';
 import type {Post} from '../feed/types.js';
 
 export const privateMediaPattern=/^\/social\/private-media\/([a-f0-9]{40})\/([a-f0-9]{64})\.(webp|mp4|webm|pdf|txt|zip|docx|xlsx)$/;
@@ -14,7 +16,15 @@ export function privateMediaReferenced(path:string,viewer?:string){
  const owner='u_'+match[1],url=new URL(path,publicBase()).href;
  const actor=viewer&&new URL(viewer).origin===publicBase().origin?'u_'+new URL(viewer).pathname.split('/')[3]:undefined;
  for(const row of database().prepare('SELECT data FROM publications WHERE owner=?').iterate(owner)){
-  const post=restrictedVersion(JSON.parse(String(row.data)) as Post);
+  const saved=JSON.parse(String(row.data)) as Post;
+  if(storyExpired(saved))continue;
+  const variants=maskedImages(saved);
+  if(variants.length){
+   // A grant for photo A must never authorize the unmasked bytes of photo B.
+   if(variants.some(v=>v.image===url&&(!viewer||canReadCircle(owner,v.circleId,viewer)))&&(!actor||ageAllowed(profileAge(actor),saved)&&!urlBlocked(actor,url,saved.link)))return true;
+   continue;
+  }
+  const post=restrictedVersion(saved);
   if(!post||!(post.image===url||post.images?.includes(url)))continue;
   if(!viewer||canReadPost(owner,post,viewer)&&(!actor||ageAllowed(profileAge(actor),post)&&!urlBlocked(actor,url,post.link)))return true;
  }

@@ -274,3 +274,18 @@ test('composer media controls precede the message and More keeps the three selec
   assert.equal(r.root.findByType('textarea').props.value,'Draft');
  }
 }));
+
+test('photo face mask controls share the circle across stickers and allow resize and removal',async()=>fixture(async({mount})=>{
+ const {PhotoMaskEditor}=await import('../social/features/publications/photo-mask-editor.tsx');
+ let mask;
+ function Probe(){const [value,setValue]=useState();mask=value;return h(PhotoMaskEditor,{url:'data:image/jpeg;base64,AA',mask:value,onChange:setValue,circles:[{id:'one',name:'Family'}],canAdd:true,t:s=>s,alt:'Photo'})}
+ const r=await mount(h(Probe));
+ const add=()=>r.root.findByProps({'aria-label':'Add face mask',title:'Add face mask'});
+ await act(async()=>add().props.onClick());assert.equal(mask.stickers.length,1);
+ await act(async()=>r.root.findByType('select').props.onChange({target:{value:'one'}}));
+ await act(async()=>add().props.onClick());assert.equal(mask.circleId,'one');assert.equal(mask.stickers.length,2);
+ await act(async()=>r.root.findByProps({type:'range'}).props.onChange({target:{value:'50'}}));assert.equal(mask.stickers[1].size,50);
+ await act(async()=>r.root.findByProps({'aria-label':'Remove overlay',title:'Remove overlay'}).props.onClick());assert.equal(mask.stickers.length,1);
+ await act(async()=>r.root.findAllByProps({'aria-label':'Add face mask'}).find(n=>n.props['aria-pressed']!==undefined).props.onClick());
+ await act(async()=>r.root.findByProps({'aria-label':'Remove overlay',title:'Remove overlay'}).props.onClick());assert.equal(mask,undefined);
+}));

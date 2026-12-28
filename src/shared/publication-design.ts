@@ -41,17 +41,27 @@ export function validateStoryDesign(value:unknown):StoryDesign{
   if(!l||typeof l.id!=='string'||!/^[-a-z0-9]{1,60}$/i.test(l.id)||ids.has(l.id)||typeof l.text!=='string'||!l.text.trim()||l.text.length>200||!bounded(l.x,5,95)||!bounded(l.y,5,95)||!bounded(l.size,3,18)||!color(l.color))throw Error('Invalid story layer');
   ids.add(l.id);return {id:l.id,text:l.text,x:l.x,y:l.y,size:l.size,color:l.color};
  });
- let faceMask:FaceMask|undefined;
- if(v.faceMask!==undefined){
-  const m=v.faceMask;
-  if(!m||typeof m.circleId!=='string'||!/^[-a-f0-9]{36}$/.test(m.circleId)||!Array.isArray(m.stickers)||!m.stickers.length||m.stickers.length+layers.length>12)throw Error('Invalid face mask');
-  faceMask={circleId:m.circleId,stickers:m.stickers.map(a=>{
-   if(!a||typeof a.id!=='string'||!/^[-a-z0-9]{1,60}$/i.test(a.id)||ids.has(a.id)||!bounded(a.x,5,95)||!bounded(a.y,5,95)||!bounded(a.size,5,100))throw Error('Invalid face sticker');
-   ids.add(a.id);return {id:a.id,x:a.x,y:a.y,size:a.size};
-  })};
- }
+ const faceMask=v.faceMask===undefined?undefined:validateFaceMask(v.faceMask,ids,layers.length);
  if(v.duration!==undefined&&!bounded(v.duration,0.1,MAX_STORY_SECONDS))throw Error('Story video must be 30 seconds or shorter');
  return {background:v.background,layers,...(faceMask?{faceMask}:{}),...(v.duration===undefined?{}:{duration:v.duration}),...(v.imageTransform===undefined?{}:{imageTransform:validateImageTransform(v.imageTransform)}),...(v.linkTransform===undefined?{}:{linkTransform:validateImageTransform(v.linkTransform)})};
+}
+export function validateFaceMask(value:unknown,ids=new Set<string>(),layerCount=0):FaceMask{
+ const m=value as FaceMask;
+ if(!m||typeof m.circleId!=='string'||!/^[-a-f0-9]{36}$/.test(m.circleId)||!Array.isArray(m.stickers)||!m.stickers.length||m.stickers.length+layerCount>12)throw Error('Invalid face mask');
+ return {circleId:m.circleId,stickers:m.stickers.map(a=>{
+  if(!a||typeof a.id!=='string'||!/^[-a-z0-9]{1,60}$/i.test(a.id)||ids.has(a.id)||!bounded(a.x,5,95)||!bounded(a.y,5,95)||!bounded(a.size,5,100))throw Error('Invalid face sticker');
+  ids.add(a.id);return {id:a.id,x:a.x,y:a.y,size:a.size};
+ })};
+}
+export type MaskedImage={index:number;circleId:string;image:string};
+export type PhotoMaskInput={index:number;mask:FaceMask};
+export function validatePhotoMasks(value:unknown,count:number):PhotoMaskInput[]{
+ if(!Array.isArray(value)||!value.length||value.length>count||count>MAX_POST_IMAGES)throw Error('Invalid photo masks');
+ const indexes=new Set<number>();
+ return value.map(v=>{
+  if(!v||!Number.isInteger(v.index)||v.index<0||v.index>=count||indexes.has(v.index))throw Error('Invalid photo mask index');
+  indexes.add(v.index);return {index:v.index,mask:validateFaceMask(v.mask)};
+ });
 }
 export type GesturePoint={x:number;y:number};
 export function transformStoryImage(base:StoryImageTransform,start:GesturePoint[],end:GesturePoint[],width:number,height:number):StoryImageTransform{

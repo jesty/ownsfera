@@ -4,6 +4,7 @@ import {database,transaction,storageReady} from '../../sqlite-store.js';
 import {profileId} from '../../profile-federation.js';
 import {baseUrl,publicBase} from '../feed/public-urls.js';
 import {followersOf} from '../profiles/stats.js';
+import {hasMaskedMedia,maskedProjection} from '../publications/masked-variants.js';
 import type {Post} from '../feed/types.js';
 
 export const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -86,8 +87,11 @@ export function canReadPost(owner:string,post:Post,viewer:string|null){
 }
 
 /** A public masked story has a separate restricted projection, never a public reference to its original. */
-export function restrictedVersion(post:Post):Post|undefined{
+export function restrictedVersion(post:Post,allowed?:ReadonlySet<string>):Post|undefined{
  if(storyExpired(post))return undefined;
- if(post.maskedVariant)return {...post,visibility:{kind:'circles',circleIds:[post.maskedVariant.circleId]},image:post.maskedVariant.image,images:undefined};
+ if(hasMaskedMedia(post))return maskedProjection(post,allowed);
  return isPublic(post)?undefined:post;
+}
+export function viewerCircles(owner:string,viewer:string){
+ return new Set(circles(owner).filter(c=>viewer===baseUrl(owner)||c.members.includes(viewer)).map(c=>c.id));
 }

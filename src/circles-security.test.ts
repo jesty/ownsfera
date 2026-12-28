@@ -198,6 +198,18 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   await signedRemoteGet(localId,author,'manifest',1000,transport);
   await pollRemotePrivate(async(viewer,target)=>{assert.equal(viewer,localId);return syncRemotePrivate(viewer,target,fetchSnapshot)});
   assert.equal((await readRemotePrivate(localId,author)).length,1);
+  // Mixed public/private image slots survive signed federation sync without being all proxied.
+  const remotePublic=remote.replace('/social/u/','/social/media/')+'b'.repeat(64)+'.webp';
+  const mixed={...item,maskedMedia:true,maskedStory:undefined,mediaKind:'image',images:[item.image,remotePublic]};
+  const mixedFetch:typeof fetchSnapshot=async(_v,_a,kind)=>({contentType:'application/json',body:Buffer.from(JSON.stringify(kind==='manifest'?manifest:{version:1,revision:rev,owner:remote,items:[mixed]}))});
+  await syncRemotePrivate(localId,author,mixedFetch);
+  const remoteMixed=(await readRemotePrivate(localId,author))[0];assert.equal(remoteMixed.maskedMedia,true);
+  const mixedDisplay=remoteDisplayItem(localId,author,remoteMixed);
+  assert.match(mixedDisplay.images![0],/private-remote/);assert.equal(mixedDisplay.images![1],remotePublic);
+  const foreignPublic={...mixed,images:[item.image,remotePublic.replace('remote.example','stranger.example')]};
+  await syncRemotePrivate(localId,author,async(_v,_a,kind)=>({contentType:'application/json',body:Buffer.from(JSON.stringify(kind==='manifest'?manifest:{version:1,revision:rev,owner:remote,items:[foreignPublic]}))}));
+  assert.deepEqual(await readRemotePrivate(localId,author),[]);
+  await syncRemotePrivate(localId,author,fetchSnapshot);
   // Mismatched revisions or a denied manifest discard the previously authorized cache.
   await syncRemotePrivate(localId,author,async(...args)=>{const r=await fetchSnapshot(...args);if(args[2]!== 'manifest')return {...r,body:Buffer.from(JSON.stringify({version:1,revision:randomUUID(),owner:remote,items:[item]}))};return r});
   assert.deepEqual(await readRemotePrivate(localId,author),[]);
@@ -358,6 +370,42 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   const signedMask=request('GET',{},signPrivateGet(maskTarget,remote,key));
   await privateFederation(signedMask.req,signedMask.res,new URL(maskTarget),remoteFetch);
   assert.equal(signedMask.status(),200);assert.ok(signedMask.body()?.includes(variant.image));assert.ok(!signedMask.body()?.includes(originalUrl));
+  // Photo galleries preserve the original aspect ratio and use per-photo grants.
+  const uploadPhoto=async(color:string,restricted:boolean)=>{
+   const bytes=await sharp({create:{width:320,height:180,channels:3,background:color}}).jpeg().toBuffer();
+   const f=request('POST',bytes,{'content-type':'image/jpeg'});await uploadMedia(f.req,f.res,editor,restricted);assert.equal(f.status(),201);return JSON.parse(f.body()!).url as string;
+  };
+  const rawA=await uploadPhoto('#12ab34',true),rawB=await uploadPhoto('#9b1a96',true),plain=await uploadPhoto('#123456',false);
+  const galleryInput={type:'post',text:'MASKED GALLERY',mediaKind:'image',image:rawA,images:[rawA,rawB,plain],photoMasks:[{index:0,mask:design.faceMask},{index:1,mask:{...design.faceMask,circleId:group2}}]};
+  await assert.rejects(writeMasked({...galleryInput,images:[rawA,rawB,plain],photoMasks:[galleryInput.photoMasks[0],galleryInput.photoMasks[0]]}),/Invalid photo mask index/);
+  await assert.rejects(writeMasked({...galleryInput,photoMasks:[{index:0,mask:{...design.faceMask,circleId:a}}]}),/circle ownership|Invalid gallery image/);
+  await assert.rejects(writeMasked({...galleryInput,images:[plain,rawB,plain]}),/Invalid gallery image/);
+  await assert.rejects(writeMasked({...galleryInput,visibility:{kind:'private'}}),/public photo post/);
+  const galleryResponse=await writeMasked(galleryInput);assert.equal(galleryResponse.status(),201);
+  const gallery=JSON.parse(galleryResponse.body()!).post as Post;
+  const [va,vb]=gallery.maskedImages!,[pa,pb,pc]=gallery.images!;
+  assert.equal(pc,plain);assert.notEqual(pa,rawA);assert.notEqual(pb,rawB);
+  const galleryMediaPath=(v:string)=>new URL(v).pathname;
+  const dims=await sharp(await readFile(join(root,'social','media',editor.slice(2),galleryMediaPath(pa).split('/').pop()!))).metadata();
+  assert.equal(dims.width,320);assert.equal(dims.height,180);
+  for(const name of [...aggregates,'post/'+gallery.id]){
+   const html=(await publicFile(prefix+name))!.content.toString();
+   assert.ok(html.includes(pa));assert.ok(!html.includes(va.image)&&!html.includes(vb.image)&&!html.includes(rawA)&&!html.includes(rawB)&&!html.includes(group1)&&!html.includes(group2));
+  }
+  for(const name of ['rss.xml','atom.xml']){
+   const parsed=parseFeed((await publicFile(prefix+name))!.content.toString(),baseUrl(editor)+name).find(i=>i.link.endsWith(gallery.id))!;
+   assert.equal(parsed.maskedMedia,true);assert.deepEqual(parsed.images,gallery.images);
+  }
+  const both=(await privateItems(editor,readerActor)).filter(i=>i.id===gallery.id);
+  assert.equal(both.length,1);assert.ok(both[0].images![0].startsWith(va.image));assert.ok(both[0].images![1].startsWith(vb.image));assert.equal(both[0].images![2],plain);
+  const one=(await privateItems(editor,remote)).find(i=>i.id===gallery.id)!;
+  assert.deepEqual(one.images,[va.image,pb,plain]);assert.equal(one.maskedMedia,true);
+  assert.equal(privateMediaReferenced(galleryMediaPath(va.image),remote),true);assert.equal(privateMediaReferenced(galleryMediaPath(vb.image),remote),false);
+  assert.equal(privateMediaReferenced(galleryMediaPath(va.image),outsider),false);
+  const oneHtml=(await readPrivateFile(editor,'post-'+gallery.id,remote))!.toString();assert.ok(oneHtml.includes(va.image));assert.ok(!oneHtml.includes(vb.image));assert.ok(oneHtml.includes(pb));
+  const signedGallery=request('GET',{},signPrivateGet(maskTarget,remote,key));await privateFederation(signedGallery.req,signedGallery.res,new URL(maskTarget),remoteFetch);
+  assert.equal(signedGallery.status(),200);assert.ok(signedGallery.body()?.includes(va.image));assert.ok(!signedGallery.body()?.includes(vb.image));
+  await assert.rejects(edit({kind:'private'},editorIdentity,'posts/'+gallery.id+'/visibility'),/Masked publications must remain public/);
   changeCircle(editor,group1,'First',[]);
   assert.equal(privateMediaReferenced(privateMaskPath,readerActor),false);
   assert.equal(privateMediaReferenced(privateMaskPath,remote),false);
@@ -368,6 +416,9 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   await realMutate(editor,editorIdentity,()=>{});
   assert.ok(await publicFile(prefix+'post/'+maskedPost.id));
   assert.equal((await privateItems(editor,readerActor)).some(i=>i.id===maskedPost.id),false);
+  const remaining=(await privateItems(editor,readerActor)).find(i=>i.id===gallery.id)!;
+  assert.equal(remaining.images![0],pa);assert.ok(remaining.images![1].startsWith(vb.image));assert.equal(privateMediaReferenced(galleryMediaPath(va.image),readerActor),false);
+  assert.equal(privateMediaReferenced(galleryMediaPath(vb.image),readerActor),true);assert.equal(await readPrivateFile(editor,'post-'+gallery.id,remote),null);
   assert.ok((await privateItems(editor,baseUrl(editor))).some(i=>i.id===maskedPost.id));
  }finally{closeStorage();await rm(root,{recursive:true,force:true})}
 });

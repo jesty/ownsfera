@@ -19,12 +19,13 @@ import {postItems} from './render.js';
 import {publicAdMarkup} from '../advertising/service.js';
 import {baseUrl,publicBase} from '../feed/public-urls.js';
 import {clean,validMedia} from '../feed/parser.js';
-import {validateGallery,validateStoryDesign} from '../../shared/publication-design.js';
+import {validateGallery,validateStoryDesign,validatePhotoMasks} from '../../shared/publication-design.js';
 import {deletePostInteractions} from '../../interactions.js';
 import {origin} from '../../comment-federation.js';
 import {publicationReference,linkPreview} from '../../link-preview.js';
 import {publicationPreview} from './preview.js';
-import {prepareMaskedStory,rehomePublicationMedia} from '../../social-media.js';
+import {prepareMaskedStory,prepareMaskedPhoto,rehomePublicationMedia} from '../../social-media.js';
+import {hasMaskedMedia} from './masked-variants.js';
 import type {Post} from '../feed/types.js';
 export async function handlePublicationDetail(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate):Promise<boolean>{
  const id=identity.id;
@@ -33,7 +34,7 @@ export async function handlePublicationDetail(req:IncomingMessage,res:ServerResp
    send(res,200,{...page,posts:page.posts.filter(p=>ageAllowed(profileAge(id),p)&&!urlBlocked(id,p.link,p.image,p.maskedVariant?.image,...(p.images||[]))).map(({maskedVariant,...p})=>displayPrivateMedia({...p,image:maskedVariant?.image||p.image,visibility:{kind:'private'}},id))});return true;
   }
   if(method==='GET'&&/^publication\/u_[a-f0-9]{40}\/[a-f0-9-]{36}$/.test(path)){
-   const [,owner,pid]=path.split('/');const user=await load(owner);const publicItem=postItems(owner,user).find(p=>p.id===pid);const item=publicItem&&!publicItem.maskedStory?publicItem:(circlesEnabled()&&identity.provider!=='local'&&identity.provider!=='anonymous'?(await privateItems(owner,baseUrl(id))).find(p=>p.id===pid):undefined)||publicItem;if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
+   const [,owner,pid]=path.split('/');const user=await load(owner);const publicItem=postItems(owner,user).find(p=>p.id===pid);const item=publicItem&&!publicItem.maskedStory&&!publicItem.maskedMedia?publicItem:(circlesEnabled()&&identity.provider!=='local'&&identity.provider!=='anonymous'?(await privateItems(owner,baseUrl(id))).find(p=>p.id===pid):undefined)||publicItem;if(!item||!ageAllowed(profileAge(id),item)||urlBlocked(id,item.link,item.externalUrl,item.image,item.embedUrl,...(item.images||[]))){send(res,404,{error:'Post not found'});return true}
    send(res,200,{item:{...item,title:user.posts.find(p=>p.id===pid)?.title||''},profile:user.profile,owner,adHtml:item.restricted?'':publicAdMarkup(owner,pid)});return true
   }
  return false;
@@ -45,7 +46,25 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    const visibility=validateVisibility(id,input.visibility);
    if(visibility.kind!=='public'&&(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous'||input.adProviderId))throw Error('Private publication media or feature unavailable');
    const text=clean(input.text,5000),title=clean(input.title,200);
-   const images=input.images===undefined?undefined:validateGallery(input.images,id,publicBase().origin,visibility.kind!=='public');
+   let images:string[]|undefined;
+   let maskedImages:Post['maskedImages'];
+   if(input.photoMasks!==undefined){
+    if(type!=='post'||visibility.kind!=='public'||!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous'||input.mediaKind!=='image'||input.storyDesign!==undefined)throw Error('Face masks require a public photo post');
+    const raw=input.images===undefined?[input.image]:input.images;
+    if(!Array.isArray(raw))throw Error('Invalid photo gallery');
+    const masks=validatePhotoMasks(input.photoMasks,raw.length);
+    const byIndex=new Map(masks.map(m=>[m.index,m.mask]));
+    // Validate the entire input before producing any public derivative.
+    const sources=raw.map((v,index)=>validateGallery([v],id,publicBase().origin,byIndex.has(index))[0]);
+    for(const {mask} of masks)validateVisibility(id,{kind:'circles',circleIds:[mask.circleId]});
+    maskedImages=[];
+    for(const {index,mask} of masks){
+     const result=await prepareMaskedPhoto(id,sources[index],mask);
+     sources[index]=result.publicImage;
+     maskedImages.push({index,circleId:mask.circleId,image:result.privateImage});
+    }
+    images=sources;
+   }else images=input.images===undefined?undefined:validateGallery(input.images,id,publicBase().origin,visibility.kind!=='public');
    let storyDesign=input.storyDesign===undefined?undefined:validateStoryDesign(input.storyDesign);
    if(type==='story'&&images&&images.length>1)throw Error('A story supports one image or video');
    if(type==='post'&&storyDesign)throw Error('Invalid story design for post');
@@ -70,9 +89,9 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    if(input.adProviderId!==undefined&&input.adProviderId!==null&&typeof input.adProviderId!=='string')throw Error('Invalid advertising provider');
    const adProviderId=clean(input.adProviderId,36)||undefined;
    if(input.ageRating!==undefined&&input.ageRating!==null&&![13,16,18].includes(input.ageRating))throw Error('Invalid age rating');
-   const post:Post={...(maskedVariant?{maskedVariant}:{}),...(visibility.kind==='public'?{}:{visibility}),ageRating:input.ageRating??undefined,aiGenerated:input.aiGenerated===true,adProviderId,adv:input.adv===true||!!adProviderId,id:randomUUID(),type,title,text,image,link:validMedia(input.link),mediaKind:input.mediaKind==='video'?'video':input.mediaKind==='file'?'file':'image',images,storyDesign,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+   const post:Post={...(maskedImages?{maskedImages}:{}),...(maskedVariant?{maskedVariant}:{}),...(visibility.kind==='public'?{}:{visibility}),ageRating:input.ageRating??undefined,aiGenerated:input.aiGenerated===true,adProviderId,adv:input.adv===true||!!adProviderId,id:randomUUID(),type,title,text,image,link:validMedia(input.link),mediaKind:input.mediaKind==='video'?'video':input.mediaKind==='file'?'file':'image',images,storyDesign,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
    post.expiresAt=storyExpiresAt(post);
-   await mutate(id,identity,user=>{validateVisibility(id,visibility);if(maskedVariant)validateVisibility(id,{kind:'circles',circleIds:[maskedVariant.circleId]});if(adProviderId&&!user.adProviders?.some(p=>p.id===adProviderId))throw Error('Invalid advertising provider');if(DEMO&&user.posts.length>=DEMO_MAX_POSTS)throw Error('Too many demo posts and stories');const activeStories=user.posts.filter(p=>p.type==='story'&&!storyExpired(p)).length;if(type==='story'&&activeStories>=500)throw Error('Too many active stories');user.posts.unshift(post);let count=0;user.posts=user.posts.filter(p=>p.type==='story'||++count<=500);});
+   await mutate(id,identity,user=>{validateVisibility(id,visibility);if(maskedImages)for(const m of maskedImages)validateVisibility(id,{kind:'circles',circleIds:[m.circleId]});if(maskedVariant)validateVisibility(id,{kind:'circles',circleIds:[maskedVariant.circleId]});if(adProviderId&&!user.adProviders?.some(p=>p.id===adProviderId))throw Error('Invalid advertising provider');if(DEMO&&user.posts.length>=DEMO_MAX_POSTS)throw Error('Too many demo posts and stories');const activeStories=user.posts.filter(p=>p.type==='story'&&!storyExpired(p)).length;if(type==='story'&&activeStories>=500)throw Error('Too many active stories');user.posts.unshift(post);let count=0;user.posts=user.posts.filter(p=>p.type==='story'||++count<=500);});
    send(res,201,{post});return true;
   }
   if(method==='PUT'&&/^posts\/[a-f0-9-]{36}\/visibility$/.test(path)){
@@ -83,7 +102,7 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    const post=await mutate(id,identity,async user=>{
     const current=user.posts.find(p=>p.id===pid);
     if(!current||storyExpired(current))throw Error('Post not found');
-    if(current.maskedVariant)throw Error('Masked stories must remain public');
+    if(hasMaskedMedia(current))throw Error(current.type==='story'?'Masked stories must remain public':'Masked publications must remain public');
     const visibility=validateVisibility(id,input.visibility);
     const restricted=visibility.kind!=='public';
     if(isPublic(current)===restricted)Object.assign(current,await rehomePublicationMedia(id,current,restricted));

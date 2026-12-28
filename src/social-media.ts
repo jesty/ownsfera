@@ -1,5 +1,5 @@
-import {renderMaskedStory} from './modules/publications/masked-story.js';
-import type {StoryDesign} from './shared/publication-design.js';
+import {renderMaskedStory,renderMaskedPhoto} from './modules/publications/masked-story.js';
+import type {FaceMask,StoryDesign} from './shared/publication-design.js';
 import {archivedMediaReferenced} from './modules/publications/story-archive.js';
 import {storyExpiry} from './shared/publication-placement.js';
 import {isPrivateMediaUrl,privateMediaPattern,privateMediaReferenced,canReadPrivateMedia} from './modules/circles/media-access.js';
@@ -117,10 +117,16 @@ async function storeMediaBytes(id:string,restricted:boolean,extension:string,byt
 }
 /** Source must already be in the owner's protected upload namespace; no public original is ever written. */
 export async function prepareMaskedStory(id:string,source:string,design:StoryDesign){
- if(!isPrivateMediaUrl(source,id)||!source.endsWith('.webp'))throw Error('Invalid masked story photo');
+ return prepareMaskedMedia(id,source,input=>renderMaskedStory(input,design),'Invalid masked story photo');
+}
+export async function prepareMaskedPhoto(id:string,source:string,mask:FaceMask){
+ return prepareMaskedMedia(id,source,input=>renderMaskedPhoto(input,mask),'Invalid masked post photo');
+}
+async function prepareMaskedMedia(id:string,source:string,render:(input:Buffer)=>Promise<{masked:Buffer;unmasked:Buffer}>,invalid:string){
+ if(!isPrivateMediaUrl(source,id)||!source.endsWith('.webp'))throw Error(invalid);
  const match=privateMediaPattern.exec(new URL(source).pathname)!;
  const input=await readFile(join(directory(id,true),match[2]+'.webp'));
- const {masked,unmasked}=await imageGate.run(()=>renderMaskedStory(input,design));
+ const {masked,unmasked}=await imageGate.run(()=>render(input));
  const privateImage=await storeMediaBytes(id,true,'webp',unmasked);
  const publicImage=await storeMediaBytes(id,false,'webp',masked);
  return {privateImage,publicImage};

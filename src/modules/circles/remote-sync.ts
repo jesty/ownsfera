@@ -40,10 +40,14 @@ type FetchPrivate=(viewer:string,author:Author,kind:string,maxBytes?:number)=>Pr
 function checkedItem(value:unknown,author:Author):Item{
  const i=value as Item;
  if(!i||!uuidPattern.test(i.id)||i.link!==author.url+'post/'+i.id||i.restricted!==true||typeof i.title!=='string'||i.title.length>200||typeof i.description!=='string'||i.description.length>5000||!Number.isFinite(Date.parse(i.publishedAt))||!['post','story'].includes(i.type||''))throw Error('Invalid private item');
- const images=i.images??[];if(!Array.isArray(images)||images.length>10||[i.image,...images].some(v=>v!==null&&(typeof v!=='string'||!isPrivateMediaUrl(v,author.id,author.origin))))throw Error('Invalid private attachment');
+ const images=i.images??[],masked=i.maskedMedia===true;
+ const publicPhoto=(value:string)=>{try{const u=new URL(value);return u.origin===author.origin&&!u.username&&!u.password&&!u.search&&!u.hash&&new RegExp('^/social/media/'+author.id.slice(2)+'/[a-f0-9]{64}\\.webp$').test(u.pathname)}catch{return false}};
+ const privatePhoto=(value:string)=>isPrivateMediaUrl(value,author.id,author.origin);
+ if(!Array.isArray(images)||images.length>10||[i.image,...images].some(v=>v!==null&&(typeof v!=='string'||!privatePhoto(v)&&!(masked&&publicPhoto(v)))))throw Error('Invalid private attachment');
+ if(masked&&(![i.image,...images].some(v=>typeof v==='string'&&privatePhoto(v))||i.mediaKind!=='image'))throw Error('Invalid masked media');
  // Select known fields only; never accept remote comments/reactions/ads or arbitrary embeds.
  const externalUrl=typeof i.externalUrl==='string'&&/^https?:\/\//i.test(i.externalUrl)?i.externalUrl:undefined;
- return {restrictedAudience:'circles',expiresAt:storyExpiresAt(i),maskedStory:i.maskedStory===true?true:undefined,id:i.id,link:i.link,title:i.title,description:i.description,publishedAt:i.publishedAt,restricted:true,type:i.type,image:i.image,images,mediaKind:['image','video','file'].includes(i.mediaKind||'')?i.mediaKind:undefined,author:typeof i.author==='string'?i.author.slice(0,100):undefined,ageRating:[13,16,18].includes(i.ageRating||0)?i.ageRating:undefined,aiGenerated:i.aiGenerated===true,adv:i.adv===true,externalUrl,storyDesign:i.storyDesign===undefined?undefined:validateStoryDesign(i.storyDesign)};
+ return {restrictedAudience:'circles',expiresAt:storyExpiresAt(i),maskedStory:i.maskedStory===true?true:undefined,maskedMedia:masked?true:undefined,id:i.id,link:i.link,title:i.title,description:i.description,publishedAt:i.publishedAt,restricted:true,type:i.type,image:i.image,images,mediaKind:['image','video','file'].includes(i.mediaKind||'')?i.mediaKind:undefined,author:typeof i.author==='string'?i.author.slice(0,100):undefined,ageRating:[13,16,18].includes(i.ageRating||0)?i.ageRating:undefined,aiGenerated:i.aiGenerated===true,adv:i.adv===true,externalUrl,storyDesign:i.storyDesign===undefined?undefined:validateStoryDesign(i.storyDesign)};
 }
 async function readJson(fetcher:FetchPrivate,viewer:string,author:Author,kind:string){
  const response=await fetcher(viewer,author,kind);if(!response.contentType.startsWith('application/json'))throw Error('Invalid private response');return JSON.parse(response.body.toString());
@@ -91,7 +95,7 @@ export function remoteAssetPath(viewer:string,author:Author,kind:string){
  return new URL('/social/private-remote/'+digest(author.url)+'/'+kind+'?profile='+encodeURIComponent(viewer),publicBase()).href;
 }
 export function remoteDisplayItem(viewer:string,author:Author,item:Item):Item{
- const media=(url:string)=>remoteAssetPath(viewer,author,'media/'+new URL(url).pathname.split('/').pop());
+ const media=(url:string)=>isPrivateMediaUrl(url,author.id,author.origin)?remoteAssetPath(viewer,author,'media/'+new URL(url).pathname.split('/').pop()):url;
  return {...item,image:item.image?media(item.image):null,images:item.images?.map(media),privateDetailUrl:remoteAssetPath(viewer,author,'post-'+item.id)};
 }
 export function followedRemoteAuthor(viewer:string,hash:string){
