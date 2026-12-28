@@ -1,15 +1,17 @@
-import {appendPush,batchDue,batchMessage,pushInterval,type PushBatch,type PushEvent,type PushInterval} from './push-batch.js';
+import {appendPush,batchDue,pushInterval,splitPushEvents,pushSummary,feedPushUnread,type PushGroup,type PushBatch,type PushEvent,type PushInterval} from './push-batch.js';
 import {DEMO,demoActive,requireDemoActive} from './demo.js';
 import webpush from 'web-push';
 import {createHash} from 'node:crypto';
 import {database,getRecord,putRecord,recordIds,storageReady,transaction} from './sqlite-store.js';
 import {pushSessionValid} from './device-sessions.js';
 import {profileAllowed,urlBlocked} from './family-store.js';
+import {messageSettings,familyPeerAllowed} from './messaging-store.js';
+import {blocked} from './comment-federation.js';
 import type {Identity} from './auth.js';
 type Subscription={endpoint:string;keys:{p256dh:string;auth:string}};
 type Device={owner:string;principal:string;session:string;scope?:string[];sub:Subscription;since:string};
 type Preference={sources:Record<string,string[]>;comments:boolean;reactions:boolean;interval?:PushInterval};
-export type PushFeed={key:string;name:string;ids:string[];error?:string};
+export type PushFeed={key:string;name:string;ids:string[];unread?:number;error?:string};
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 const defaults=():Preference=>({sources:{},comments:true,reactions:true});
 const pref=(owner:string)=>getRecord<Preference>('push-preferences',owner)||defaults();
@@ -39,11 +41,11 @@ export function validatePushSubscription(value:unknown):Subscription{
 export function subscribePush(owner:string,principal:Identity,value:unknown){requireDemoActive(owner);if(!principal.sessionId)throw Error('Authenticated device required');const sub=validatePushSubscription(value),key=hash(sub.endpoint);const old=device(key);if(old&&(old.owner!==owner||old.principal!==principal.id||old.session!==principal.sessionId))remove(key);if(DEMO&&!old&&recordIds('push-device').filter(k=>device(k)?.owner===owner).length>=3)throw Error('Demo push device limit reached');putRecord('push-device',key,{owner,principal:principal.id,session:principal.sessionId,scope:principal.profileScope,sub,since:old?.owner===owner&&old.session===principal.sessionId?old.since:new Date().toISOString()} satisfies Device);return {ok:true}}
 export function unsubscribePush(principal:Identity,endpoint:unknown){if(typeof endpoint!=='string')throw Error('Invalid endpoint');const key=hash(endpoint),old=device(key);if(old&&old.principal===principal.id&&old.session===principal.sessionId)remove(key);return {ok:true}}
 function valid(d:Device){return demoActive(d.owner)&&pushSessionValid(d.principal,d.session)&&profileAllowed(d.principal,d.owner,d.scope)}
-async function deliver(d:Device,key:string,body:string,path='/social'){
+async function deliver(d:Device,key:string,body:string,path='/social',group?:PushGroup){
  if(!sameDevice(key,d))return {ok:false,reason:'inactive'} as const;
  if(!valid(d)){remove(key);return {ok:false,reason:'inactive'} as const}
  const u=new URL(path,'https://local.invalid');if(d.owner!==d.principal)u.searchParams.set('profile',d.owner);
- const k=keys();try{await webpush.sendNotification(d.sub,JSON.stringify({title:'ownsfera',body,path:u.pathname+u.search}),{TTL:300,timeout:10000,vapidDetails:{subject:'https://ownsfera.com',publicKey:k.publicKey,privateKey:k.privateKey}});return {ok:true} as const}catch(e){const code=(e as {statusCode?:number}).statusCode;if(code===404||code===410){if(sameDevice(key,d))remove(key)}else console.warn('Web Push delivery failed',code||'network');return {ok:false,reason:code===404||code===410?'expired':'delivery',statusCode:code} as const}
+ const k=keys();try{await webpush.sendNotification(d.sub,JSON.stringify({title:'ownsfera',body,path:u.pathname+u.search,...(group?{tag:'ownsfera:'+hash(d.owner)+':'+group,updatedAt:Date.now()}: {})}),{TTL:300,timeout:10000,vapidDetails:{subject:'https://ownsfera.com',publicKey:k.publicKey,privateKey:k.privateKey}});return {ok:true} as const}catch(e){const code=(e as {statusCode?:number}).statusCode;if(code===404||code===410){if(sameDevice(key,d))remove(key)}else console.warn('Web Push delivery failed',code||'network');return {ok:false,reason:code===404||code===410?'expired':'delivery',statusCode:code} as const}
 }
 const testTimes=new Map<string,number>();
 export async function testPush(owner:string,principal:Identity,endpoint:unknown){
@@ -64,8 +66,8 @@ export async function pollPush(loadFeeds:(owner:string,enabled:Set<string>)=>Pro
   for(const [owner,devices] of groups){
    try{
     const p=pref(owner),enabled=new Set(Object.keys(p.sources));
+    const feeds=enabled.size?await loadFeeds(owner,enabled):[];
     if(enabled.size){
-     const feeds=await loadFeeds(owner,enabled);
      for(const f of feeds){if(!demoActive(owner)||f.error||!Object.hasOwn(p.sources,f.key))continue;const current=pref(owner);if(!Object.hasOwn(current.sources,f.key))continue;const old=current.sources[f.key],initialized=old.includes(':initialized:');const known=new Set(old);const fresh=[...new Set(f.ids)].filter(id=>!known.has(id));current.sources[f.key]=[':initialized:',...new Set([...f.ids,...old.filter(x=>x!==':initialized:')])].slice(0,2001);transaction(()=>{putRecord('push-preferences',owner,current);if(initialized&&fresh.length)for(const {d,key} of devices)if(sameDevice(key,d)&&valid(d))enqueue(key,{key:f.key,name:f.name,count:fresh.length,kind:f.key.startsWith('watch:')?'watch':'feed'})})}
     }
     for(const {d,key} of devices){
@@ -76,9 +78,17 @@ export async function pollPush(loadFeeds:(owner:string,enabled:Set<string>)=>Pro
      const b=pending(key),current=pref(owner);if(!b||!batchDue(b,current.interval??5))continue;
      const events=b.events.filter(e=>e.kind==='comment'?current.comments&&!urlBlocked(owner,e.post||''):e.kind==='reaction'?current.reactions&&!urlBlocked(owner,e.post||''):Object.hasOwn(current.sources,e.key));
      if(!events.length){clearBatch(key);continue}
-     const message=batchMessage(events),result=await deliver(d,key,message.body,message.path);
-     if(!sameDevice(key,d))continue;
-     if(result.ok||result.reason!=='delivery')clearBatch(key);else putRecord('push-batch',key,{...b,events,retryAt:Date.now()+60000});
+     const groups=splitPushEvents(events);
+     let remaining=events;
+     for(const [group,items] of groups){
+      const count=group==='feed'?feedPushUnread(feeds,items,current.sources):interactionPushUnread(owner,group);
+      const message=pushSummary(group,count);
+      const result=count?await deliver(d,key,message.body,message.path,group):{ok:true as const};
+      if(!sameDevice(key,d))break;
+      if(result.ok||result.reason!=='delivery')remaining=remaining.filter(e=>!items.includes(e));
+      if(!remaining.length)clearBatch(key);else putRecord('push-batch',key,{...b,events:remaining,retryAt:Date.now()+60000});
+      if(!valid(d))break;
+     }
     }
    }catch(e){console.warn('Push refresh failed',e instanceof Error?e.name:'unknown')}
   }
@@ -86,4 +96,25 @@ export async function pollPush(loadFeeds:(owner:string,enabled:Set<string>)=>Pro
 }
 
 // Direct-message push uses a separate durable queue and never joins feed batches.
-export async function deliverMessagePush(owner:string,previous:string[],allowed:()=>boolean){const done=new Set(previous);let retry=false;for(const key of recordIds('push-device')){if(!allowed())break;const d=device(key);if(!d||d.owner!==owner||!valid(d)||done.has(key))continue;const result=await deliver(d,key,'New private message','/social/messages');if(result.ok||result.reason!=='delivery')done.add(key);else retry=true}return {done:[...done],retry}}
+export function interactionPushUnread(owner:string,group:'comments'|'reactions'){
+ const kind=group==='comments'?'comment':'reaction';
+ const rows=database().prepare('SELECT post,count(*) AS n FROM interaction_notifications WHERE owner=? AND kind=? AND seen=0 GROUP BY post').all(owner,kind);
+ return rows.reduce((n,r)=>n+(urlBlocked(owner,String(r.post))?0:Number(r.n)),0);
+}
+export function messagePushUnread(owner:string){
+ if(!messageSettings(owner).push)return 0;
+ const rows=database().prepare("SELECT m.peer,count(*) AS n FROM dm_messages m JOIN dm_threads t ON t.owner=m.owner AND t.peer=m.peer WHERE m.owner=? AND m.seen=0 AND t.state!='blocked' AND t.muted=0 GROUP BY m.peer").all(owner);
+ return rows.reduce((n,r)=>{const peer=String(r.peer);return n+(familyPeerAllowed(owner,peer)&&!urlBlocked(owner,peer)&&!blocked(new URL(peer).origin)?Number(r.n):0)},0);
+}
+export async function deliverMessagePush(owner:string,previous:string[],allowed:()=>boolean){
+ const done=new Set(previous);let retry=false;
+ for(const key of recordIds('push-device')){
+  if(!allowed())break;
+  const d=device(key);if(!d||d.owner!==owner||!valid(d)||done.has(key))continue;
+  const count=messagePushUnread(owner);
+  if(!count){done.add(key);continue}
+  const message=pushSummary('messages',count),result=await deliver(d,key,message.body,message.path,'messages');
+  if(result.ok||result.reason!=='delivery')done.add(key);else retry=true;
+ }
+ return {done:[...done],retry};
+}
