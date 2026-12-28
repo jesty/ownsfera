@@ -10,13 +10,14 @@ export type FaceMask={circleId:string;stickers:FaceSticker[]};
 export const FACE_STICKER_SVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
  <circle cx="50" cy="50" r="48" fill="#ffbf35" stroke="#dc8b16" stroke-width="2"/>
  <circle cx="50" cy="48" r="45" fill="#ffd34e"/>
- <path d="M22 30q8-10 18-3m18-1q10-8 20 2" fill="none" stroke="#9b581b" stroke-width="3.5" stroke-linecap="round"/>
- <ellipse cx="32" cy="42" rx="8" ry="12" fill="#fff3cd"/><ellipse cx="34" cy="42" rx="4.3" ry="8" fill="#47301d"/>
- <ellipse cx="67" cy="40" rx="10" ry="13" fill="#fff8e8"/><ellipse cx="68" cy="40" rx="5.6" ry="9" fill="#422c1e"/><circle cx="70" cy="36" r="2" fill="#fff"/>
- <ellipse cx="51" cy="72" rx="7" ry="5.5" fill="#8a481c"/>
+ <path d="M22 30q8-10 18-3m23-1q10-8 20 2" fill="none" stroke="#9b581b" stroke-width="3.5" stroke-linecap="round"/>
+ <ellipse cx="71" cy="41" rx="11" ry="13" fill="#fff8e8"/>
+ <ellipse cx="71" cy="41" rx="5.6" ry="9" fill="#422c1e"/>
+ <circle cx="72" cy="37" r="2" fill="#fff"/>
+ <ellipse cx="50" cy="73" rx="8" ry="5.5" fill="#8a481c"/>
  <g fill="#ffce53" stroke="#d88b23" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M19 84Q6 76 9 60l3-24q1-6 6-5 5 1 4 7l-2 15 4-28q1-6 6-5 5 1 4 7l-3 27 5-23q1-6 6-5 5 1 4 7l-4 24 4-10q2-5 6-3 5 2 3 8L47 76Q43 89 32 91Z"/>
-  <path d="M75 91Q88 84 92 70l3-25q1-6-4-7-5-1-6 5l-2 14 2-26q0-6-5-6-5 0-5 6l-2 24-4 3-6-24q-2-6-7-4-5 2-3 8l5 22-5-6q-4-5-8-2-4 4 0 9l13 22Q64 94 75 91Z"/>
+  <path d="M24 89Q8 80 7 65q-1-8 2-17l5-18q2-6 7-5 5 1 4 7l-4 21 5-30q1-7 7-6 6 1 5 8l-4 27 7-22q2-6 8-4 6 2 4 9l-7 25 4-5q4-5 9-1 4 4 0 10L45 81Q35 96 24 89Z"/>
+  <path d="M76 90Q91 84 94 69q2-8 0-17l-5-21q-2-7-8-5-6 2-4 9l3 16-3-3-3-1-5-25q-1-7-7-6-6 1-5 8l5 29-8-15q-3-6-9-3-5 3-2 9l9 23-5-4q-5-4-9 0-4 4 1 10l17 15q10 9 20 2Z"/>
  </g>
 </svg>`;
 export const FACE_STICKER_SRC='data:image/svg+xml,'+encodeURIComponent(FACE_STICKER_SVG);

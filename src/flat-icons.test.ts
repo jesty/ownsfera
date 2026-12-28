@@ -19,6 +19,12 @@ test('flat icons use the same static SVG geometry and visibility semantics',()=>
 test('peeking-face mask has transparent corners but no transparent gaps inside face',async()=>{
  const {data,info}=await sharp(Buffer.from(FACE_STICKER_SVG)).resize(100,100).ensureAlpha().raw().toBuffer({resolveWithObject:true});
  const alpha=(x:number,y:number)=>data[(y*info.width+x)*4+3];
+ // The pupil is visible only in the narrow gap between two opaque fingers.
+ const rgb=(x:number,y:number)=>[...data.subarray((y*info.width+x)*4,(y*info.width+x)*4+3)];
+ assert.deepEqual(rgb(66,41),[255,206,83]);
+ assert.deepEqual(rgb(82,41),[255,206,83]);
+ assert.ok(rgb(74,41).every(channel=>channel<100));
+
  for(const [x,y] of [[0,0],[99,0],[0,99],[99,99]])assert.equal(alpha(x,y),0);
  for(let y=20;y<=80;y++)for(let x=20;x<=80;x++)assert.equal(alpha(x,y),255,'opaque face '+x+','+y);
  const design={background:'#000000',layers:[],faceMask:{circleId:'circle',stickers:[{id:'one',x:50,y:50,size:50}]}};
