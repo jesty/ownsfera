@@ -18,3 +18,5 @@ rows.push(["More...","Altro...","Plus...","Más...","Mais..."],["Less...","Meno.
 rows.push(["Comments are public.","I commenti sono pubblici.","Les commentaires sont publics.","Los comentarios son públicos.","Os comentários são públicos."],["Open in ownsfera","Apri in ownsfera","Ouvrir dans ownsfera","Abrir en ownsfera","Abrir no ownsfera"],["Open in ownsfera to comment","Apri in ownsfera per commentare","Ouvrir dans ownsfera pour commenter","Abrir en ownsfera para comentar","Abrir no ownsfera para comentar"]);
 
 rows.push(["Links","Link","Liens","Enlaces","Links"],["Profile links","Link del profilo","Liens du profil","Enlaces del perfil","Links do perfil"],["Back to ownsfera","Torna a ownsfera","Retour à ownsfera","Volver a ownsfera","Voltar a ownsfera"],["ownsfera Feed","Feed di ownsfera","Flux ownsfera","Feed de ownsfera","Feed da ownsfera"]);
+
+rows.push(["Unfollow","Non seguire più","Ne plus suivre","Dejar de seguir","Deixar de seguir"]);

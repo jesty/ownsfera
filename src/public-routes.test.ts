@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import type {IncomingMessage,ServerResponse} from 'node:http';
+import {baseUrl} from './modules/feed/public-urls.js';
+import {profileFollowControl} from './server/profile-follow-control.js';
 import {handlePublicRoutes} from './server/public-routes.js';
 type Dependencies=NonNullable<Parameters<typeof handlePublicRoutes>[5]>;
 const id='a'.repeat(40);
@@ -14,7 +16,7 @@ function fixture(overrides:Partial<Dependencies>={}){
  federationMessages:async()=>{calls.push('messages');return false},
  publicComments:async()=>{calls.push('comments');return false},
  publicFile:async()=>({content:Buffer.from('<rss/>'),type:'application/rss+xml'}),
- recordFeedRead:(owner)=>{reads.push(owner)},adSenseAdsTxt:()=>'',...overrides};
+ recordFeedRead:(owner)=>{reads.push(owner)},adSenseAdsTxt:()=>'',loadSources:async()=>[],...overrides};
  async function call(urlPath:string,method='GET',headers:Record<string,string>={},guest=false,demo=false){
   const res=new EventEmitter();let status=0;let responseHeaders:Record<string,string>={};let payload:unknown;
   Object.assign(res,{writeHead:(code:number,h:Record<string,string>)=>{status=code;responseHeaders=h},end:(value:unknown)=>{payload=value;res.emit('finish')}});
@@ -45,4 +47,30 @@ test('existing public HTML receives theme before cache validation, with untouche
  const themed=fixture({publicFile:async()=>({content:Buffer.from(html),type:'text/html'})});
  assert.equal(String((await themed.call('/social/u/'+id+'/')).payload),html);
  const feed=fixture();assert.equal(String((await feed.call(path)).payload),'<rss/>');
+});
+
+test('static profile action is session-specific, never shared-cached and never leaks delegated profile state',async()=>{
+ const marker='<!-- profile-follow-action --><a>Follow</a><!-- /profile-follow-action -->';
+ const owner='u_'+id,other='u_'+'b'.repeat(40);
+ const profile='/social/u/'+id+'/';
+ const html='<html><head></head><body>'+marker+'</body></html>';
+ const calls:string[]=[];
+ const deps={publicFile:async()=>({content:Buffer.from(html),type:'text/html'}),profileAllowed:(_p:string,selected:string)=>selected===other||selected===owner,loadSources:async(p:string)=>{calls.push(p);return []}};
+ const anon=fixture(deps);const a=await anon.call(profile);assert.match(String(a.payload),/>Follow</);assert.equal(a.headers['Cache-Control'],'private, no-store');assert.equal(a.headers.Vary,'Cookie');
+ const own=fixture({...deps,session:()=>({id:owner,name:'Owner',provider:'passkey'})});assert.doesNotMatch(String((await own.call(profile)).payload),/>Follow</);
+ const logged=fixture({...deps,session:()=>({id:other,name:'Other',provider:'passkey'})});
+ assert.match(String((await logged.call(profile)).payload),/data-target=.*>Follow<\/button>/);
+ assert.doesNotMatch(String((await logged.call(profile+'?profile=u_'+'c'.repeat(40))).payload),/>Follow</);
+ assert.deepEqual(calls,[other]);
+ assert.equal((await logged.call(profile,'GET',{'if-none-match':a.headers.ETag})).status,200);
+ const followed=fixture({...deps,session:()=>({id:other,name:'Other',provider:'passkey'}),loadSources:async()=>[{slug:'source',name:'Author',url:baseUrl(owner)+'rss.xml',type:'rss',bio:'',handle:''}]});
+ assert.match(String((await followed.call(profile)).payload),/data-source="source">Unfollow<\/button>/);
+ assert.doesNotMatch(String((await followed.call(profile+'?profile='+owner)).payload),/>Unfollow</);
+});
+
+test('follow control recognizes alternate feed URLs and renders Unfollow with escaped source slug',()=>{
+ const url='https://example.org/social/u/'+id+'/';
+ const html='<!-- profile-follow-action -->guest<!-- /profile-follow-action -->';
+ assert.match(profileFollowControl(html,'u_'+id,url,'u_'+'b'.repeat(40),[{url:url+'atom.xml',slug:'a"b'}]),/data-source="a&quot;b"/);
+ assert.match(profileFollowControl(html,'u_'+id,url,'u_'+'b'.repeat(40),[{url:url+'rss.xml',slug:'source'}]),/>Unfollow<\/button>/);
 });

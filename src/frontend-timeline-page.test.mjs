@@ -23,17 +23,19 @@ async function fixture(fn){
 const markup=r=>JSON.stringify(r.toJSON());
 const click=async node=>act(async()=>node.props.onClick());
 test('feed header retains source controls, public profile and messaging',async()=>fixture(async({mount,events,callbacks})=>{
- const props={feed,sources:[{slug:'me'}],algorithm:defaultAlgorithm(),working:false,pushBusy:false,pushSettings:{sources:[]},messagingAvailable:true,...callbacks('setPriority,changePush,openMessages')};
+ const props={feed:{...feed,slug:'person'},sources:[{slug:'person'}],algorithm:defaultAlgorithm(),working:false,pushBusy:false,pushSettings:{sources:[]},messagingAvailable:true,...callbacks('setPriority,changePush,openMessages,onFollowChange')};
  const r=await mount(h(FeedProfileHeader,props));assert.match(markup(r),/Author biography/);assert.match(markup(r),/Followers/);
  const menu=r.root.findByType('details');
- assert.equal(menu.findByType('summary').props.children[0],'Links');
+ assert.equal(menu.findByType('summary').props['aria-label'],'Profile links');
+ const unfollow=r.root.findByProps({className:'sw-profile-follow-action'});assert.equal(unfollow.props.children,'Unfollow');await click(unfollow);assert.deepEqual(events.shift(),['onFollowChange',feed.url,'person']);
  assert.deepEqual(menu.findAllByType('a').map(a=>a.props.children),['Public profile','RSS','Atom','JSON Feed','Website']);
  const top=r.root.findByProps({className:'sw-feed-profile-top'});
  assert.equal(top.children[0].props.className,'sw-feed-profile-avatar');
  assert.equal(top.children[1].props.className,'sw-feed-profile-identity');
  const message=menu.findAllByType('button').find(b=>b.props.children==='Message');await click(message);assert.deepEqual(events[0],['openMessages',feed.url]);
  await act(async()=>r.update(h(FeedProfileHeader,{...props,sources:[]})));
- assert.equal(r.root.findByType('details').findAllByType('a')[0].props.children,'Follow');
+ const follow=r.root.findByProps({className:'sw-profile-follow-action'});assert.equal(follow.props.children,'Follow');await click(follow);assert.deepEqual(events.at(-1),['onFollowChange',feed.url]);
+ await act(async()=>r.update(h(FeedProfileHeader,{...props,feed,sources:[]})));assert.equal(r.root.findAllByProps({className:'sw-profile-follow-action'}).length,0);
  await act(async()=>r.update(h(FeedProfileHeader,{...props,feed:undefined})));assert.equal(r.toJSON(),null);
 }));
 test('timeline entry preserves attachments, local navigation and interaction slots',async()=>fixture(async({mount,events,callbacks})=>{

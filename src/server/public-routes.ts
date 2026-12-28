@@ -14,11 +14,13 @@ import {serveRemoteAsset} from '../modules/circles/remote-assets.js';
 import {publicPostComments,insertPublicComments} from '../modules/publications/public-files.js';
 import {privateMediaPattern} from '../modules/circles/media-access.js';
 import {escapeHtml} from '../modules/publications/render.js';
+import {load} from '../modules/profiles/repository.js';
+import {followActionMarker,profileFollowControl} from './profile-follow-control.js';
 import {privateFederation} from '../modules/circles/federation.js';
 
-const defaults={localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt};
+const defaults={localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt,loadSources:async(id:string)=>(await load(id)).sources};
 export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,url:URL,GUEST:boolean,DEMO:boolean,dependencies:typeof defaults=defaults):Promise<boolean>{
- const {localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt}=dependencies;
+ const {localIdentity,session,profileAllowed,serveMedia,federationMessages,publicFile,publicComments,recordFeedRead,adSenseAdsTxt,loadSources}=dependencies;
   if(req.method==='GET'&&(url.pathname.startsWith('/social/private-media/')||url.pathname.startsWith('/social/private-remote/'))){
    const viewer=!GUEST&&circlesEnabled()?session(req,res):null;
    if(viewer&&viewer.provider!=='anonymous'){const profile=url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);if(profileAllowed(viewer.id,profile,viewer.profileScope)&&await (url.pathname.startsWith('/social/private-remote/')?serveRemoteAsset(req,res,url.pathname,profile):servePrivateMedia(req,res,url.pathname,baseUrl(profile))))return true}
@@ -64,11 +66,23 @@ export async function handlePublicRoutes(req:IncomingMessage,res:ServerResponse,
    }
    const asset=await publicFile(url.pathname);
    if(!asset){json(res,404,{error:'Profile not found'});return true;}
-   const content=asset.type==='text/html'?Buffer.from(applyPublicPageTheme(asset.content.toString('utf8'))):asset.content;
-   const cache=DEMO?'no-store':post?'public, max-age=0, must-revalidate':asset.deadline===undefined?'public, max-age=60, must-revalidate':'public, max-age='+Math.max(0,Math.min(60,Math.floor((asset.deadline-Date.now())/1000)))+', must-revalidate';
-   const vary=privatePost?{'Vary':'Cookie'}:{};
+   let content=asset.type==='text/html'?Buffer.from(applyPublicPageTheme(asset.content.toString('utf8'))):asset.content;
+   const ownerMatch=/^\/social\/u\/([a-f0-9]{40})(?:\/index\.html)?\/?$/.exec(url.pathname);
+   const personalized=!!ownerMatch&&asset.type==='text/html'&&followActionMarker.test(content.toString('utf8'));
+   if(personalized&&ownerMatch){
+    const viewer=GUEST?localIdentity():session(req,res);
+    if(viewer){
+     const owner='u_'+ownerMatch[1];
+     const profile=GUEST?viewer.id:url.searchParams.get('profile')||defaultProfile(viewer.id,viewer.profileScope);
+     const allowed=GUEST||profileAllowed(viewer.id,profile,viewer.profileScope);
+     const sources=allowed&&profile!==owner?await loadSources(profile):[];
+     content=Buffer.from(profileFollowControl(content.toString('utf8'),owner,baseUrl(owner),allowed?profile:null,sources));
+    }
+   }
+   const cache=personalized?'private, no-store':DEMO?'no-store':post?'public, max-age=0, must-revalidate':asset.deadline===undefined?'public, max-age=60, must-revalidate':'public, max-age='+Math.max(0,Math.min(60,Math.floor((asset.deadline-Date.now())/1000)))+', must-revalidate';
+   const vary=personalized||privatePost?{'Vary':'Cookie'}:{};
    const etag='"'+createHash('sha256').update(content).digest('hex')+'"';
-   if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag,'Cache-Control':cache,...vary});res.end();return true;}
+   if(!personalized&&req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag,'Cache-Control':cache,...vary});res.end();return true;}
    res.writeHead(200,{'Content-Type':asset.type+'; charset=utf-8','Cache-Control':cache,ETag:etag,'X-Content-Type-Options':'nosniff',...vary});
    if(['application/rss+xml','application/atom+xml','application/feed+json'].includes(asset.type)){const target=/^\/social\/u\/([a-f0-9]{40})/.exec(url.pathname);if(target)res.once('finish',()=>recordFeedRead('u_'+target[1]))}
    res.end(content);return true;

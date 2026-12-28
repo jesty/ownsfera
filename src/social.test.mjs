@@ -147,9 +147,9 @@ test('public author page includes an uploaded profile photo when one is saved',a
  assert.ok(header.indexOf('class="sw-feed-profile-avatar"')<header.indexOf('class="sw-feed-profile-identity"'));
  const menu=header.match(/<details class="sw-profile-link-menu">[\s\S]*?<\/details>/)[0];
  assert.match(menu,/data-icon="chevron-down"/);
- assert.deepEqual([...menu.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map(m=>m[1]),['Follow','RSS','Atom','JSON Feed','ownsfera Feed','Back to ownsfera']);
- assert.equal([...header.matchAll(/<a /g)].length,[...menu.matchAll(/<a /g)].length);
- assert.match(menu,/href="\/social\/follow\?add=/);
+ assert.deepEqual([...menu.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map(m=>m[1]),['RSS','Atom','JSON Feed','ownsfera Feed','Back to ownsfera']);
+ assert.equal([...header.matchAll(/<a /g)].length,[...menu.matchAll(/<a /g)].length+1);
+ assert.match(header,/href="\/social\/follow\?add=/);
  assert.match(header,/aria-label="Profile statistics"/);
  assert.doesNotMatch(header,/Follow on ownsfera/);
 });

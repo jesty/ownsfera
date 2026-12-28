@@ -74,7 +74,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   await repairPublicFiles(owner,user);
   assert.ok(await publicFile('/social/u/'+owner.slice(2)+'/rss.xml'));
   const indexPath=join(publicDir,'index.html'),postPath=join(publicDir,'post',user.posts[0].id+'.html');
-  await writeFile(indexPath,(await readFile(indexPath,'utf8')).replace('public-profile-stories-v9','public-profile-stories-v8'));
+  await writeFile(indexPath,(await readFile(indexPath,'utf8')).replace('public-profile-stories-v10','public-profile-stories-v9'));
   await writeFile(postPath,'<html><head></head><body><main>Old permalink</main></body></html>');
   const oldPage=await publicFile('/social/u/'+owner.slice(2)+'/post/'+user.posts[0].id);
   assert.match(oldPage!.content.toString(),/Old permalink/);
@@ -144,7 +144,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.equal(deletion.status(),200);
   const {handlePublicRoutes}=await import('./server/public-routes.js');
   type Deps=NonNullable<Parameters<typeof handlePublicRoutes>[5]>;
-  const deps:Deps={localIdentity:()=>({...principal,provider:'local'}),session:()=>null,profileAllowed:()=>false,serveMedia:async()=>false,federationMessages:async()=>false,publicComments:async()=>false,publicFile:async()=>{throw Error('Private URL must not fall through')},recordFeedRead:()=>{},adSenseAdsTxt:()=>''};
+  const deps:Deps={localIdentity:()=>({...principal,provider:'local'}),session:()=>null,profileAllowed:()=>false,serveMedia:async()=>false,federationMessages:async()=>false,publicComments:async()=>false,publicFile:async()=>{throw Error('Private URL must not fall through')},recordFeedRead:()=>{},adSenseAdsTxt:()=>'',loadSources:async()=>[]};
   const pageUrl=new URL('post/'+secret.id,baseUrl(owner));
   const noSession=request('GET');await handlePublicRoutes(noSession.req,noSession.res,pageUrl,false,false,deps);assert.equal(noSession.status(),404);
   const member=request('GET');await handlePublicRoutes(member.req,member.res,pageUrl,false,false,{...deps,session:()=>({...principal,id:'u_'+'b'.repeat(40)}),profileAllowed:()=>true});assert.equal(member.status(),200);assert.equal(member.headers()['Cache-Control'],'private, no-store');assert.match(member.body()!,/SECRET CIRCLE/);
