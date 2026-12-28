@@ -9,7 +9,7 @@ export function PhotoMaskEditor({url,mask,onChange,circles,canAdd,renderActions,
  const active=mask?.stickers.find(s=>s.id===selected);
  const update=(id:string,patch:Partial<FaceSticker>)=>{if(mask)onChange({...mask,stickers:mask.stickers.map(s=>s.id===id?{...s,...patch}:s)})};
  const add=()=>{if(!canAdd||(mask?.stickers.length||0)>=12)return;const id=crypto.randomUUID();onChange({circleId:mask?.circleId||'',stickers:[...(mask?.stickers||[]),{id,x:50,y:45,size:30}]});setSelected(id)};
- const addMask=<button type="button" className="sw-photo-add-mask" disabled={!canAdd||(mask?.stickers.length||0)>=12} aria-label={t('Add face mask')} title={t('Add face mask')} onClick={add}><img src={FACE_STICKER_SRC} alt=""/></button>;
+ const addMask=<button type="button" className="sw-photo-add-mask" disabled={!canAdd||(mask?.stickers.length||0)>=12} aria-label={t('Add face mask')} title={t('Add face mask')} onClick={add}><span aria-hidden="true">🫣</span></button>;
  return <div className="sw-photo-mask-editor">
   <div className="sw-photo-mask-frame" ref={frame}>
    <img className="sw-photo-mask-image" src={url} alt={alt} draggable={false}/>
