@@ -2,7 +2,7 @@ export const PUSH_INTERVALS=[0,5,15,30,60] as const;
 export type PushInterval=typeof PUSH_INTERVALS[number];
 export function pushInterval(value:unknown):PushInterval{if(typeof value!=='number'||!PUSH_INTERVALS.includes(value as PushInterval))throw Error('Invalid push frequency');return value as PushInterval}
 export type PushEvent={key:string;name:string;count:number;kind:'feed'|'watch'|'comment'|'reaction';post?:string};
-export type PushBatch={first:number;events:PushEvent[];retryAt?:number};
+export type PushBatch={first:number;events:PushEvent[];retryAt?:number;deliveryIds?:Partial<Record<Exclude<PushGroup,'messages'>,string>>};
 export function appendPush(batch:PushBatch|undefined,event:PushEvent,now=Date.now()):PushBatch{
  const b=batch||{first:now,events:[]};const existing=b.events.find(e=>e.key===event.key&&e.kind===event.kind&&e.post===event.post);
  if(existing){existing.count+=event.count;existing.name=event.name}else b.events.push({...event});
@@ -27,13 +27,17 @@ export function splitPushEvents(events:PushEvent[]){
  return groups;
 }
 export function pushSummary(group:PushGroup,count:number){
- const words={feed:['unread update','unread updates'],comments:['unread comment','unread comments'],reactions:['unread reaction','unread reactions'],messages:['unread private message','unread private messages']}[group];
+ const words={feed:['new update','new updates'],comments:['new comment','new comments'],reactions:['new reaction','new reactions'],messages:['new private message','new private messages']}[group];
  return {body:quantity(count,words[0],words[1]),path:group==='feed'?'/social':group==='messages'?'/social/messages':'/social/notifications'};
 }
 
+// Only pending activity can contribute to a new push; cached unread history cannot.
 export function feedPushUnread(feeds:{key:string;unread?:number;error?:string}[],events:PushEvent[],enabled:Record<string,string[]>){
- const counts=new Map(feeds.filter(f=>!f.error&&f.unread!==undefined&&Object.hasOwn(enabled,f.key)).map(f=>[f.key,f.unread!]));
- // Cache errors/legacy sources have no reliable read state. Keep the pending count for those only.
- const unavailable=new Set(feeds.filter(f=>f.error||f.unread===undefined).map(f=>f.key));
- return [...counts.values()].reduce((n,count)=>n+count,0)+events.filter(e=>!counts.has(e.key)&&(e.kind==='watch'||unavailable.has(e.key))).reduce((n,e)=>n+e.count,0);
+ const byKey=new Map(feeds.map(f=>[f.key,f]));
+ return events.reduce((n,e)=>{
+  if(!Object.hasOwn(enabled,e.key))return n;
+  const feed=byKey.get(e.key);
+  if(e.kind==='watch'||feed?.error||feed&&feed.unread===undefined)return n+e.count;
+  return n+(feed?Math.min(e.count,feed.unread??0):0);
+ },0);
 }

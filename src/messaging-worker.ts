@@ -20,7 +20,7 @@ async function main(){
    }
    for(const job of dueMessagePush()){
     if(abort.signal.aborted||!workerLease(owner))break;
-    try{if(!pushAllowed(job.owner,job.id)){finishMessagePush(job,[],false);continue}const result=await deliverMessagePush(job.owner,job.done,()=>pushAllowed(job.owner,job.id)&&workerLease(owner));if(workerLease(owner))finishMessagePush(job,result.done,result.retry)}catch{if(workerLease(owner))finishMessagePush(job,job.done,true)}
+    try{if(!pushAllowed(job.owner,job.id)){finishMessagePush(job,[],false);continue}const result=await deliverMessagePush(job.owner,job.done,()=>pushAllowed(job.owner,job.id)&&workerLease(owner),job.id);if(workerLease(owner))finishMessagePush(job,result.done,result.retry)}catch{if(workerLease(owner))finishMessagePush(job,job.done,true)}
    }
   }
   await sleep(1000);

@@ -57,3 +57,22 @@ test('concurrent pushes are serialized and a failed display does not poison the 
  await w.push({tag:feed,body:'10 unread updates',updatedAt:10});
  assert.equal(w.visible.get(feed).body,'10 unread updates');
 });
+
+test('300 historical unread items never carry into the next notification; opening and dismissing reset just that category',async()=>{
+ const w=worker(),feed=tag('a','feed'),comments=tag('a','comments');
+ const event=(tag,count,id,updatedAt)=>({tag,count,batchId:id.repeat(64),updatedAt,path:'/social',body:count+' new updates'});
+ await w.push({tag:feed,body:'300 unread updates',updatedAt:1});
+ await w.push(event(feed,10,'a',2));
+ assert.equal(w.visible.get(feed).body,'10 new updates');
+ await w.push({tag:feed,body:'310 unread updates',updatedAt:3});assert.equal(w.visible.get(feed).body,'10 new updates');
+ await w.push(event(feed,3,'b',3));assert.equal(w.visible.get(feed).body,'13 new updates');
+ await w.push(event(feed,3,'b',4));assert.equal(w.visible.get(feed).body,'13 new updates');
+ await w.push(event(feed,5,'b',5));assert.equal(w.visible.get(feed).body,'15 new updates');
+ await w.push(event(comments,2,'c',6));assert.equal(w.visible.get(comments).body,'2 new comments');
+ await w.dispatch('notificationclick',{notification:{data:w.visible.get(feed).data,close:()=>w.visible.delete(feed)}});
+ await w.push(event(feed,4,'d',7));assert.equal(w.visible.get(feed).body,'4 new updates');
+ assert.equal(w.visible.get(comments).body,'2 new comments');
+ w.visible.delete(feed);
+ await w.push(event(feed,1,'e',8));assert.equal(w.visible.get(feed).body,'1 new update');
+ await w.push(event(feed,2,'f',7));assert.equal(w.visible.get(feed).body,'3 new updates');
+});
