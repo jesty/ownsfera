@@ -1,7 +1,7 @@
 import {appendPush,batchDue,pushInterval,splitPushEvents,pushSummary,feedPushUnread,type PushGroup,type PushBatch,type PushEvent,type PushInterval} from './push-batch.js';
 import {DEMO,demoActive,requireDemoActive} from './demo.js';
 import webpush from 'web-push';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {database,getRecord,putRecord,recordIds,storageReady,transaction} from './sqlite-store.js';
 import {pushSessionValid} from './device-sessions.js';
 import {profileAllowed,urlBlocked} from './family-store.js';
@@ -41,11 +41,11 @@ export function validatePushSubscription(value:unknown):Subscription{
 export function subscribePush(owner:string,principal:Identity,value:unknown){requireDemoActive(owner);if(!principal.sessionId)throw Error('Authenticated device required');const sub=validatePushSubscription(value),key=hash(sub.endpoint);const old=device(key);if(old&&(old.owner!==owner||old.principal!==principal.id||old.session!==principal.sessionId))remove(key);if(DEMO&&!old&&recordIds('push-device').filter(k=>device(k)?.owner===owner).length>=3)throw Error('Demo push device limit reached');putRecord('push-device',key,{owner,principal:principal.id,session:principal.sessionId,scope:principal.profileScope,sub,since:old?.owner===owner&&old.session===principal.sessionId?old.since:new Date().toISOString()} satisfies Device);return {ok:true}}
 export function unsubscribePush(principal:Identity,endpoint:unknown){if(typeof endpoint!=='string')throw Error('Invalid endpoint');const key=hash(endpoint),old=device(key);if(old&&old.principal===principal.id&&old.session===principal.sessionId)remove(key);return {ok:true}}
 function valid(d:Device){return demoActive(d.owner)&&pushSessionValid(d.principal,d.session)&&profileAllowed(d.principal,d.owner,d.scope)}
-async function deliver(d:Device,key:string,body:string,path='/social',group?:PushGroup){
+async function deliver(d:Device,key:string,body:string,path='/social',activity?:{group:PushGroup;count:number;id:string}){
  if(!sameDevice(key,d))return {ok:false,reason:'inactive'} as const;
  if(!valid(d)){remove(key);return {ok:false,reason:'inactive'} as const}
  const u=new URL(path,'https://local.invalid');if(d.owner!==d.principal)u.searchParams.set('profile',d.owner);
- const k=keys();try{await webpush.sendNotification(d.sub,JSON.stringify({title:'ownsfera',body,path:u.pathname+u.search,...(group?{tag:'ownsfera:'+hash(d.owner)+':'+group,updatedAt:Date.now()}: {})}),{TTL:300,timeout:10000,vapidDetails:{subject:'https://ownsfera.com',publicKey:k.publicKey,privateKey:k.privateKey}});return {ok:true} as const}catch(e){const code=(e as {statusCode?:number}).statusCode;if(code===404||code===410){if(sameDevice(key,d))remove(key)}else console.warn('Web Push delivery failed',code||'network');return {ok:false,reason:code===404||code===410?'expired':'delivery',statusCode:code} as const}
+ const k=keys();try{await webpush.sendNotification(d.sub,JSON.stringify({title:'ownsfera',body,path:u.pathname+u.search,...(activity?{tag:'ownsfera:'+hash(d.owner)+':'+activity.group,updatedAt:Date.now(),count:activity.count,batchId:hash(activity.id)}: {})}),{TTL:300,timeout:10000,vapidDetails:{subject:'https://ownsfera.com',publicKey:k.publicKey,privateKey:k.privateKey}});return {ok:true} as const}catch(e){const code=(e as {statusCode?:number}).statusCode;if(code===404||code===410){if(sameDevice(key,d))remove(key)}else console.warn('Web Push delivery failed',code||'network');return {ok:false,reason:code===404||code===410?'expired':'delivery',statusCode:code} as const}
 }
 const testTimes=new Map<string,number>();
 export async function testPush(owner:string,principal:Identity,endpoint:unknown){
@@ -73,20 +73,23 @@ export async function pollPush(loadFeeds:(owner:string,enabled:Set<string>)=>Pro
     for(const {d,key} of devices){
      if(!sameDevice(key,d)||!valid(d))continue;
      const marker=getRecord<{at:string;ids:string[]}>('push-cursor',key)||{at:d.since,ids:[]};
-     const rows=database().prepare('SELECT id,kind,post,created FROM interaction_notifications WHERE owner=? AND created>=? ORDER BY created,id LIMIT 200').all(owner,marker.at);
-     for(const row of rows){if(!valid(d))break;const at=String(row.created),id=String(row.id);if(at===marker.at&&marker.ids.includes(id))continue;if(at!==marker.at){marker.at=at;marker.ids=[]}marker.ids.push(id);const current=pref(owner);transaction(()=>{putRecord('push-cursor',key,marker);if((row.kind==='comment'&&current.comments||row.kind==='reaction'&&current.reactions)&&!urlBlocked(owner,String(row.post)))enqueue(key,{key:String(row.kind),name:'',count:1,kind:row.kind==='comment'?'comment':'reaction',post:String(row.post)})})}
+     const rows=database().prepare('SELECT id,kind,post,created,seen FROM interaction_notifications WHERE owner=? AND created>=? ORDER BY created,id LIMIT 200').all(owner,marker.at);
+     for(const row of rows){if(!valid(d))break;const at=String(row.created),id=String(row.id);if(at===marker.at&&marker.ids.includes(id))continue;if(at!==marker.at){marker.at=at;marker.ids=[]}marker.ids.push(id);const current=pref(owner);transaction(()=>{putRecord('push-cursor',key,marker);if(!row.seen&&(row.kind==='comment'&&current.comments||row.kind==='reaction'&&current.reactions)&&!urlBlocked(owner,String(row.post)))enqueue(key,{key:String(row.kind),name:'',count:1,kind:row.kind==='comment'?'comment':'reaction',post:String(row.post)})})}
      const b=pending(key),current=pref(owner);if(!b||!batchDue(b,current.interval??5))continue;
      const events=b.events.filter(e=>e.kind==='comment'?current.comments&&!urlBlocked(owner,e.post||''):e.kind==='reaction'?current.reactions&&!urlBlocked(owner,e.post||''):Object.hasOwn(current.sources,e.key));
      if(!events.length){clearBatch(key);continue}
      const groups=splitPushEvents(events);
-     let remaining=events;
+     let remaining=events;const deliveryIds={...b.deliveryIds};
      for(const [group,items] of groups){
-      const count=group==='feed'?feedPushUnread(feeds,items,current.sources):interactionPushUnread(owner,group);
+      const count=group==='feed'?feedPushUnread(feeds,items,current.sources):Math.min(items.reduce((n,e)=>n+e.count,0),interactionPushUnread(owner,group));
       const message=pushSummary(group,count);
-      const result=count?await deliver(d,key,message.body,message.path,group):{ok:true as const};
+      const id=deliveryIds[group]??randomUUID();deliveryIds[group]=id;
+      // Persist the opaque batch ID before I/O, including ambiguous delivery failures.
+      if(count)putRecord('push-batch',key,{...b,events:remaining,deliveryIds});
+      const result=count?await deliver(d,key,message.body,message.path,{group,count,id}):{ok:true as const};
       if(!sameDevice(key,d))break;
-      if(result.ok||result.reason!=='delivery')remaining=remaining.filter(e=>!items.includes(e));
-      if(!remaining.length)clearBatch(key);else putRecord('push-batch',key,{...b,events:remaining,retryAt:Date.now()+60000});
+      if(result.ok||result.reason!=='delivery'){remaining=remaining.filter(e=>!items.includes(e));delete deliveryIds[group]}
+      if(!remaining.length)clearBatch(key);else putRecord('push-batch',key,{...b,events:remaining,deliveryIds,retryAt:Date.now()+60000});
       if(!valid(d))break;
      }
     }
@@ -106,14 +109,13 @@ export function messagePushUnread(owner:string){
  const rows=database().prepare("SELECT m.peer,count(*) AS n FROM dm_messages m JOIN dm_threads t ON t.owner=m.owner AND t.peer=m.peer WHERE m.owner=? AND m.seen=0 AND t.state!='blocked' AND t.muted=0 GROUP BY m.peer").all(owner);
  return rows.reduce((n,r)=>{const peer=String(r.peer);return n+(familyPeerAllowed(owner,peer)&&!urlBlocked(owner,peer)&&!blocked(new URL(peer).origin)?Number(r.n):0)},0);
 }
-export async function deliverMessagePush(owner:string,previous:string[],allowed:()=>boolean){
+export async function deliverMessagePush(owner:string,previous:string[],allowed:()=>boolean,messageId:string){
  const done=new Set(previous);let retry=false;
  for(const key of recordIds('push-device')){
   if(!allowed())break;
   const d=device(key);if(!d||d.owner!==owner||!valid(d)||done.has(key))continue;
-  const count=messagePushUnread(owner);
-  if(!count){done.add(key);continue}
-  const message=pushSummary('messages',count),result=await deliver(d,key,message.body,message.path,'messages');
+  if(!messagePushUnread(owner)){done.add(key);continue}
+  const message=pushSummary('messages',1),result=await deliver(d,key,message.body,message.path,{group:'messages',count:1,id:messageId});
   if(result.ok||result.reason!=='delivery')done.add(key);else retry=true;
  }
  return {done:[...done],retry};

@@ -16,16 +16,16 @@ test('push categories preserve batch grouping but never expose source names or p
  const groups=splitPushEvents([{key:'source:a',name:'Private name',kind:'feed',count:2},{key:'watch:a',name:'Search',kind:'watch',count:1},{key:'c',name:'Secret',kind:'comment',count:1},{key:'r',name:'Secret',kind:'reaction',count:2}]);
  assert.deepEqual([...groups.keys()],['feed','comments','reactions']);
  assert.equal(groups.get('feed')?.length,2);
- assert.deepEqual(pushSummary('feed',3),{body:'3 unread updates',path:'/social'});
- assert.deepEqual(pushSummary('comments',1),{body:'1 unread comment',path:'/social/notifications'});
- assert.deepEqual(pushSummary('reactions',2),{body:'2 unread reactions',path:'/social/notifications'});
- assert.deepEqual(pushSummary('messages',2),{body:'2 unread private messages',path:'/social/messages'});
+ assert.deepEqual(pushSummary('feed',3),{body:'3 new updates',path:'/social'});
+ assert.deepEqual(pushSummary('comments',1),{body:'1 new comment',path:'/social/notifications'});
+ assert.deepEqual(pushSummary('reactions',2),{body:'2 new reactions',path:'/social/notifications'});
+ assert.deepEqual(pushSummary('messages',2),{body:'2 new private messages',path:'/social/messages'});
 });
 
-test('feed count includes currently cached unread entries and falls back only for unavailable sources',async()=>{
+test('feed count excludes historical unread entries and falls back only for unavailable sources',async()=>{
  const {feedPushUnread}=await import('./push-batch.js');
  const events=[{key:'a',name:'A',kind:'feed' as const,count:3},{key:'b',name:'B',kind:'feed' as const,count:2}];
- assert.equal(feedPushUnread([{key:'a',unread:0},{key:'b',unread:4},{key:'c',unread:5},{key:'disabled',unread:100}],events,{a:[],b:[],c:[]}),9);
+ assert.equal(feedPushUnread([{key:'a',unread:0},{key:'b',unread:4},{key:'c',unread:5},{key:'disabled',unread:100}],events,{a:[],b:[],c:[]}),2);
  assert.equal(feedPushUnread([{key:'a',unread:0},{key:'b',error:'offline'}],events,{a:[],b:[]}),2);
  assert.equal(feedPushUnread([],events,{a:[],b:[]}),0);
 });
