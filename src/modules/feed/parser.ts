@@ -75,7 +75,6 @@ export function parseFeedDocument(doc:any,feedUrl:string):Item[]{
   const rawCount=val(v['slash:comments']||v['thr:total']);if(/^\d+$/.test(rawCount)&&Number.isSafeInteger(Number(rawCount)))commentCount=Number(rawCount);
   try{const raw=val(v['wfw:commentRss'])||val(arr(v.link).find(x=>x?.['@_rel']==='replies'&&/xml/.test(x?.['@_type']||'')));if(raw)commentFeed=validMedia(new URL(raw,feedUrl||link).href)||undefined}catch{}
   const editedAt=commentsUrl?validExpiry(val(v['ownsfera:editedAt'])):undefined;
-  const editedAt=commentsUrl?validExpiry(val(v['ownsfera:editedAt'])):undefined;
   const maskedMedia=!!commentsUrl&&val(v['ownsfera:maskedMedia'])==='true';
   // A native mixed gallery's public projection includes every masked/public slot, in order.
   // Only accept author-owned public WebP URLs; never import a protected URL from a public feed.
