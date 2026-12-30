@@ -3,7 +3,7 @@ import {storyExpired,storyExpiresAt} from '../../shared/publication-placement.js
 import {displayPrivateMedia} from '../circles/media-access.js';
 import {storageReady} from '../../sqlite-store.js';
 import {isPrivateMediaUrl} from '../circles/media-access.js';
-import {isPublic,validateVisibility} from '../circles/repository.js';
+import {validateVisibility} from '../circles/repository.js';
 import {circlesEnabled} from '../circles/routes.js';
 import {privateItems} from '../circles/static-feeds.js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
@@ -24,8 +24,8 @@ import {deletePostInteractions} from '../../interactions.js';
 import {origin} from '../../comment-federation.js';
 import {publicationReference,linkPreview} from '../../link-preview.js';
 import {publicationPreview} from './preview.js';
-import {prepareMaskedStory,prepareMaskedPhoto,rehomePublicationMedia} from '../../social-media.js';
-import {hasMaskedMedia} from './masked-variants.js';
+import {prepareMaskedStory,prepareMaskedPhoto} from '../../social-media.js';
+import {applyPublicationEdit,applyPublicationVisibility,publishUnmaskedPublication} from './edit.js';
 import type {Post} from '../feed/types.js';
 export async function handlePublicationDetail(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate):Promise<boolean>{
  const id=identity.id;
@@ -94,6 +94,21 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    await mutate(id,identity,user=>{validateVisibility(id,visibility);if(maskedImages)for(const m of maskedImages)validateVisibility(id,{kind:'circles',circleIds:[m.circleId]});if(maskedVariant)validateVisibility(id,{kind:'circles',circleIds:[maskedVariant.circleId]});if(adProviderId&&!user.adProviders?.some(p=>p.id===adProviderId))throw Error('Invalid advertising provider');if(DEMO&&user.posts.length>=DEMO_MAX_POSTS)throw Error('Too many demo posts and stories');const activeStories=user.posts.filter(p=>p.type==='story'&&!storyExpired(p)).length;if(type==='story'&&activeStories>=500)throw Error('Too many active stories');user.posts.unshift(post);let count=0;user.posts=user.posts.filter(p=>p.type==='story'||++count<=500);});
    send(res,201,{post});return true;
   }
+  if(method==='PUT'&&/^posts\/[a-f0-9-]{36}$/.test(path)){
+   const pid=path.slice(6),input=await body(req);
+   const post=await mutate(id,identity,async user=>{
+    const current=user.posts.find(p=>p.id===pid);
+    if(!current||storyExpired(current))throw Error('Post not found');
+    const next=applyPublicationEdit({...current},input);
+    if(input.visibility!==undefined||input.publishUnmasked===true){
+     if(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous')throw Error('Private publication media or feature unavailable');
+     if(input.publishUnmasked===true)await publishUnmaskedPublication(id,next);
+     else await applyPublicationVisibility(id,next,input.visibility);
+    }
+    return Object.assign(current,next);
+   });
+   send(res,200,{post});return true;
+  }
   if(method==='PUT'&&/^posts\/[a-f0-9-]{36}\/visibility$/.test(path)){
    if(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous')throw Error('Private publication media or feature unavailable');
    const input=await body(req);
@@ -102,16 +117,7 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    const post=await mutate(id,identity,async user=>{
     const current=user.posts.find(p=>p.id===pid);
     if(!current||storyExpired(current))throw Error('Post not found');
-    if(hasMaskedMedia(current))throw Error(current.type==='story'?'Masked stories must remain public':'Masked publications must remain public');
-    const visibility=validateVisibility(id,input.visibility);
-    const restricted=visibility.kind!=='public';
-    if(isPublic(current)===restricted)Object.assign(current,await rehomePublicationMedia(id,current,restricted));
-    // Revalidate after the asynchronous file preparation, before committing.
-    validateVisibility(id,visibility);
-    current.visibility=restricted?visibility:undefined;
-    if(restricted)current.adProviderId=undefined;
-    current.updatedAt=new Date().toISOString();
-    return current;
+    return applyPublicationVisibility(id,current,input.visibility);
    });
    send(res,200,{post});return true;
   }

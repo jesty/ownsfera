@@ -8,6 +8,7 @@ export const flatIcons={
  circles:[{cx:12,cy:12,r:8}],
  lock:[{d:'M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4M12 14v3'}],
  edit:[{d:'m16 3 5 5M4 20l4-1L21 6a2 2 0 0 0-3-3L5 16l-1 4Z'}],
+ pencil:[{d:'m15 5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z'}],
  delete:[{d:'M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 10v7m4-7v7'}],
  close:[{d:'M6 6l12 12M18 6 6 18'}],
  'chevron-down':[{d:'m6 9 6 6 6-6'}],

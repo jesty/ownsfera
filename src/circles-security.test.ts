@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile,rename} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -281,12 +281,58 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.equal(privateMediaReferenced(movedPath,readerActor),false);
   assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
   assert.equal((await privateItems(editor,baseUrl(editor))).filter(v=>v.id===publication.id).length,1);
-  assert.equal((await edit({kind:'public'})).status(),200);
+  const republished=await edit({kind:'public'},editorIdentity,'posts/'+publication.id);
+  assert.equal(republished.status(),200);
+  const updated=JSON.parse(republished.body()!).post as Post;
+  assert.equal(updated.createdAt,publication.createdAt);
+  assert.equal(updated.id,publication.id);
+  assert.ok(updated.editedAt);
   assert.ok(mediaPublished(publicAttachmentPath));
   assert.equal(privateMediaReferenced(movedPath,readerActor),false);
   assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
   for(const name of aggregates)assert.match((await publicFile(prefix+name))!.content.toString(),/VISIBILITY TRANSITION/);
   assert.ok(await publicFile(permalink));
+
+  // A genuinely private upload has no public file until the owner publishes it
+  // from the full edit route (not the older /visibility endpoint).
+  const privateUpload=request('POST',{attachment:'initially private edit'}, {'content-type':'text/plain'});
+  await uploadMedia(privateUpload.req,privateUpload.res,editor,true);
+  assert.equal(privateUpload.status(),201);
+  const privateAttachment=JSON.parse(privateUpload.body()!).url as string;
+  const privateAttachmentPath=new URL(privateAttachment).pathname;
+  const publicCopyPath=privateAttachmentPath.replace('/private-media/','/media/');
+  const privatePost=post('FIRST PUBLIC EDIT',{kind:'circles',circleIds:[group1,group2]});
+  privatePost.image=privateAttachment;privatePost.mediaKind='file';
+  await realMutate(editor,editorIdentity,u=>{u.posts.push(privatePost)});
+  const fullEditPath='posts/'+privatePost.id;
+  const unchanged=await edit({kind:'circles',circleIds:[group2,group1]},editorIdentity,fullEditPath);
+  assert.equal(JSON.parse(unchanged.body()!).post.editedAt,undefined);
+  assert.equal(mediaPublished(publicCopyPath),false);
+  assert.equal(await publicFile(prefix+'post/'+privatePost.id),null);
+  await assert.rejects(readFile(join(root,'social','media',editor.slice(2),new URL(privateAttachment).pathname.split('/').at(-1)!)),/ENOENT/);
+  await assert.rejects(edit({kind:'public'},{...editorIdentity,id:reader},fullEditPath),/Post not found/);
+  assert.equal(privateMediaReferenced(privateAttachmentPath,readerActor),true);
+  const published=await edit({kind:'public'},editorIdentity,fullEditPath);
+  assert.equal(published.status(),200);
+  const firstPublic=JSON.parse(published.body()!).post as Post;
+  assert.equal(firstPublic.id,privatePost.id);
+  assert.equal(firstPublic.createdAt,privatePost.createdAt);
+  assert.ok(firstPublic.editedAt);
+  assert.equal(firstPublic.visibility,undefined);
+  assert.equal(new URL(firstPublic.image!).pathname,publicCopyPath);
+  assert.equal(mediaPublished(publicCopyPath),true);
+  assert.equal(privateMediaReferenced(privateAttachmentPath,readerActor),false);
+  assert.equal((await privateItems(editor,readerActor)).some(v=>v.id===privatePost.id),false);
+  assert.equal(await readPrivateFile(editor,'post-'+privatePost.id,readerActor),null);
+  for(const name of aggregates){
+   const content=(await publicFile(prefix+name))!.content.toString();
+   assert.match(content,/FIRST PUBLIC EDIT/);
+   assert.ok(!content.includes(privateAttachmentPath));
+  }
+  const editedPage=(await publicFile(prefix+'post/'+privatePost.id))!.content.toString();
+  assert.ok(editedPage.includes('datetime="'+privatePost.createdAt+'"'));
+  assert.ok(editedPage.includes('</time> <span>(edited)</span>'));
+  assert.equal(JSON.parse((await edit({kind:'public'},editorIdentity,fullEditPath)).body()!).post.editedAt,firstPublic.editedAt);
 
   // Masked photo story: upload original to private storage, generate two immutable rasters,
   // keep the same publication ID, leak neither source nor protected URL in public files.
@@ -420,5 +466,76 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.equal(remaining.images![0],pa);assert.ok(remaining.images![1].startsWith(vb.image));assert.equal(privateMediaReferenced(galleryMediaPath(va.image),readerActor),false);
   assert.equal(privateMediaReferenced(galleryMediaPath(vb.image),readerActor),true);assert.equal(await readPrivateFile(editor,'post-'+gallery.id,remote),null);
   assert.ok((await privateItems(editor,baseUrl(editor))).some(i=>i.id===maskedPost.id));
+
+  // An owner can explicitly publish the existing unmasked raster(s), including
+  // a gallery with different circles per slot. The regular edit and visibility
+  // endpoints must never expose an unmasked version as a side effect.
+  const editContent=async(pid:string,data:unknown,who=editorIdentity)=>{
+   const route='posts/'+pid,f=request('PUT',data);
+   await handlePublicationWrites(f.req,f.res,new URL('https://owner.example/api/social/'+route),route,'PUT',who,realMutate);
+   return f;
+  };
+  const publishPath=(value:string)=>value.replace('/private-media/','/media/');
+  const diskPath=(value:string)=>{const u=new URL(value).pathname.split('/');return join(root,'social','media',(u[2]==='private-media'?'private-':'')+u[3],u[4])};
+  const storyPublic=publishPath(variant.image),galleryPublic=[publishPath(va.image),publishPath(vb.image),plain];
+  const textEditResponse=await editContent(maskedPost.id,{text:'MASKED PHOTO (edited text)'});
+  const editedMasked=JSON.parse(textEditResponse.body()!).post as Post;
+  assert.equal(editedMasked.image,maskedPost.image);assert.deepEqual(editedMasked.maskedVariant,variant);
+  assert.equal(mediaPublished(new URL(storyPublic).pathname),false);
+  await assert.rejects(editContent(maskedPost.id,{visibility:{kind:'public'}}),/Masked stories must remain public/);
+  await assert.rejects(editContent(maskedPost.id,{publishUnmasked:true},{...editorIdentity,id:reader}),/Post not found/);
+  await assert.rejects(editContent(maskedPost.id,{publishUnmasked:true},{...editorIdentity,provider:'anonymous'}),/unavailable/);
+  // A missing second variant must not publish the first or commit an incomplete gallery.
+  const missing=diskPath(vb.image);
+  await rename(missing,missing+'.test');
+  try{
+   await assert.rejects(editContent(gallery.id,{publishUnmasked:true}),/ENOENT/);
+   assert.equal(mediaPublished(new URL(galleryPublic[0]).pathname),false);
+   const stillMasked=(await feedsFor(followerLocal,reader))[0].items.find(i=>i.id===gallery.id)!;
+   assert.equal(stillMasked.maskedMedia,true);
+  }finally{await rename(missing+'.test',missing)}
+  for(const [original,expected] of [[maskedPost,[storyPublic]],[gallery,galleryPublic]] as const){
+   const f=await editContent(original.id,{publishUnmasked:true,image:'https://not-author.example/other.webp'});
+   assert.equal(f.status(),200);
+   const result=JSON.parse(f.body()!).post as Post;
+   assert.equal(result.id,original.id);assert.equal(result.createdAt,original.createdAt);
+   assert.equal(result.expiresAt,original.expiresAt);
+   assert.ok(result.editedAt);assert.equal(result.updatedAt,result.editedAt);
+   assert.equal(result.maskedVariant,undefined);assert.equal(result.maskedImages,undefined);assert.equal(result.visibility,undefined);
+   assert.equal(result.image,expected[0]);
+   assert.deepEqual(result.images,original.images?expected:undefined);
+   for(const url of expected){assert.ok(mediaPublished(new URL(url).pathname))}
+   const originalVariants=original.maskedImages?.map(v=>v.image)||[original.maskedVariant!.image];
+   for(const url of originalVariants){
+    assert.deepEqual(await readFile(diskPath(publishPath(url))),await readFile(diskPath(url)));
+    assert.equal(privateMediaReferenced(new URL(url).pathname,readerActor),false);
+   }
+   assert.equal((await privateItems(editor,readerActor)).some(i=>i.id===original.id),false);
+   assert.equal(await readPrivateFile(editor,'post-'+original.id,readerActor),null);
+   const article=(await publicFile(prefix+'post/'+original.id))!.content.toString();
+   assert.ok(article.includes('</time> <span>(edited)</span>'));
+   assert.ok(article.includes('datetime="'+original.createdAt+'"'));
+   assert.ok(!article.includes('/private-media/'));
+   for(const name of ['rss.xml','atom.xml']){
+    const publicFeed=(await publicFile(prefix+name))!.content.toString();
+    const item=parseFeed(publicFeed,baseUrl(editor)+name).find(i=>i.link.endsWith(original.id))!;
+    assert.equal(item.image,expected[0]);assert.equal(item.maskedMedia,undefined);assert.equal(item.maskedStory,undefined);
+    assert.equal(item.editedAt,result.editedAt);
+    assert.equal(Math.floor(Date.parse(item.publishedAt)/1000),Math.floor(Date.parse(original.createdAt)/1000));
+    if(original.images)assert.deepEqual(item.images,expected);
+    assert.ok(!publicFeed.includes('/private-media/'));
+   }
+   const json=JSON.parse((await publicFile(prefix+'feed.json'))!.content.toString()).items.find((i:any)=>i.url.endsWith(original.id));
+   assert.equal(json.image,expected[0]);assert.equal(json.date_modified,result.editedAt);assert.equal(json.date_published,original.createdAt);
+   assert.equal(json._ownsfera_masked_story,undefined);assert.equal(json._ownsfera_masked_media,undefined);
+   if(original.images)assert.deepEqual(json.attachments.map((a:any)=>a.url),expected);
+   const repeat=await editContent(original.id,{publishUnmasked:true});
+   assert.equal(JSON.parse(repeat.body()!).post.editedAt,result.editedAt);
+  }
+  const after=(await feedsFor(followerLocal,reader))[0].items.filter(i=>i.id===maskedPost.id||i.id===gallery.id);
+  assert.equal(after.length,2);assert.ok(after.every(i=>!i.restricted&&!i.maskedStory&&!i.maskedMedia));
+  assert.deepEqual(after.find(i=>i.id===gallery.id)?.images,galleryPublic);
+  const afterView=request('GET');await handlePublicRoutes(afterView.req,afterView.res,maskedPage,false,false,maskDeps);
+  assert.equal(afterView.status(),200);assert.ok(afterView.body()?.includes(storyPublic));assert.match(afterView.body()!,/Public masked-story comment/);
  }finally{closeStorage();await rm(root,{recursive:true,force:true})}
 });
