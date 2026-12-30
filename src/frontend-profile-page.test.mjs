@@ -9,7 +9,7 @@ const h=React.createElement;
 async function fixture(fn,archiveResponse={posts:[],next:null}){
  const old=new Map(),roots=[],events=[],requests=[];
  const publicUrl='https://instance.example/social/u/'+'a'.repeat(40)+'/';
- const win={__VW_ACCOUNT_ID__:'profile',__VW_GUEST_MODE__:true,confirm:()=>true};
+ const win=Object.assign(new EventTarget(),{__VW_ACCOUNT_ID__:'profile',__VW_GUEST_MODE__:true,confirm:()=>true});
  const loc={origin:'https://instance.example',pathname:'/social/me',href:'https://instance.example/social/me'};win.location=loc;
  for(const [k,v] of Object.entries({window:win,location:loc,IS_REACT_ACT_ENVIRONMENT:true,fetch:async(url,init)=>{requests.push([url,init]);return new Response(JSON.stringify(url.includes('stats')?{followers:0,following:0,reads24h:0}:url.includes('stories/archive')?archiveResponse:{}),{status:200})}})){old.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,value:v})}
  const mount=async(element)=>{let r;await act(async()=>{r=create(element)});roots.push(r);return r};
@@ -52,34 +52,46 @@ test('profile publications retain permalink, sharing, comments and confirmed del
  win.confirm=()=>false;await click(r,'Delete');assert.equal(requests.filter(([,i])=>i.method==='DELETE').length,0);
  win.confirm=()=>true;await click(r,'Delete');assert.ok(requests.some(([url,i])=>url.endsWith('/posts/'+post.id)&&i.method==='DELETE'));
 }));
-test('visibility icon shows public, only me and circles, supports multiple circles and preserves cancel',async()=>fixture(async({mount,state,props,requests})=>{
- const post={id:'12345678-1234-1234-1234-123456789012',type:'post',title:'Visibility post',text:'Content',createdAt:'2026-01-01T00:00:00Z',image:null};
+test('profile pencil opens the editor with the current audience, supports multiple circles and preserves cancel',async()=>fixture(async({mount,state,props,requests})=>{
+ const post={id:'12345678-1234-1234-1234-123456789012',type:'post',title:'Visibility post',text:'Content',createdAt:'2026-01-01T00:00:00Z',image:null,link:null};
  const circles=[{id:'one',name:'Friends'},{id:'two',name:'Family'}];
- const {PublicationVisibilityControl}=await import('../social/features/publications/visibility-control.tsx');
+ const {PublicationEditor}=await import('../social/features/publications/publication-editor.tsx');
  let refreshed=0;
- const render=visibility=>h(PublicationVisibilityControl,{post:{...post,visibility},circles,reload:async()=>{refreshed++}});
- const r=await mount(render(undefined));
- const icon=()=>r.root.findAllByType('button').find(b=>b.props['data-visibility']);
- assert.equal(icon().props['data-visibility'],'public');
- await act(async()=>icon().props.onClick());
- const radios=()=>r.root.findAllByType('input').filter(i=>i.props.type==='radio');
+ function Probe({visibility}){
+  const [target,setTarget]=React.useState(null);
+  const full={...state,circles,posts:[{...post,visibility}]};
+  const draft=useProfileDraft(full);
+  return h(React.Fragment,null,h(ProfilePage,{...props,state:full,draft,onEdit:setTarget}),target&&h(PublicationEditor,{post:target,circles,onClose:()=>setTarget(null),onSaved:async()=>{refreshed++}}));
+ }
+ const r=await mount(h(Probe));
+ const open=async()=>act(async()=>button(r,'Edit publication').props.onClick({stopPropagation(){}}));
+ const radios=()=>r.root.findAllByType('input').filter(i=>i.props.name==='edit-visibility');
+ const submit=()=>r.root.findAllByType('button').find(b=>b.props.type==='submit');
+ await open();
+ assert.equal(radios()[0].props.checked,true);
  await act(async()=>radios()[2].props.onChange());
- assert.equal(button(r,'Save').props.disabled,true);
- const checks=r.root.findAllByType('input').filter(i=>i.props.type==='checkbox');
- await act(async()=>checks[0].props.onChange());
- await act(async()=>r.root.findAllByType('input').filter(i=>i.props.type==='checkbox')[1].props.onChange());
- await click(r,'Save');
- assert.deepEqual(JSON.parse(requests.find(([url,i])=>url.endsWith('/visibility')&&i.method==='PUT')[1].body),{visibility:{kind:'circles',circleIds:['one','two']}});
+ assert.equal(submit().props.disabled,true);
+ const checks=()=>r.root.findAllByType('input').filter(i=>i.props.type==='checkbox');
+ await act(async()=>checks()[0].props.onChange());
+ await act(async()=>checks()[1].props.onChange());
+ assert.equal(submit().props.disabled,false);
+ await act(async()=>r.root.findByType('form').props.onSubmit({preventDefault(){}}));
+ const writes=()=>requests.filter(([url,i])=>url.endsWith('/posts/'+post.id)&&i.method==='PUT');
+ assert.deepEqual(JSON.parse(writes()[0][1].body).visibility,{kind:'circles',circleIds:['one','two']});
  assert.equal(refreshed,1);
- await act(async()=>r.update(render({kind:'circles',circleIds:['one','two']})));
- assert.equal(icon().props['data-visibility'],'circles');assert.match(icon().props.title,/Friends, Family/);
- await act(async()=>icon().props.onClick());
+ assert.equal(radios().length,0);
+ await act(async()=>r.update(h(Probe,{visibility:{kind:'circles',circleIds:['one','two']}})));
+ await open();
+ assert.equal(radios()[2].props.checked,true);
+ assert.ok(checks().every(i=>i.props.checked));
  await act(async()=>radios()[1].props.onChange());
  await click(r,'Cancel');
- assert.equal(requests.filter(([url])=>url.endsWith('/visibility')).length,1);
- await act(async()=>r.update(render({kind:'private'})));
- assert.equal(icon().props['data-visibility'],'private');
- assert.match(icon().props.title,/Only me/);
+ assert.equal(writes().length,1);
+ await act(async()=>r.update(h(Probe,{visibility:{kind:'private'}})));
+ await open();
+ assert.equal(radios()[1].props.checked,true);
+ await click(r,'Cancel');
+ assert.equal(writes().length,1);
 }));
 test('profile shows publications heading and create action only when the selected tab is empty',async()=>fixture(async({mount,state,props,events})=>{
  const createdAt=new Date().toISOString();
