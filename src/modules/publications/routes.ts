@@ -26,7 +26,6 @@ import {publicationReference,linkPreview} from '../../link-preview.js';
 import {publicationPreview} from './preview.js';
 import {prepareMaskedStory,prepareMaskedPhoto,rehomePublicationMedia} from '../../social-media.js';
 import {hasMaskedMedia} from './masked-variants.js';
-import {applyPublicationEdit} from './edit.js';
 import type {Post} from '../feed/types.js';
 export async function handlePublicationDetail(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate):Promise<boolean>{
  const id=identity.id;
@@ -94,15 +93,6 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
    post.expiresAt=storyExpiresAt(post);
    await mutate(id,identity,user=>{validateVisibility(id,visibility);if(maskedImages)for(const m of maskedImages)validateVisibility(id,{kind:'circles',circleIds:[m.circleId]});if(maskedVariant)validateVisibility(id,{kind:'circles',circleIds:[maskedVariant.circleId]});if(adProviderId&&!user.adProviders?.some(p=>p.id===adProviderId))throw Error('Invalid advertising provider');if(DEMO&&user.posts.length>=DEMO_MAX_POSTS)throw Error('Too many demo posts and stories');const activeStories=user.posts.filter(p=>p.type==='story'&&!storyExpired(p)).length;if(type==='story'&&activeStories>=500)throw Error('Too many active stories');user.posts.unshift(post);let count=0;user.posts=user.posts.filter(p=>p.type==='story'||++count<=500);});
    send(res,201,{post});return true;
-  }
-  if(method==='PUT'&&/^posts\/[a-f0-9-]{36}$/.test(path)){
-   const pid=path.slice(6),input=await body(req);
-   const post=await mutate(id,identity,user=>{
-    const current=user.posts.find(p=>p.id===pid);
-    if(!current||storyExpired(current))throw Error('Post not found');
-    return applyPublicationEdit(current,input);
-   });
-   send(res,200,{post});return true;
   }
   if(method==='PUT'&&/^posts\/[a-f0-9-]{36}\/visibility$/.test(path)){
    if(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous')throw Error('Private publication media or feature unavailable');

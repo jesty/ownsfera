@@ -14,13 +14,3 @@ test('feed parser preserves ownsfera federation markers',()=>{
  assert.equal(isOwnsferaFeedDocument(feedParser.parse(native)),true);
  assert.equal(isOwnsferaFeedDocument(feedParser.parse('<rss xmlns:sw="https://ownsfera.com/ns/1"><channel><title>Unverified</title></channel></rss>')),false);
 });
-
-test('native feed retains original publication date and optional edited marker',()=>{
- const owner='u_'+'a'.repeat(40);
- const link='https://instance.example/social/u/'+owner.slice(2)+'/post/11111111-1111-4111-8111-111111111111';
- const doc='<rss xmlns:ownsfera="https://ownsfera.com/ns/1"><channel><item><guid>post-1</guid><link>'+link+'</link><title>Title</title><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate><ownsfera:editedAt>2026-12-02T10:00:00.000Z</ownsfera:editedAt></item></channel></rss>';
- const entry=parseFeed(doc,'https://instance.example/social/u/'+owner.slice(2)+'/rss.xml')[0];
- assert.equal(entry.publishedAt,'2026-12-01T10:00:00.000Z');
- assert.equal(entry.editedAt,'2026-12-02T10:00:00.000Z');
- assert.equal(parseFeed(doc.replace('<ownsfera:editedAt>2026-12-02T10:00:00.000Z</ownsfera:editedAt>',''),'https://instance.example/social/u/'+owner.slice(2)+'/rss.xml')[0].editedAt,undefined);
-});

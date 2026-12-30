@@ -34,7 +34,6 @@ import {useBlacklistEditable} from './features/sources/use-blacklist-editable';
 import {useProfileDraft} from './features/profiles/use-profile-draft';
 import {usePublicationDraft} from './features/publications/use-publication-draft';
 import {PublicationDetail} from './features/publications/publication-detail';
-import {PublicationEditor} from './features/publications/publication-editor';
 import {AdSensePlatformSettings,AdvertisingSettings} from './features/advertising/settings';
 import {FederationKeySettings} from './features/federation/key-settings';
 import {PublicStories} from './features/stories/story-viewer';
@@ -120,7 +119,7 @@ export function App(){
  useSharedComposer(page,{setKind,setAdv,setAiGenerated,setAgeRating,setAdProviderId,setTitle,setContent,setLink:setSharedLink,setFile},setError);
 
  useNetworkStatus(reload,setOffline);
- const {commentTarget,setCommentTarget,commentCounts,setCommentCounts,editTarget,setEditTarget,reactionButton,commentButton,ownMenu}=usePublicationInteractions({state,setState,setViewer,reload});
+ const {commentTarget,setCommentTarget,commentCounts,setCommentCounts,reactionButton,commentButton,ownMenu}=usePublicationInteractions({state,setState,setViewer,reload});
  const doAction=mutationAction({working,setWorking,setError,reload});
  useEffect(()=>{if(viewer?.feeds.some(feed=>feed.items.some(item=>item.restricted&&!state?.feeds.some(current=>current.slug===feed.slug&&current.items.some(i=>i.link===item.link)))))setViewer(null)},[state,viewer]);
  const {feeds,stories,timeline,hasMore,loadNext,autoMarkRead}=useTimeline({state,setState,activeFeed,algorithm,page,pageRequest,scrollingPages,scopeVersion,setPageBusy,setVisibleCount,visibleCount,pageBusy,timelineEnd,reload,setError});
@@ -138,7 +137,7 @@ export function App(){
   {section==='notifications'&&messageStatus?.available&&<button className="sw-card sw-dm-notice" onClick={()=>openMessages()}><MessageIcon/><span>{t('Messages')}</span><strong>{messageStatus.unread}</strong></button>}
   {section==='notifications'&&<Notifications api={api} t={t} onUnread={setNotificationUnread} openPost={post=>{const path=publicationDetailPath(post);if(path)nav(path)}}/>}
    <PageStatus section={section} error={error} offline={offline} loading={loading} setError={setError}/>
-   {state&&section==='post'&&<PublicationDetail page={page} revision={state.posts.find(p=>p.id===page.split('/').at(-1))?.editedAt} renderBookmark={postBookmark} profile={state.publicUrl} onEdit={id=>{const post=state.posts.find(p=>p.id===id);if(post)setEditTarget(post)}} onCount={(post,count)=>setCommentCounts(old=>({...old,[post]:count}))}/>}
+   {state&&section==='post'&&<PublicationDetail page={page} renderBookmark={postBookmark} profile={state.publicUrl} onCount={(post,count)=>setCommentCounts(old=>({...old,[post]:count}))}/>}
    {bookmarkError&&<p role="alert" className="sw-error">{bookmarkError}<button onClick={()=>setBookmarkError('')}>×</button></p>}
    {section==='bookmarks'&&<BookmarksPage bookmarks={bookmarks} bookmarkBusy={bookmarkBusy} changeBookmark={changeBookmark} feeds={state?.feeds||[]} nav={nav}/>}
    {state&&section==='timeline'&&<TimelinePage onFollowChange={profileFollowAction(doAction,nav,url=>window.location.replace(url))} state={state} activeFeed={activeFeed} feeds={feeds} stories={stories} timeline={timeline} algorithm={algorithm} working={working} pushBusy={pushBusy} pushSettings={pushSettings} setPriority={setPriority} changePush={changePush} messagingAvailable={!!messageStatus?.available} openMessages={openMessages} nav={nav} setViewer={setViewer} switchFeed={switchFeed} newPosts={newPosts} refreshTimeline={()=>refreshTimeline(reload)} visibleCount={visibleCount} hasMore={hasMore} timelineEnd={timelineEnd} pageBusy={pageBusy} loadMore={()=>loadMore(timeline.length,loadNext)} readingPaused={!!viewer||!!sharePost||menu||!!commentTarget||publicationMenuOpen} autoMarkRead={autoMarkRead} ownMenu={ownMenu} setPublicationMenuOpen={setPublicationMenuOpen} openShare={openShare} postBookmark={postBookmark} reactionButton={reactionButton} commentButton={commentButton}/>}
@@ -146,7 +145,7 @@ export function App(){
    {state&&section==='create'&&<ComposerPage editCircles={()=>nav('/social/create/circles')} circles={state.circles} visibility={visibility} setVisibility={setVisibility} draft={{postMasks,setPostMask,kind,changeKind,file,galleryFiles,ageRating,aiGenerated,adv,adProviderId,storyDesign,setStoryDesign,mediaPreview,setPrimaryFile,setGalleryFiles,previewBusy,preparedFile,setMediaPreview,setPreparedFile,setFile,content,setContent,link,setLink,detailsOpen,setDetailsOpen,title,setTitle,setAdv,setAiGenerated,setAgeRating,setAdProviderId,chooseFiles}} adProviders={state.adProviders||[]} working={working} submitPost={submitPost} messageInput={messageInput} cameraInput={cameraInput} videoCameraInput={videoCameraInput} libraryInput={libraryInput} documentInput={documentInput} setPhotoToEdit={setPhotoToEdit} setError={setError}/>}
    {state&&section==='circles'&&state.circles&&<CircleSettings circles={state.circles} working={working} action={doAction}/>}
    {state&&section==='follow'&&<FollowPage url={url} setUrl={setUrl} sourceName={sourceName} setSourceName={setSourceName} candidates={candidates} setCandidates={setCandidates} sharedChoice={sharedChoice} setSharedChoice={setSharedChoice} working={working} followLink={followLink} doAction={doAction} nav={nav} createPost={createFromChoice}/>}
-   {state&&section==='me'&&<ProfilePage state={state} draft={{nick,setNick,bio,setBio,homepage,setHomepage,editingProfile,setEditingProfile,profileCommentDraft,setProfileCommentDraft,publicationTab,setPublicationTab,myPublications}} avatarInput={avatarInput} setShowProfileQr={setShowProfileQr} reload={reload} doAction={doAction} working={working} setCreatePicker={setCreatePicker} nav={nav} onEdit={setEditTarget} commentCounts={commentCounts} setCommentTarget={setCommentTarget} openShare={openShare}/>}
+   {state&&section==='me'&&<ProfilePage state={state} draft={{nick,setNick,bio,setBio,homepage,setHomepage,editingProfile,setEditingProfile,profileCommentDraft,setProfileCommentDraft,publicationTab,setPublicationTab,myPublications}} avatarInput={avatarInput} setShowProfileQr={setShowProfileQr} reload={reload} doAction={doAction} working={working} setCreatePicker={setCreatePicker} nav={nav} commentCounts={commentCounts} setCommentTarget={setCommentTarget} openShare={openShare}/>}
    {section==='preferences'&&<PreferencesPage nav={nav}/>}
    {section==='health'&&((window as Window & {__VW_INSTANCE_ADMIN__?:boolean}).__VW_INSTANCE_ADMIN__?<><SystemHealth t={t}/><FederationKeySettings admin/></>:<p role="alert">{t('Instance administrator required')}</p>)}
    {section==='federation'&&!window.__VW_DEMO__&&!window.__VW_GUEST_MODE__&&<FederationKeySettings key={window.__VW_ACCOUNT_ID__}/>}

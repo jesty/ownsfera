@@ -24,7 +24,7 @@ const folder=(owner:string,version:string)=>{
 const membershipKey=(ids:Iterable<string>)=>createHash('sha256').update([...ids].sort().join(',')).digest('hex');
 const manifestName=(member:string)=>'manifest-'+createHash('sha256').update(member).digest('hex')+'.json';
 function item(owner:string,author:string,p:Post):Item{
- return {restrictedAudience:p.visibility?.kind==='circles'?'circles':'private',expiresAt:storyExpiresAt(p),maskedStory:p.maskedVariant?true:undefined,maskedMedia:hasMaskedMedia(p)?true:undefined,id:p.id,title:p.title||p.text.slice(0,90)||'Update',description:p.text,image:p.image,images:p.images,mediaKind:p.mediaKind,storyDesign:p.storyDesign,externalUrl:p.link||undefined,link:new URL('post/'+p.id,baseUrl(owner)).href,publishedAt:p.createdAt,editedAt:p.editedAt,type:p.type,author,ageRating:p.ageRating,aiGenerated:p.aiGenerated,adv:p.adv,restricted:true};
+ return {restrictedAudience:p.visibility?.kind==='circles'?'circles':'private',expiresAt:storyExpiresAt(p),maskedStory:p.maskedVariant?true:undefined,maskedMedia:hasMaskedMedia(p)?true:undefined,id:p.id,title:p.title||p.text.slice(0,90)||'Update',description:p.text,image:p.image,images:p.images,mediaKind:p.mediaKind,storyDesign:p.storyDesign,externalUrl:p.link||undefined,link:new URL('post/'+p.id,baseUrl(owner)).href,publishedAt:p.createdAt,type:p.type,author,ageRating:p.ageRating,aiGenerated:p.aiGenerated,adv:p.adv,restricted:true};
 }
 export function invalidatePrivate(owner:string){
  if(!storageReady())return;
