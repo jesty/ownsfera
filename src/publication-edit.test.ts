@@ -56,7 +56,7 @@ test('edit route uses authenticated owner scope and keeps existing post ID',asyn
  assert.equal(result.result.post.createdAt,stamp);
 });
 test('edit route rejects missing publications and expired stories',async()=>{
- const mut:SocialMutate=async(_id,_actor,fn)=>fn({posts:[]} as SocialUser);
+ const mut:SocialMutate=async(_id,_actor,fn)=>fn({posts:[]} as unknown as SocialUser);
  await assert.rejects(request({text:'X'},identity,mut),/Post not found/);
  const story=publication('story');
  const withStory:SocialMutate=async(_id,_actor,fn)=>fn({posts:[story]} as SocialUser);
