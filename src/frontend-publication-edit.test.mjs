@@ -76,6 +76,42 @@ test('private and circle-only posts can be published after explicit confirmation
   assert.equal(calls[n].body.image,undefined);
  }
 }));
+test('masked posts and stories publish their unmasked variants only on explicit opt-in',async()=>{
+ const image='https://owner.example/social/media/photo.webp';
+ const variant={circleId:'friends',image:'https://owner.example/social/private-media/photo.webp'};
+ for(const model of [post('post',{image,images:[image],maskedImages:[{index:0,...variant}]}),post('story',{image,maskedVariant:variant,storyDesign:{background:'#7446d9',layers:[]}})]){
+  await fixture(async({mount,calls})=>{
+  const events=[];
+  const props={post:model,circles:[],onClose:()=>events.push('close'),onSaved:async()=>events.push('reload')};
+  const r=await mount(h(PublicationEditor,props));
+  const submit=()=>r.root.findAllByType('button').find(b=>b.props.type==='submit');
+  const confirm=()=>r.root.findAllByType('input').find(i=>i.props.type==='checkbox');
+  const n=calls.length;
+  assert.match(markup(r),/Public with masks/);
+  assert.match(markup(r),/Publish all photos without masks/);
+  assert.match(markup(r),/Shared copies cannot be recalled/);
+  assert.doesNotMatch(markup(r),/Masked publications must remain public/);
+  assert.equal(submit().props.disabled,true);
+  await save(r);assert.equal(calls.length,n);
+  await act(async()=>confirm().props.onChange({target:{checked:true}}));
+  assert.equal(submit().props.disabled,false);
+  await act(async()=>confirm().props.onChange({target:{checked:false}}));
+  assert.equal(submit().props.disabled,true);
+  await change(r.root.findAllByType('textarea').at(-1),'Edited text only');
+  await save(r);assert.equal(calls[n].body.publishUnmasked,undefined);
+  await act(async()=>confirm().props.onChange({target:{checked:true}}));
+  await save(r);
+  assert.equal(calls[n+1].body.publishUnmasked,true);
+  assert.equal(calls[n+1].body.visibility,undefined);
+  assert.equal(calls[n+1].body.image,undefined);
+  assert.equal(calls[n+1].body.maskedVariant,undefined);
+  assert.equal(calls[n+1].body.maskedImages,undefined);
+  assert.deepEqual(events,['reload','close','reload','close']);
+  const unavailable=await mount(h(PublicationEditor,{...props,circles:undefined}));
+  assert.doesNotMatch(markup(unavailable),/Publish all photos without masks/);
+  });
+ }
+});
 test('story edit changes design layers without changing existing media',async()=>fixture(async({mount,calls})=>{
  const design={background:'#7446d9',layers:[]};
  const story=post('story',{storyDesign:design,image:null});

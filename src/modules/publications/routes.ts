@@ -25,7 +25,7 @@ import {origin} from '../../comment-federation.js';
 import {publicationReference,linkPreview} from '../../link-preview.js';
 import {publicationPreview} from './preview.js';
 import {prepareMaskedStory,prepareMaskedPhoto} from '../../social-media.js';
-import {applyPublicationEdit,applyPublicationVisibility} from './edit.js';
+import {applyPublicationEdit,applyPublicationVisibility,publishUnmaskedPublication} from './edit.js';
 import type {Post} from '../feed/types.js';
 export async function handlePublicationDetail(req:IncomingMessage,res:ServerResponse,url:URL,path:string,method:string,identity:Identity,mutate:SocialMutate):Promise<boolean>{
  const id=identity.id;
@@ -100,9 +100,10 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
     const current=user.posts.find(p=>p.id===pid);
     if(!current||storyExpired(current))throw Error('Post not found');
     const next=applyPublicationEdit({...current},input);
-    if(input.visibility!==undefined){
+    if(input.visibility!==undefined||input.publishUnmasked===true){
      if(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous')throw Error('Private publication media or feature unavailable');
-     await applyPublicationVisibility(id,next,input.visibility);
+     if(input.publishUnmasked===true)await publishUnmaskedPublication(id,next);
+     else await applyPublicationVisibility(id,next,input.visibility);
     }
     return Object.assign(current,next);
    });

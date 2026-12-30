@@ -21,7 +21,7 @@ ownsfera is a personal feed for news, creators, podcasts, public profiles and yo
 
 - Publish publicly, only for yourself, or for one or more of up to three custom trusted circles. Circle members must be existing local or federated followers.
 - Use **More → Audience → Edit circles** to manage your circles. Authorized private publications appear alongside public ones without duplicates.
-- Place the 🫣 privacy sticker on a photo in a post or story to publish a masked version while allowing one selected circle per photo to see the version without the sticker.
+- Place the 🫣 privacy sticker on a photo in a post or story to publish a masked version while allowing one selected circle per photo to see the version without the sticker. The author can later explicitly choose to publish all photos without the stickers in Edit; this is irreversible for copies already shared.
 - Public feeds remain unchanged; private feeds and manifests are static, with authorization for private HTML and media and signed requests between compatible servers.
 - Revocation controls future access, not previously saved copies. This is not end-to-end encryption.
 
