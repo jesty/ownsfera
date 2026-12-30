@@ -331,7 +331,7 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   }
   const editedPage=(await publicFile(prefix+'post/'+privatePost.id))!.content.toString();
   assert.ok(editedPage.includes('datetime="'+privatePost.createdAt+'"'));
-  assert.match(editedPage,/\\(edited\\)/);
+  assert.ok(editedPage.includes('</time> <span>(edited)</span>'));
   assert.equal(JSON.parse((await edit({kind:'public'},editorIdentity,fullEditPath)).body()!).post.editedAt,firstPublic.editedAt);
 
   // Masked photo story: upload original to private storage, generate two immutable rasters,
