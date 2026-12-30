@@ -38,17 +38,17 @@ export function PublicationEditor({post,circles,onClose,onSaved}:{post:Post;circ
     <label>{t('Title')}<input maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <label>{t('Your message')}<textarea rows={5} maxLength={5000} value={text} onChange={e=>setText(e.target.value)}/></label>
     <label>{t('Link URL')}<input type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://…"/></label>
-    <fieldset className="sw-visibility-dialog"><legend>{t('Change visibility')}</legend>
+    <fieldset style={{minWidth:0,width:"100%",boxSizing:"border-box",margin:0,padding:12,border:"1px solid var(--stroke)",borderRadius:10}}><legend>{t('Change visibility')}</legend>
     {!canChangeVisibility&&<p role="status">{t(post.maskedVariant||post.maskedImages?.length?'Masked publications must remain public':'Private publication media or feature unavailable')}</p>}
-    <fieldset disabled={busy||!canChangeVisibility}>
-     <label><input type="radio" name="edit-visibility" checked={visibility.kind==='public'} onChange={()=>setVisibility({kind:'public'})}/>{t('Public')}</label>
-     <label><input type="radio" name="edit-visibility" checked={visibility.kind==='private'} onChange={()=>setVisibility({kind:'private'})}/>{t('Only me')}</label>
-     {!!circles?.length&&<label><input type="radio" name="edit-visibility" checked={visibility.kind==='circles'} onChange={()=>setVisibility({kind:'circles',circleIds:current.kind==='circles'?current.circleIds.filter(v=>circles.some(c=>c.id===v)):[]})}/>{t('Trusted circles')}</label>}
-     {visibility.kind==='circles'&&circles?.map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)} onChange={()=>setVisibility({kind:'circles',circleIds:selected.includes(c.id)?selected.filter(v=>v!==c.id):[...selected,c.id]})}/>{c.name}</label>)}
+    {!canChangeVisibility?<p>{t(current.kind==='public'?'Public':current.kind==='private'?'Only me':'Trusted circles')}</p>:<div role="group" style={{display:"grid",gap:12,minWidth:0}}>
+     <label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='public'} onChange={()=>setVisibility({kind:'public'})}/>{t('Public')}</label>
+     <label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='private'} onChange={()=>setVisibility({kind:'private'})}/>{t('Only me')}</label>
+     {!!circles?.length&&<label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='circles'} onChange={()=>setVisibility({kind:'circles',circleIds:current.kind==='circles'?current.circleIds.filter(v=>circles.some(c=>c.id===v)):[]})}/>{t('Trusted circles')}</label>}
+     {visibility.kind==='circles'&&circles?.map(c=><label key={c.id} style={{display:"flex",alignItems:"center",gap:10,minWidth:0,wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="checkbox" checked={selected.includes(c.id)} onChange={()=>setVisibility({kind:'circles',circleIds:selected.includes(c.id)?selected.filter(v=>v!==c.id):[...selected,c.id]})}/>{c.name}</label>)}
      {current.kind==='public'&&visibility.kind!=='public'&&<p>{t('Changing visibility does not remove copies already shared.')}</p>}
      {current.kind!=='public'&&visibility.kind==='public'&&<p>{t('This publication will be visible to everyone.')}</p>}
      {post.adProviderId&&visibility.kind!=='public'&&<p>{t('The ad provider will be removed from this publication.')}</p>}
-    </fieldset></fieldset>
+    </div>}</fieldset>
     <p className="sw-hint">{t('Existing media stays unchanged when editing.')}</p>
     {error&&<p role="alert" className="sw-warning">{t(error)}</p>}
     <div className="sw-profile-editor-actions"><button type="button" className="sw-secondary" disabled={busy} onClick={onClose}>{t('Cancel')}</button><button type="submit" className="sw-primary" disabled={busy||!changed||!validVisibility||(!title.trim()&&!text.trim()&&!post.image&&!link.trim()&&!design.layers.length)}>{busy?t('Saving…'):t('Save changes')}</button></div>
