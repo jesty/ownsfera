@@ -78,7 +78,7 @@ test('dates show edited marker in the timeline and story viewer only when edited
 test('application mounts the editor selected by publication actions',async()=>{
  const {readFile}=await import('node:fs/promises');
  const source=await readFile(new URL('../social/main.tsx',import.meta.url),'utf8');
- assert.ok(source.includes('{editTarget&&<PublicationEditor key={editTarget.id} post={editTarget} onClose={()=>setEditTarget(null)} onSaved={reload}/>}'));
+ assert.ok(source.includes('{editTarget&&<PublicationEditor key={editTarget.id} post={editTarget} circles={state?.circles} onClose={()=>setEditTarget(null)} onSaved={reload}/>}'));
  assert.ok(source.includes('onEdit={setEditTarget}'));
  for(const path of ['../social/pages/profile.tsx','../social/comments.tsx','../social/features/publications/publication-detail.tsx']){
   const code=await readFile(new URL(path,import.meta.url),'utf8');

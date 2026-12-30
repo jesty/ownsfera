@@ -97,10 +97,22 @@ export async function handlePublicationWrites(req:IncomingMessage,res:ServerResp
   }
   if(method==='PUT'&&/^posts\/[a-f0-9-]{36}$/.test(path)){
    const pid=path.slice(6),input=await body(req);
-   const post=await mutate(id,identity,user=>{
+   const post=await mutate(id,identity,async user=>{
     const current=user.posts.find(p=>p.id===pid);
     if(!current||storyExpired(current))throw Error('Post not found');
-    return applyPublicationEdit(current,input);
+    const next=applyPublicationEdit({...current},input);
+    if(input.visibility!==undefined){
+     if(!circlesEnabled()||identity.provider==='local'||identity.provider==='anonymous')throw Error('Private publication media or feature unavailable');
+     if(hasMaskedMedia(current))throw Error(current.type==='story'?'Masked stories must remain public':'Masked publications must remain public');
+     const visibility=validateVisibility(id,input.visibility);
+     const restricted=visibility.kind!=='public';
+     if(isPublic(current)===restricted)Object.assign(next,await rehomePublicationMedia(id,current,restricted));
+     validateVisibility(id,visibility);
+     next.visibility=restricted?visibility:undefined;
+     if(restricted)next.adProviderId=undefined;
+     next.updatedAt=next.editedAt=new Date().toISOString();
+    }
+    return Object.assign(current,next);
    });
    send(res,200,{post});return true;
   }

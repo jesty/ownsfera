@@ -158,7 +158,7 @@ export function App(){
    {state&&section==='algorithm'&&<AlgorithmPage algorithm={algorithm} working={working} nav={nav} updateAlgorithm={updateAlgorithm} saveAlgorithm={saveAlgorithm}/>}
    {state&&section==='settings'&&<FollowedPage state={state} algorithm={algorithm} pushSettings={pushSettings} working={working} pushBusy={pushBusy} blacklistEditable={blacklistEditable} changePush={changePush} setPriority={setPriority} doAction={doAction}/>}
   </main>
-  {editTarget&&<PublicationEditor key={editTarget.id} post={editTarget} onClose={()=>setEditTarget(null)} onSaved={reload}/>}
+  {editTarget&&<PublicationEditor key={editTarget.id} post={editTarget} circles={state?.circles} onClose={()=>setEditTarget(null)} onSaved={reload}/>}
   <PhotoEditingOverlays avatarInput={avatarInput} selectAvatar={selectAvatar} photoToEdit={photoToEdit} avatarSaving={avatarSaving} cancel={()=>setPhotoToEdit(null)} apply={photoApplyAction({photoToEdit,saveAvatar,galleryFiles,setGalleryFiles,setPhotoToEdit,setPrimaryFile,messageInput})}/>
   {showProfileQr&&state&&<ProfileQr url={state.publicUrl} onClose={()=>setShowProfileQr(false)} t={t}/>}
   {showScanner&&<QrScanner onClose={()=>setShowScanner(false)} onFollow={link=>{setShowScanner(false);nav('/social/follow?add='+encodeURIComponent(link))}} t={t}/>}

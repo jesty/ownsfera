@@ -1,5 +1,4 @@
 import React,{useState,type Dispatch,type SetStateAction} from 'react';
-import {PublicationVisibilityControl} from './visibility-control';
 import {ReactionButton} from '../../interactions';
 import {CommentButton,PublicationMenu,type CommentTarget} from '../../comments';
 import {publicationDetailPath} from '../../shared/navigation';
@@ -20,8 +19,7 @@ export function usePublicationInteractions({state,setState,setViewer,reload}:Pro
  const ownMenu=(id:string,onOpen?:(v:boolean)=>void)=>{
   const post=state?.posts.find(p=>p.id===id);
   const menu=<PublicationMenu key={id} policy={post?.commentPolicy} onPolicy={p=>updatePublicationPolicy(id,p)} onEdit={post?()=>{setViewer(null);setEditTarget(post)}:undefined} onDelete={()=>deletePublication(id)} onOpen={onOpen} t={t}/>;
-  if(!post||!state?.circles)return menu;
-  return <React.Fragment key={id}><PublicationVisibilityControl post={post} circles={state.circles} onOpen={onOpen} reload={async()=>{setViewer(null);await reload()}}/>{menu}</React.Fragment>;
+  return menu;
  };
 
  return {commentTarget,setCommentTarget,commentCounts,setCommentCounts,editTarget,setEditTarget,reactionButton,commentButton,ownMenu};
