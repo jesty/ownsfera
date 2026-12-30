@@ -12,12 +12,14 @@ export function PublicationEditor({post,onClose,onSaved}:{post:Post;onClose:()=>
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy){e.stopPropagation();onClose()}};window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[busy,onClose]);
  const originalDesign=post.storyDesign||defaultStoryDesign();
- const changed=title.trim()!==post.title||text.trim()!==post.text||link.trim()!==(post.link||'')||(post.type==='story'&&JSON.stringify(design)!==JSON.stringify(originalDesign));
+ const designChanged=post.type==='story'&&JSON.stringify(design)!==JSON.stringify(originalDesign);
+ const existingMedia=post.image?new File([],post.mediaKind==='video'?'existing.mp4':'existing.webp',{type:post.mediaKind==='video'?'video/mp4':'image/webp'}):null;
+ const changed=title.trim()!==post.title||text.trim()!==post.text||link.trim()!==(post.link||'')||designChanged;
  const save=async(e:FormEvent)=>{
   e.preventDefault();if(!changed||busy)return;
   setBusy(true);setError('');
   try{
-   await api('posts/'+post.id,'PUT',{title,text,link:link||null,...(post.type==='story'?{storyDesign:design}:{})});
+   await api('posts/'+post.id,'PUT',{title,text,link:link||null,...(designChanged?{storyDesign:design}:{})});
    await onSaved();onClose();
   }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  };
@@ -25,7 +27,7 @@ export function PublicationEditor({post,onClose,onSaved}:{post:Post;onClose:()=>
   <section className="sw-comments-panel" role="dialog" aria-modal="true" aria-label={t('Edit publication')} style={{maxHeight:'90vh',overflowY:'auto',maxWidth:620}}>
    <header><h2>{t(post.type==='story'?'Edit story':'Edit post')}</h2><button type="button" disabled={busy} onClick={onClose} aria-label={t('Close')}>×</button></header>
    <form className="sw-form" onSubmit={e=>void save(e)}>
-    {post.type==='story'&&<StoryComposer design={design} onChange={setDesign} file={null} preview={post.image} onRemove={()=>{}} link={link} circles={[]} publicAudience={false} t={t}/>}
+    {post.type==='story'&&<StoryComposer design={design} onChange={setDesign} file={existingMedia} preview={post.image} onRemove={()=>{}} lockedMedia link={link} circles={[]} publicAudience={false} t={t}/>}
     <label>{t('Title')}<input maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <label>{t('Your message')}<textarea rows={5} maxLength={5000} value={text} onChange={e=>setText(e.target.value)}/></label>
     <label>{t('Link URL')}<input type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://…"/></label>
