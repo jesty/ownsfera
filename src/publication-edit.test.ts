@@ -8,6 +8,7 @@ import type {SocialMutate} from './modules/profiles/mutations.js';
 import {handlePublicationWrites} from './modules/publications/routes.js';
 import {applyPublicationEdit} from './modules/publications/edit.js';
 import {storyExpiresAt} from './shared/publication-placement.js';
+import {sameVisibility} from './shared/circles.js';
 
 const owner='u_'+'a'.repeat(40);
 const identity={id:owner,name:'Owner',provider:'passkey'} as Identity;
@@ -61,4 +62,29 @@ test('edit route rejects missing publications and expired stories',async()=>{
  const story=publication('story');
  const withStory:SocialMutate=async(_id,_actor,fn)=>fn({posts:[story]} as SocialUser);
  await assert.rejects(request({text:'X'},identity,withStory),/Post not found/);
+});
+
+test('visibility equality handles implicit public, private and unordered circles',()=>{
+ assert.ok(sameVisibility(undefined,{kind:'public'}));
+ assert.ok(sameVisibility({kind:'private'},{kind:'private'}));
+ assert.ok(sameVisibility({kind:'circles',circleIds:['a','b']},{kind:'circles',circleIds:['b','a']}));
+ assert.equal(sameVisibility({kind:'circles',circleIds:['a']},{kind:'circles',circleIds:['b']}),false);
+ assert.equal(sameVisibility({kind:'circles',circleIds:['a']},{kind:'circles',circleIds:['a','b']}),false);
+ assert.equal(sameVisibility({kind:'private'},{kind:'public'}),false);
+});
+test('editing only the audience publishes an owner-only post, without changing its date',async()=>{
+ const post={...publication(),visibility:{kind:'private'} as const};
+ const mut:SocialMutate=async(_id,_actor,fn)=>fn({posts:[post]} as unknown as SocialUser);
+ const original=await request({visibility:{kind:'private'}},identity,mut);
+ assert.equal(original.result.post.editedAt,undefined);
+ const published=await request({visibility:{kind:'public'}},identity,mut);
+ assert.equal(published.status,200);
+ assert.equal(published.result.post.visibility,undefined);
+ assert.equal(published.result.post.id,post.id);
+ assert.equal(published.result.post.createdAt,stamp);
+ assert.equal(published.result.post.text,'Original');
+ assert.ok(published.result.post.editedAt);
+ assert.equal(published.result.post.updatedAt,published.result.post.editedAt);
+ const repeated=await request({visibility:{kind:'public'}},identity,mut);
+ assert.equal(repeated.result.post.editedAt,published.result.post.editedAt);
 });

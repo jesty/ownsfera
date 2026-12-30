@@ -281,12 +281,58 @@ test('circle snapshots, membership isolation, revocation and signed requests',as
   assert.equal(privateMediaReferenced(movedPath,readerActor),false);
   assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
   assert.equal((await privateItems(editor,baseUrl(editor))).filter(v=>v.id===publication.id).length,1);
-  assert.equal((await edit({kind:'public'})).status(),200);
+  const republished=await edit({kind:'public'},editorIdentity,'posts/'+publication.id);
+  assert.equal(republished.status(),200);
+  const updated=JSON.parse(republished.body()!).post as Post;
+  assert.equal(updated.createdAt,publication.createdAt);
+  assert.equal(updated.id,publication.id);
+  assert.ok(updated.editedAt);
   assert.ok(mediaPublished(publicAttachmentPath));
   assert.equal(privateMediaReferenced(movedPath,readerActor),false);
   assert.equal(await readPrivateFile(editor,'post-'+publication.id,readerActor),null);
   for(const name of aggregates)assert.match((await publicFile(prefix+name))!.content.toString(),/VISIBILITY TRANSITION/);
   assert.ok(await publicFile(permalink));
+
+  // A genuinely private upload has no public file until the owner publishes it
+  // from the full edit route (not the older /visibility endpoint).
+  const privateUpload=request('POST',{attachment:'initially private edit'}, {'content-type':'text/plain'});
+  await uploadMedia(privateUpload.req,privateUpload.res,editor,true);
+  assert.equal(privateUpload.status(),201);
+  const privateAttachment=JSON.parse(privateUpload.body()!).url as string;
+  const privateAttachmentPath=new URL(privateAttachment).pathname;
+  const publicCopyPath=privateAttachmentPath.replace('/private-media/','/media/');
+  const privatePost=post('FIRST PUBLIC EDIT',{kind:'circles',circleIds:[group1,group2]});
+  privatePost.image=privateAttachment;privatePost.mediaKind='file';
+  await realMutate(editor,editorIdentity,u=>{u.posts.push(privatePost)});
+  const fullEditPath='posts/'+privatePost.id;
+  const unchanged=await edit({kind:'circles',circleIds:[group2,group1]},editorIdentity,fullEditPath);
+  assert.equal(JSON.parse(unchanged.body()!).post.editedAt,undefined);
+  assert.equal(mediaPublished(publicCopyPath),false);
+  assert.equal(await publicFile(prefix+'post/'+privatePost.id),null);
+  await assert.rejects(readFile(join(root,'social','media',editor.slice(2),new URL(privateAttachment).pathname.split('/').at(-1)!)),/ENOENT/);
+  await assert.rejects(edit({kind:'public'},{...editorIdentity,id:reader},fullEditPath),/Post not found/);
+  assert.equal(privateMediaReferenced(privateAttachmentPath,readerActor),true);
+  const published=await edit({kind:'public'},editorIdentity,fullEditPath);
+  assert.equal(published.status(),200);
+  const firstPublic=JSON.parse(published.body()!).post as Post;
+  assert.equal(firstPublic.id,privatePost.id);
+  assert.equal(firstPublic.createdAt,privatePost.createdAt);
+  assert.ok(firstPublic.editedAt);
+  assert.equal(firstPublic.visibility,undefined);
+  assert.equal(new URL(firstPublic.image!).pathname,publicCopyPath);
+  assert.equal(mediaPublished(publicCopyPath),true);
+  assert.equal(privateMediaReferenced(privateAttachmentPath,readerActor),false);
+  assert.equal((await privateItems(editor,readerActor)).some(v=>v.id===privatePost.id),false);
+  assert.equal(await readPrivateFile(editor,'post-'+privatePost.id,readerActor),null);
+  for(const name of aggregates){
+   const content=(await publicFile(prefix+name))!.content.toString();
+   assert.match(content,/FIRST PUBLIC EDIT/);
+   assert.ok(!content.includes(privateAttachmentPath));
+  }
+  const editedPage=(await publicFile(prefix+'post/'+privatePost.id))!.content.toString();
+  assert.ok(editedPage.includes('datetime="'+privatePost.createdAt+'"'));
+  assert.match(editedPage,/\\(edited\\)/);
+  assert.equal(JSON.parse((await edit({kind:'public'},editorIdentity,fullEditPath)).body()!).post.editedAt,firstPublic.editedAt);
 
   // Masked photo story: upload original to private storage, generate two immutable rasters,
   // keep the same publication ID, leak neither source nor protected URL in public files.

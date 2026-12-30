@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState,type FormEvent} from 'react';
 import {api} from '../../api/client';
-import type {Circle,Visibility} from '../../../src/shared/circles';
+import {sameVisibility,type Circle,type Visibility} from '../../../src/shared/circles';
 import type {Post} from '../../model/types';
 import {t} from '../../shared/i18n';
 import {StoryComposer} from '../../publication-editor';
@@ -13,8 +13,10 @@ export function PublicationEditor({post,circles,onClose,onSaved}:{post:Post;circ
  const current:Visibility=post.visibility||{kind:'public'};
  const [visibility,setVisibility]=useState<Visibility>(current);
  const selected=visibility.kind==='circles'?visibility.circleIds:[];
- const visibilityChanged=visibility.kind!==current.kind||(visibility.kind==='circles'&&current.kind==='circles'&&(selected.length!==current.circleIds.length||selected.some(v=>!current.circleIds.includes(v))));
- const validVisibility=!visibilityChanged||visibility.kind!=='circles'||selected.length>0&&selected.every(v=>circles?.some(c=>c.id===v));
+ const visibilityChanged=!sameVisibility(current,visibility);
+ const makingPublic=current.kind!=='public'&&visibility.kind==='public';
+ const [publicConfirmed,setPublicConfirmed]=useState(false);
+ const validVisibility=(!makingPublic||publicConfirmed)&&(!visibilityChanged||visibility.kind!=='circles'||selected.length>0&&selected.every(v=>circles?.some(c=>c.id===v)));
  const canChangeVisibility=!!circles&&!post.maskedVariant&&!post.maskedImages?.length;
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy){e.stopPropagation();onClose()}};window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[busy,onClose]);
@@ -41,12 +43,12 @@ export function PublicationEditor({post,circles,onClose,onSaved}:{post:Post;circ
     <fieldset style={{minWidth:0,width:"100%",boxSizing:"border-box",margin:0,padding:12,border:"1px solid var(--stroke)",borderRadius:10}}><legend>{t('Change visibility')}</legend>
     {!canChangeVisibility&&<p role="status">{t(post.maskedVariant||post.maskedImages?.length?'Masked publications must remain public':'Private publication media or feature unavailable')}</p>}
     {!canChangeVisibility?<p>{t(current.kind==='public'?'Public':current.kind==='private'?'Only me':'Trusted circles')}</p>:<div role="group" style={{display:"grid",gap:12,minWidth:0}}>
-     <label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='public'} onChange={()=>setVisibility({kind:'public'})}/>{t('Public')}</label>
+     <label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='public'} onChange={()=>{setPublicConfirmed(false);setVisibility({kind:'public'})}}/>{t('Public')}</label>
      <label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='private'} onChange={()=>setVisibility({kind:'private'})}/>{t('Only me')}</label>
      {!!circles?.length&&<label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,overflowWrap:"normal",wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="radio" name="edit-visibility" checked={visibility.kind==='circles'} onChange={()=>setVisibility({kind:'circles',circleIds:current.kind==='circles'?current.circleIds.filter(v=>circles.some(c=>c.id===v)):[]})}/>{t('Trusted circles')}</label>}
      {visibility.kind==='circles'&&circles?.map(c=><label key={c.id} style={{display:"flex",alignItems:"center",gap:10,minWidth:0,wordBreak:"normal"}}><input style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} type="checkbox" checked={selected.includes(c.id)} onChange={()=>setVisibility({kind:'circles',circleIds:selected.includes(c.id)?selected.filter(v=>v!==c.id):[...selected,c.id]})}/>{c.name}</label>)}
      {current.kind==='public'&&visibility.kind!=='public'&&<p>{t('Changing visibility does not remove copies already shared.')}</p>}
-     {current.kind!=='public'&&visibility.kind==='public'&&<p>{t('This publication will be visible to everyone.')}</p>}
+     {makingPublic&&<label style={{display:"flex",alignItems:"center",gap:10,minWidth:0,wordBreak:"normal"}}><input type="checkbox" style={{width:20,minWidth:20,height:20,minHeight:20,flex:"0 0 20px",padding:0,margin:0}} disabled={busy} checked={publicConfirmed} onChange={e=>setPublicConfirmed(e.target.checked)}/>{t('This publication will be visible to everyone.')}</label>}
      {post.adProviderId&&visibility.kind!=='public'&&<p>{t('The ad provider will be removed from this publication.')}</p>}
     </div>}</fieldset>
     <p className="sw-hint">{t('Existing media stays unchanged when editing.')}</p>

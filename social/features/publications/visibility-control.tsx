@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {FlatIcon} from '../../components/flat-icon';
 import {api} from '../../api/client';
 import {t} from '../../shared/i18n';
-import type {Circle,Visibility} from '../../../src/shared/circles';
+import {sameVisibility,type Circle,type Visibility} from '../../../src/shared/circles';
 import type {Post} from '../../model/types';
 
 type Props={post:Post;circles:Circle[];reload:()=>Promise<void>;onOpen?:(open:boolean)=>void;disabled?:boolean};
@@ -14,7 +14,7 @@ export function PublicationVisibilityControl({post,circles,reload,onOpen,disable
  const dialog=useRef<HTMLDialogElement>(null),id=useId();
  const label=current.kind==='public'?t('Public'):current.kind==='private'?t('Only me'):circles.filter(c=>current.circleIds.includes(c.id)).map(c=>c.name).join(', ')||t('Trusted circles');
  const selected=draft.kind==='circles'?draft.circleIds:[];
- const changed=draft.kind!==current.kind||(draft.kind==='circles'&&current.kind==='circles'&&(selected.length!==current.circleIds.length||selected.some(v=>!current.circleIds.includes(v))));
+ const changed=!sameVisibility(current,draft);
  const valid=draft.kind!=='circles'||selected.length>0&&selected.every(v=>circles.some(c=>c.id===v));
  const close=()=>{setOpen(false);onOpen?.(false)};
  useEffect(()=>{if(!open)return;const node=dialog.current;if(node&&!node.open){if(typeof node.showModal==='function')node.showModal();else node.setAttribute('open','')}},[open]);

@@ -1,6 +1,10 @@
 import type {Post} from '../feed/types.js';
 import {clean,validMedia} from '../feed/parser.js';
 import {validateStoryDesign} from '../../shared/publication-design.js';
+import {sameVisibility} from '../../shared/circles.js';
+import {isPublic,validateVisibility} from '../circles/repository.js';
+import {rehomePublicationMedia} from '../../social-media.js';
+import {hasMaskedMedia} from './masked-variants.js';
 
 /** Only authored fields are editable. Ownership is enforced by the caller's account-scoped mutation. */
 export function applyPublicationEdit(current:Post,input:unknown,now=new Date().toISOString()):Post{
@@ -23,4 +27,19 @@ export function applyPublicationEdit(current:Post,input:unknown,now=new Date().t
  if(title===current.title&&text===current.text&&link===current.link&&JSON.stringify(storyDesign)===JSON.stringify(current.storyDesign))return current;
  Object.assign(current,{title,text,link,storyDesign,updatedAt:now,editedAt:now});
  return current;
+}
+
+/** Called inside the authenticated owner's serialized mutation, with the feature enabled. */
+export async function applyPublicationVisibility(owner:string,post:Post,input:unknown):Promise<Post>{
+ if(hasMaskedMedia(post))throw Error(post.type==='story'?'Masked stories must remain public':'Masked publications must remain public');
+ const visibility=validateVisibility(owner,input);
+ if(sameVisibility(post.visibility,visibility))return post;
+ const restricted=visibility.kind!=='public';
+ if(isPublic(post)===restricted)Object.assign(post,await rehomePublicationMedia(owner,post,restricted));
+ // Revalidate after asynchronous media preparation, before committing.
+ validateVisibility(owner,visibility);
+ post.visibility=restricted?visibility:undefined;
+ if(restricted)post.adProviderId=undefined;
+ post.updatedAt=post.editedAt=new Date().toISOString();
+ return post;
 }

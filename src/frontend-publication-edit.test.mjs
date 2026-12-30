@@ -48,6 +48,34 @@ test('edit dialog supports cancel, restoring fields and server errors',async()=>
  assert.equal(closed,1);
  assert.equal(calls.length,0);
 }));
+test('private and circle-only posts can be published after explicit confirmation',async()=>fixture(async({mount,calls})=>{
+ for(const visibility of [{kind:'private'},{kind:'circles',circleIds:['friends']}]){
+  const r=await mount(h(PublicationEditor,{post:post('post',{visibility}),circles:[{id:'friends',name:'Friends',members:[]}],onClose:()=>{},onSaved:async()=>{}}));
+  const submit=()=>r.root.findAllByType('button').find(b=>b.props.type==='submit');
+  const radios=()=>r.root.findAllByType('input').filter(i=>i.props.name==='edit-visibility');
+  const choose=async i=>act(async()=>radios()[i].props.onChange());
+  const confirm=()=>r.root.findAllByType('input').find(i=>i.props.type==='checkbox');
+  const n=calls.length;
+  assert.equal(submit().props.disabled,true);
+  await choose(0);
+  assert.match(markup(r),/This publication will be visible to everyone/);
+  assert.equal(submit().props.disabled,true);
+  await save(r);
+  assert.equal(calls.length,n);
+  await act(async()=>confirm().props.onChange({target:{checked:true}}));
+  assert.equal(submit().props.disabled,false);
+  await choose(1);
+  await choose(0);
+  assert.equal(confirm().props.checked,false);
+  assert.equal(submit().props.disabled,true);
+  await act(async()=>confirm().props.onChange({target:{checked:true}}));
+  await save(r);
+  assert.equal(calls.length,n+1);
+  assert.deepEqual(calls[n].body.visibility,{kind:'public'});
+  assert.equal(calls[n].body.createdAt,undefined);
+  assert.equal(calls[n].body.image,undefined);
+ }
+}));
 test('story edit changes design layers without changing existing media',async()=>fixture(async({mount,calls})=>{
  const design={background:'#7446d9',layers:[]};
  const story=post('story',{storyDesign:design,image:null});
