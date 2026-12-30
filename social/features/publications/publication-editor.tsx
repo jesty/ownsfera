@@ -1,4 +1,4 @@
-import React,{useEffect,useState,type FormEvent} from 'react';
+import React,{useEffect,useMemo,useState,type FormEvent} from 'react';
 import {api} from '../../api/client';
 import type {Post} from '../../model/types';
 import {t} from '../../shared/i18n';
@@ -13,7 +13,7 @@ export function PublicationEditor({post,onClose,onSaved}:{post:Post;onClose:()=>
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy){e.stopPropagation();onClose()}};window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[busy,onClose]);
  const originalDesign=post.storyDesign||defaultStoryDesign();
  const designChanged=post.type==='story'&&JSON.stringify(design)!==JSON.stringify(originalDesign);
- const existingMedia=post.image?new File([],post.mediaKind==='video'?'existing.mp4':'existing.webp',{type:post.mediaKind==='video'?'video/mp4':'image/webp'}):null;
+ const existingMedia=useMemo(()=>post.image?new File([],post.mediaKind==='video'?'existing.mp4':'existing.webp',{type:post.mediaKind==='video'?'video/mp4':'image/webp'}):null,[post.image,post.mediaKind]);
  const changed=title.trim()!==post.title||text.trim()!==post.text||link.trim()!==(post.link||'')||designChanged;
  const save=async(e:FormEvent)=>{
   e.preventDefault();if(!changed||busy)return;
