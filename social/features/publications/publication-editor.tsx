@@ -14,7 +14,7 @@ export function PublicationEditor({post,circles,onClose,onSaved}:{post:Post;circ
  const [visibility,setVisibility]=useState<Visibility>(current);
  const selected=visibility.kind==='circles'?visibility.circleIds:[];
  const visibilityChanged=visibility.kind!==current.kind||(visibility.kind==='circles'&&current.kind==='circles'&&(selected.length!==current.circleIds.length||selected.some(v=>!current.circleIds.includes(v))));
- const validVisibility=visibility.kind!=='circles'||selected.length>0&&selected.every(v=>circles?.some(c=>c.id===v));
+ const validVisibility=!visibilityChanged||visibility.kind!=='circles'||selected.length>0&&selected.every(v=>circles?.some(c=>c.id===v));
  const canChangeVisibility=!!circles&&!post.maskedVariant&&!post.maskedImages?.length;
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy){e.stopPropagation();onClose()}};window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[busy,onClose]);
@@ -38,7 +38,9 @@ export function PublicationEditor({post,circles,onClose,onSaved}:{post:Post;circ
     <label>{t('Title')}<input maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <label>{t('Your message')}<textarea rows={5} maxLength={5000} value={text} onChange={e=>setText(e.target.value)}/></label>
     <label>{t('Link URL')}<input type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://…"/></label>
-    {canChangeVisibility&&<fieldset disabled={busy}><legend>{t('Change visibility')}</legend>
+    <fieldset className="sw-visibility-dialog"><legend>{t('Change visibility')}</legend>
+    {!canChangeVisibility&&<p role="status">{t(post.maskedVariant||post.maskedImages?.length?'Masked publications must remain public':'Private publication media or feature unavailable')}</p>}
+    <fieldset disabled={busy||!canChangeVisibility}>
      <label><input type="radio" name="edit-visibility" checked={visibility.kind==='public'} onChange={()=>setVisibility({kind:'public'})}/>{t('Public')}</label>
      <label><input type="radio" name="edit-visibility" checked={visibility.kind==='private'} onChange={()=>setVisibility({kind:'private'})}/>{t('Only me')}</label>
      {!!circles?.length&&<label><input type="radio" name="edit-visibility" checked={visibility.kind==='circles'} onChange={()=>setVisibility({kind:'circles',circleIds:current.kind==='circles'?current.circleIds.filter(v=>circles.some(c=>c.id===v)):[]})}/>{t('Trusted circles')}</label>}
@@ -46,7 +48,7 @@ export function PublicationEditor({post,circles,onClose,onSaved}:{post:Post;circ
      {current.kind==='public'&&visibility.kind!=='public'&&<p>{t('Changing visibility does not remove copies already shared.')}</p>}
      {current.kind!=='public'&&visibility.kind==='public'&&<p>{t('This publication will be visible to everyone.')}</p>}
      {post.adProviderId&&visibility.kind!=='public'&&<p>{t('The ad provider will be removed from this publication.')}</p>}
-    </fieldset>}
+    </fieldset></fieldset>
     <p className="sw-hint">{t('Existing media stays unchanged when editing.')}</p>
     {error&&<p role="alert" className="sw-warning">{t(error)}</p>}
     <div className="sw-profile-editor-actions"><button type="button" className="sw-secondary" disabled={busy} onClick={onClose}>{t('Cancel')}</button><button type="submit" className="sw-primary" disabled={busy||!changed||!validVisibility||(!title.trim()&&!text.trim()&&!post.image&&!link.trim()&&!design.layers.length)}>{busy?t('Saving…'):t('Save changes')}</button></div>
